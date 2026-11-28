@@ -466,12 +466,12 @@ final class OfficeController extends AbstractController
                 };
                 $tr=[$this->language,'label'];
                 $write([$info['company'],$account['name'],$account['currency'],$from,$to]);
-                $write(array_map($tr,['Date','Document','Operation','Reference','Booking reference (PNR)','Ticket number','Debit','Credit','Balance','Dr / Cr']));
-                $write([$from,'',$tr('Opening balance'),'','','','','',$statement['opening']['amount'],$tr($statement['opening']['side'])]);
+                $write(array_map($tr,['Date','Document','Operation','Reference','Passenger name','Booking reference (PNR)','Ticket number','Debit','Credit','Balance','Dr / Cr']));
+                $write([$from,'',$tr('Opening balance'),'','','','','','',$statement['opening']['amount'],$tr($statement['opening']['side'])]);
                 foreach ($statement['lines'] as $line) {
-                    $write([$line['day'],$line['number'],$tr($line['operation']),$line['reference'],$line['pnr'],$line['ticket'],$line['debit'],$line['credit'],$line['balance']['amount'],$tr($line['balance']['side'])]);
+                    $write([$line['day'],$line['number'],$tr($line['operation']),$line['reference'],$line['passenger'],$line['pnr'],$line['ticket'],$line['debit'],$line['credit'],$line['balance']['amount'],$tr($line['balance']['side'])]);
                 }
-                $write([$to,'',$tr('Closing balance'),'','','',$statement['debits'],$statement['credits'],$statement['closing']['amount'],$tr($statement['closing']['side'])]);
+                $write([$to,'',$tr('Closing balance'),'','','','',$statement['debits'],$statement['credits'],$statement['closing']['amount'],$tr($statement['closing']['side'])]);
                 rewind($file);
                 return new Response(stream_get_contents($file),200,['Content-Type'=>'text/csv; charset=utf-8','Content-Disposition'=>'attachment; filename="statement-'.$from.'-'.$to.'.csv"']);
             }

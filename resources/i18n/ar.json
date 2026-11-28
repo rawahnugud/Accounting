@@ -648,5 +648,7 @@
   "Saved": "محفوظ",
   "Profit": "الربح",
   "Accounting details": "التفاصيل المحاسبية",
-  "Ticket / PNR": "التذكرة / رقم الحجز"
+  "Passenger, ticket and PNR": "المسافر والتذكرة ورقم الحجز",
+  "Enter the passenger name.": "أدخل اسم المسافر.",
+  "Passenger, PNR, ticket, reference or amount": "المسافر أو رقم الحجز أو التذكرة أو المرجع أو المبلغ"
 }

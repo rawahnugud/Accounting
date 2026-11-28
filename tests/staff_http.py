@@ -146,7 +146,8 @@ with tempfile.TemporaryDirectory() as temp:
         assert conn.execute("SELECT COUNT(*) FROM rates WHERE currency='USD'").fetchone()==(0,)
         post = call("/sale")
         data = {"_token":token,"request_key":field(post,"request_key"),"day":"2026-01-01","kind":"sale",
-                "reference":"Test sale","customer":1,"amount":"15.25","currency":"USD","mode":"preview"}
+                "reference":"Test sale","passenger":"Test passenger","customer":1,"amount":"15.25","currency":"USD","mode":"preview"}
+        assert "Enter the passenger name." in call("/new",{**data,"passenger":""})
         assert "Confirm posting" in call("/new",data)
         assert "Test sale" in call("/new",{**data,"mode":"edit"})
         assert conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]==0
@@ -175,7 +176,7 @@ with tempfile.TemporaryDirectory() as temp:
         entry("receipt",cash="1",customer="1",amount="5")
         draft_key=str(uuid.uuid4())
         unfinished=dict(kind="sale",customer="1",currency="USD",day="2026-11-27",
-                        amount="576",cost="500",cost_currency="USD",reference="00",request_key=draft_key)
+                        amount="576",cost="500",cost_currency="USD",reference="00",passenger="Test passenger",request_key=draft_key)
         conn.execute("INSERT INTO requests(branch_id,requested_by,request_key,payload) VALUES (1,2,?,?)",
                      (draft_key,json.dumps(unfinished)))
         conn.commit()
@@ -197,7 +198,7 @@ with tempfile.TemporaryDirectory() as temp:
         assert "Supplier One" not in customer_copy.split('<article class="statement-paper">',1)[1].split('</article>',1)[0]
         assert "Closing balance" in call(statement_url+"&download=csv")
         assert 'href="/receipt?customer=1&amp;back=' in customer_copy
-        assert "Ticket / PNR" in customer_copy and 'name="pnr"' in call("/sale")
+        assert "Passenger, ticket and PNR" in customer_copy and 'name="pnr"' in call("/sale")
         balances=call("/statement")
         assert "Customers who owe us" in balances and re.search(r'href="/statement\?account=customer(?:%3A|:)1[^"]*">Client A</a>',balances)
         receipt=call("/receipt?customer=1&back=/statement?account=customer:1")
@@ -316,7 +317,7 @@ with tempfile.TemporaryDirectory() as temp:
         print("PASS staff login, logout, branch isolation, viewer restrictions, cashier posting, CSRF, retry and revocation")
         post = call("/sale")
         sale = {"_token":token,"request_key":field(post,"request_key"),"day":"2026-01-01","kind":"sale",
-                "reference":"Comma sale","customer":1,"amount":"1,234.50","currency":"USD","mode":"preview"}
+                "reference":"Comma sale","passenger":"Test passenger","customer":1,"amount":"1,234.50","currency":"USD","mode":"preview"}
         assert "Confirm posting" in call("/new",sale)
         assert "Use at most 2 decimal places." in call("/new",{**sale,"amount":"١٫٢٣٤"})
         assert "Confirm posting" in call("/new",{**sale,"amount":"١٬٢٣٤٫٥"})

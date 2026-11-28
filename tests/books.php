@@ -15,7 +15,7 @@ INSERT INTO parties VALUES (1,1,'customer','C','USD',''),(2,1,'supplier','S','US
 INSERT INTO rates VALUES (1,'SDG','2026-01-01','3000'),(1,'SDG','2026-02-01','4000');");
 $book=new Books($db,1,1);
 function form(string $kind,array $v=[]): array {
-    return $v+['kind'=>$kind,'request_key'=>(string)Uuid::v4(),'reference'=>'TEST','day'=>'2026-01-05','currency'=>'USD'];
+    return $v+['kind'=>$kind,'request_key'=>(string)Uuid::v4(),'reference'=>'TEST','day'=>'2026-01-05','currency'=>'USD']+($kind==='sale'?['passenger'=>'Test passenger']:[]);
 }
 function same($actual,$want): void { if ($actual!==$want) { throw new RuntimeException(json_encode([$actual,$want])); } }
 function denied(callable $fn):void { try { $fn(); } catch (DomainException $e) { return; } throw new RuntimeException('Expected rejection'); }
@@ -23,6 +23,7 @@ $post=fn($k,$v)=>$book->transact(form($k,$v))['id'];
 $balance=fn($a)=>(int)$db->query('SELECT COALESCE(SUM(native_minor),0) FROM ledger WHERE account='.$db->quote($a))->fetchColumn();
 $sale=form('sale',['customer'=>1,'supplier'=>2,'amount'=>'3000000','currency'=>'SDG','cost'=>'1000','cost_currency'=>'USD']);
 $book->transact($sale,true);
+denied(fn()=>$book->transact(['passenger'=>'']+$sale,true));
 same($balance('customer:1'),0);
 $id=$book->transact($sale)['id'];
 same($book->transact($sale)['id'],$id);
