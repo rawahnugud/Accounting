@@ -223,7 +223,7 @@ main>ul>li{padding:1rem 1.25rem;background:var(--paper);border-radius:var(--radi
 .statement-figures{background:var(--thead);padding:1rem 1.3rem;margin:1rem 0;border-radius:var(--radius);border-inline-start:3px solid var(--wine)}
 .statement-paper .scroll{box-shadow:none;border:1px solid var(--line)}
 .statement-table td,.statement-table th{text-align:start}
-.statement-table .num{text-align:end;white-space:nowrap}
+.statement-table .num,.statement-table td.no-print{text-align:end;white-space:nowrap}
 /* On phones each statement line becomes a small card so amounts and balances stay on screen. */
 @media screen and (max-width:640px){
   .statement-paper .scroll{overflow:visible;border:0}
