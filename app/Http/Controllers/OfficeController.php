@@ -340,6 +340,8 @@ final class OfficeController extends AbstractController
         // A statement's Record receipt or Pay supplier link opens the form with that account chosen, and Cancel returns to the statement.
         if ($section==='post' && $r->isMethod('GET') && !$f) {
             foreach (['customer','supplier'] as $k) { if ($r->query->getInt($k)) { $f[$k]=(string)$r->query->getInt($k); } }
+            $from=(string)$r->query->get('from','');
+            if (preg_match('/^(customer|supplier|creditor|employee):\d+$/D',$from)) { $f['from']=$from; }
             if ($back!=='') { $f['back']=$back; }
         }
         if ($r->isMethod('POST')) {
@@ -663,11 +665,11 @@ final class OfficeController extends AbstractController
         $recentSales=$section==='dashboard' ? $this->rows("SELECT d.id,d.day,d.reference,
             MAX(p.name) AS customer,d.details,
             -SUM(CASE WHEN e.account='sales' THEN e.base_minor ELSE 0 END) AS revenue,
-            SUM(CASE WHEN e.account='service_cost' THEN e.base_minor ELSE 0 END) AS cost,
-            EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id) AS reversed
+            SUM(CASE WHEN e.account='service_cost' THEN e.base_minor ELSE 0 END) AS cost
             FROM documents d JOIN entries e ON e.document_id=d.id
             LEFT JOIN parties p ON p.branch_id=d.branch_id AND e.account='customer:'||p.id
             WHERE d.branch_id=? AND d.kind IN ('sale','reissue','refund')
+            AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id)
             GROUP BY d.id ORDER BY d.id DESC LIMIT 10",[$branch]) : [];
         // Revenue and cost convert per booked currency, so a sale already in the total currency keeps its booked amount.
         $saleIds=array_map('intval',array_column($recentSales,'id')) ?: [0];
