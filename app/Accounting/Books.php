@@ -257,6 +257,12 @@ final class Books
         }
         // Every ticket operation names its passenger; reissues and refunds may take it from the original sale.
         if (in_array($kind,['sale','reissue','refund'],true) && $meta['passenger']==='') { throw new DomainException('Enter the passenger name.'); }
+        // A ticket number already on a live sale is usually a typing slip; staff tick a box when it really is sold again.
+        if ($kind==='sale' && $meta['ticket']!=='' && empty($f['duplicate_ok'])) {
+            $twin=$this->rows("SELECT id FROM documents d WHERE branch_id=? AND kind IN ('sale','legacy_ticket_cost') AND json_extract(details,'$.ticket')=?
+                AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id) LIMIT 1",[$this->branch,$meta['ticket']]);
+            if ($twin) { throw new DomainException("Ticket {$meta['ticket']} is already on sale D-{$twin[0]['id']}."); }
+        }
         if ($kind==='payroll') {
             $r=$this->rate($source,$day);
             $allowance=Amounts::parse(($f['allowance'] ?? '') ?: '0',$r['places']);

@@ -241,7 +241,8 @@ final class Migration
     {
         $old=$this->books->rows('SELECT id FROM documents WHERE branch_id=? AND request_key=?',[$this->branch,$f['request_key']]);
         if ($old) { return ["Already imported as D-{$old[0]['id']}",null]; }
-        return [null,$this->books->postWithinTransaction(array_filter($f,fn($v)=>$v!==''))['id']];
+        // Old books can list a ticket number twice (for example a resold seat), so imports skip the duplicate ticket check.
+        return [null,$this->books->postWithinTransaction(array_filter($f,fn($v)=>$v!=='')+['duplicate_ok'=>'1'])['id']];
     }
 
     private static function plain(string $s): string

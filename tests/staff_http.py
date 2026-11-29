@@ -109,8 +109,8 @@ with tempfile.TemporaryDirectory() as temp:
         control = call("/settings")
         token = field(control,"_token")
         assert "Admin control panel" in control
-        assert "Recent audit events" not in control and "Leave register" not in control
-        for category, label in [("Company and accounting settings","Recent audit events"),("Staff and permissions","Leave register")]:
+        assert "Who saved, edited, deleted" not in control and "Leave register" not in control
+        for category, label in [("Company and accounting settings","Who saved, edited, deleted"),("Staff and permissions","Leave register")]:
             assert label in call("/settings?"+parse.urlencode({"category":category}))
         dashboard = call("/")
         assert "Recent sales" in dashboard and "Journal entries" not in dashboard
@@ -332,6 +332,56 @@ with tempfile.TemporaryDirectory() as temp:
         expired = client.open(request.Request(origin+"/new",data=parse.urlencode({**sale,"_token":"bad"}).encode(),
                                               headers={"Referer":origin+"/sale"}))
         assert expired.status == 200 and "This form expired." in expired.read().decode() and expired.url.endswith("/sale")
+        # Duplicate tickets, approvals, the activity log and overdue reminders.
+        def sale_form(page, **values):
+            return {"_token":field(page,"_token"),"request_key":field(page,"request_key"),"day":"2026-01-02","kind":"sale","reference":"Dup",
+                    "passenger":"Test passenger","customer":1,"amount":"20","currency":"USD","mode":"save",**values}
+        assert "Saved to the ledger." in call("/new",sale_form(call("/sale"),ticket="071-555"))
+        twin = sale_form(call("/sale"),ticket="071-555")
+        again = call("/new",twin)
+        assert re.search(r"Ticket 071-555 is already on sale D-\d+\.",again) and 'name="duplicate_ok"' in again
+        assert "Saved to the ledger." in call("/new",{**twin,"duplicate_ok":"1"})
+        assert "Saved to the ledger." in call("/new",sale_form(call("/sale"),ticket="071-556"))
+        call("/settings",dict(_token=token,action="approval limit",company=1,amount="100"))
+        assert conn.execute("SELECT limit_minor FROM approval_limits WHERE company_id=1").fetchone()==(10000,)
+        conn.execute("UPDATE parties SET detail='Phone +249 912 345 678, client@example.test' WHERE id=1")
+        conn.execute("INSERT INTO users(id,name,email,password) VALUES (50,'Seller','seller@example.test',?)",(hashed,))
+        conn.execute("INSERT INTO branch_staff VALUES (50,1,1,'cashier')")
+        conn.commit()
+        board = call("/")
+        assert "Overdue customers" in board and "https://wa.me/249912345678?text=Dear%20Client%20A" in board and "mailto:client@example.test?" in board
+        log = call("/settings/activity")
+        assert "Saved entry" in log and "Open document D-" in log, log[-3000:]
+        assert "No activity matches" in call("/settings/activity?search=nothing-like-this")
+        admin, client = client, request.build_opener(request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        page = call("/login")
+        call("/login", {"email":"seller@example.test","password":password,"_token":field(page,"_token")})
+        call("/settings/activity",status=403)
+        assert "Saved to the ledger." in call("/new",sale_form(call("/sale"),amount="50"))
+        big = sale_form(call("/sale"),amount="500",reference="Big sale")
+        assert "Sent to an administrator for approval." in call("/new",big)
+        assert conn.execute("SELECT count(*) FROM documents WHERE reference='Big sale'").fetchone()==(0,)
+        victim = conn.execute("SELECT max(id) FROM documents WHERE kind='sale' AND user_id=50").fetchone()[0]
+        page = call(f"/d/{victim}")
+        assert "An administrator approves deletions" in page
+        assert "Sent to an administrator for approval." in call("/new",dict(_token=field(page,"_token"),amend=victim,mode="void",reason="Wrong customer"))
+        assert "already waiting" in call("/new",dict(_token=field(page,"_token"),amend=victim,mode="void",reason="Again"))
+        assert conn.execute("SELECT count(*) FROM documents WHERE reversal_of=?",(victim,)).fetchone()==(0,)
+        board = call("/")
+        assert "Waiting for approval" in board and "Withdraw" in board and 'value="approve"' not in board
+        pending = [r[0] for r in conn.execute("SELECT id FROM requests WHERE state='pending' AND requested_by=50 ORDER BY id")]
+        assert len(pending)==2
+        call("/new",dict(_token=field(board,"_token"),mode="approve",draft=pending[0]),403)
+        client = admin
+        board = call("/")
+        assert "Waiting for your approval" in board and "Big sale" in board and "Wrong customer" in board
+        for request_id in pending:
+            assert "Approved and saved." in call("/new",dict(_token=token,mode="approve",draft=request_id))
+        assert conn.execute("SELECT user_id FROM documents WHERE reference='Big sale'").fetchone()==(50,)
+        assert conn.execute("SELECT count(*) FROM documents WHERE reversal_of=?",(victim,)).fetchone()==(1,)
+        assert conn.execute("SELECT state,decision_by FROM requests WHERE requested_by=50").fetchall()==[("posted",2),("posted",2)]
+        assert "Asked for approval" in call("/settings/activity?user=50") and "Approved" in call("/settings/activity?user=2")
+        print("PASS duplicate tickets, approvals, activity log and overdue reminders")
         client = request.build_opener(request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         page = call("/login")
         for _ in range(8):

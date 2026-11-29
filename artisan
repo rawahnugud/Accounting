@@ -27,6 +27,7 @@ $cli->register('migrate')->setDescription('Apply pending Accounting schema migra
             '2026_11_28_000008_entries_document_index' => '008_entries_document_index.sql',
             '2026_11_28_000009_open_items_index' => '009_open_items_index.sql',
             '2026_11_29_000010_imports' => '010_imports.sql',
+            '2026_11_29_000011_approvals' => '011_approvals.sql',
         ];
         $db->exec('BEGIN IMMEDIATE');
         try {

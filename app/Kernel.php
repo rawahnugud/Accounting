@@ -84,6 +84,7 @@ final class Kernel extends BaseKernel
         // Short single-branch paths; ?branch=N only appears for a branch other than the user's main one.
         $routes->add('overview','/overview')->controller([OfficeController::class,'overview'])->methods(['GET']);
         $routes->add('migration','/settings/import')->controller([OfficeController::class,'migration'])->methods(['GET','POST']);
+        $routes->add('activity','/settings/activity')->controller([OfficeController::class,'activity'])->methods(['GET']);
         $routes->add('control','/settings')->controller([OfficeController::class,'control'])->methods(['GET','POST']);
         $routes->add('office','/{section}/{doc}')->controller([OfficeController::class,'office'])->defaults(['branch'=>0,'doc'=>''])
             ->requirements(['section'=>'dashboard|new|edit|d|ledger|statement|reports|export|workbook','doc'=>'\d*'])->methods(['GET','POST']);

@@ -133,8 +133,28 @@ final class OfficeController extends AbstractController
             'profiles'=>$this->rows('SELECT p.*,c.name FROM company_profiles p JOIN companies c ON c.id=p.company_id'),
             'obligations'=>$this->rows("SELECT d.id,d.reference,b.name FROM documents d JOIN branches b ON b.id=d.branch_id WHERE kind IN ('liability','loan') AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id)"),
             'banks'=>$this->rows('SELECT a.*,b.name AS branch FROM cash_accounts a JOIN branches b ON b.id=a.branch_id'),
-            'audit'=>$this->rows('SELECT a.*,u.name FROM audit_events a JOIN users u ON u.id=a.user_id ORDER BY a.id DESC LIMIT 100')
+            'limits'=>$this->rows('SELECT c.name,c.reporting_currency,v.decimals,l.limit_minor FROM companies c JOIN currencies v ON v.code=c.reporting_currency LEFT JOIN approval_limits l ON l.company_id=c.id ORDER BY c.name'),
         ]);
+    }
+    /** Who did what and when: every save, edit, delete, import, approval and settings change, newest first. */
+    public function activity(Request $r): Response
+    {
+        if (!$this->identity()['is_admin']) { throw $this->createAccessDeniedException(); }
+        $q=$r->query;
+        $from=(string)$q->get('from',''); $to=(string)$q->get('to',''); $search=trim((string)$q->get('search',''));
+        foreach ([$from,$to] as $day) { if ($day!=='' && !preg_match('/^\d{4}-\d{2}-\d{2}$/D',$day)) { throw $this->createNotFoundException(); } }
+        $events=$this->rows("SELECT a.*,u.name FROM audit_events a JOIN users u ON u.id=a.user_id
+            WHERE (CAST(? AS INTEGER)=0 OR a.user_id=?) AND (?='' OR substr(a.created_at,1,10)>=?) AND (?='' OR substr(a.created_at,1,10)<=?)
+            AND (?='' OR a.action LIKE '%'||?||'%' OR a.detail LIKE '%'||?||'%') AND (CAST(? AS INTEGER)=0 OR a.id<CAST(? AS INTEGER)) ORDER BY a.id DESC LIMIT 201",
+            [$q->getInt('user'),$q->getInt('user'),$from,$from,$to,$to,$search,$search,$search,$q->getInt('before'),$q->getInt('before')]);
+        $more=count($events)>200;
+        $events=array_slice($events,0,200);
+        // The first D-number in an event links to that document in its branch.
+        $ids=[];
+        foreach ($events as &$e) { $e['doc']=preg_match('/\bD-(\d+)/',$e['detail'],$m) ? (int)$m[1] : 0; $ids[]=$e['doc']; } unset($e);
+        $branches=array_column($this->rows('SELECT id,branch_id FROM documents WHERE id IN ('.implode(',',array_map('intval',$ids ?: [0])).')'),'branch_id','id');
+        foreach ($events as &$e) { $e['branch']=$branches[$e['doc']] ?? null; } unset($e);
+        return $this->render('activity.html.twig',['events'=>$events,'more'=>$more,'users'=>$this->rows('SELECT id,name FROM users ORDER BY name')]);
     }
     /** Moving from the old system: check uploaded CSV files, then import or cancel them, cancel a past import, or download data and templates. */
     public function migration(Request $r): Response
@@ -206,6 +226,38 @@ final class OfficeController extends AbstractController
         return $this->render('migration.html.twig',['branches'=>$branches,'branch'=>$branch,'result'=>$result,'token'=>$token,
             'imports'=>$this->rows('SELECT i.*,u.name AS user,json_array_length(i.documents) AS count FROM imports i JOIN users u ON u.id=i.user_id WHERE i.branch_id=? ORDER BY i.id DESC LIMIT 50',[$branch])]);
     }
+    /** Why a sales staff save must wait for an administrator: Edit, Delete or Above limit. Empty when it can save now or will fail its own checks. */
+    private function approvalReason(Books $books,int $branch,array $f,string $mode): string
+    {
+        if (isset($f['amend'])) { return trim($f['reason'] ?? '')==='' ? '' : ($mode==='void' ? 'Delete' : 'Edit'); }
+        if (($f['kind'] ?? '')==='reverse' && trim($f['note'] ?? '')==='') { return ''; }
+        try { $lines=$books->transact($f,true)['lines']; } catch (DomainException) { return ''; }
+        if (!$lines) { return ''; }
+        if (($f['kind'] ?? '')==='reverse') { return 'Delete'; }
+        $limit=(int)($this->rows('SELECT l.limit_minor FROM approval_limits l JOIN branches b ON b.company_id=l.company_id WHERE b.id=?',[$branch])[0]['limit_minor'] ?? 0);
+        // The largest line is the entry's size: a sale's price, a payment's amount.
+        return $limit && max(array_map(fn($l)=>abs((int)$l['base']),$lines))>$limit ? 'Above limit' : '';
+    }
+    /** Saves a waiting request as the staff member who entered it, and records the administrator who approved it. */
+    private function approve(int $branch,int $id,int $admin): void
+    {
+        $req=$this->rows("SELECT * FROM requests WHERE branch_id=? AND id=? AND state='pending'",[$branch,$id])[0] ?? throw $this->createNotFoundException();
+        $p=json_decode($req['payload'],true,512,JSON_THROW_ON_ERROR);
+        $by=(int)$req['requested_by'];
+        try {
+            if (isset($p['amend'])) {
+                $doc=(new Corrections($this->db,$branch,$by))->save((int)$p['amend'],$p,($p['mode'] ?? '')==='void');
+            } else {
+                unset($p['mode'],$p['why']);
+                $doc=(new Books($this->db,$branch,$by))->transact($p)['id'];
+            }
+            $this->db->prepare("UPDATE requests SET state='posted',decision_by=?,document_id=? WHERE id=?")->execute([$admin,$doc,$id]);
+            $this->db->prepare("INSERT INTO audit_events(user_id,action,detail) VALUES (?,'approve',?)")->execute([$admin,"Request $id · D-$doc"]);
+            $this->addFlash('message','Approved and saved.');
+        } catch (DomainException $e) {
+            $this->addFlash('error',$e->getMessage());
+        }
+    }
     private function setup(array $f,int $actor): string
     {
         $act=$this->field($f,'action');
@@ -265,6 +317,11 @@ final class OfficeController extends AbstractController
             $existing=$this->rows('SELECT MAX(CAST(substr(label,length(?)+2) AS INTEGER)) AS used FROM document_numbers WHERE substr(label,1,length(?)+1)=?||\'-\'',[$prefix,$prefix,$prefix])[0]['used'];
             if ($existing!==null && $next<=$existing) { throw new DomainException('Choose a sequence above the last issued number.'); }
             $run('INSERT INTO numbering VALUES (?,?,?) ON CONFLICT(branch_id) DO UPDATE SET prefix=excluded.prefix,next_number=excluded.next_number',[$branch,$prefix,$next]); break;
+        case 'approval limit':
+            $company=$this->rows('SELECT c.id,v.decimals FROM companies c JOIN currencies v ON v.code=c.reporting_currency WHERE c.id=?',[$f['company'] ?? 0])[0] ?? throw new DomainException('Check the selected record.');
+            $amount=trim($f['amount'] ?? '');
+            $run('INSERT INTO approval_limits VALUES (?,?) ON CONFLICT(company_id) DO UPDATE SET limit_minor=excluded.limit_minor',
+                [$company['id'],$amount==='' || $amount==='0' ? 0 : Amounts::parse($amount,(int)$company['decimals'])]); break;
         case 'company name':
             $run('UPDATE companies SET name=? WHERE id=?',[$this->field($f,'name'),$f['company']]); break;
         case 'branch name':
@@ -392,7 +449,7 @@ final class OfficeController extends AbstractController
         $info=$scope[0];
         if ($u['is_admin']) { $info['role']='admin'; }
         $books=new Books($this->db,$branch,(int)$u['id']);
-        $f=[]; $preview=null;
+        $f=[]; $preview=null; $duplicate=false;
         // Where Edit, Delete and Cancel return to: a path on this site, such as the statement the person came from.
         $back=(string)($r->request->get('back') ?? $r->query->get('back') ?? '');
         if (!preg_match('#^/(?!/)[A-Za-z0-9/_-]*(\?[^\s<>"\'\\\\]*)?$#D',$back)) { $back=''; }
@@ -430,6 +487,29 @@ final class OfficeController extends AbstractController
                 }
                 return $this->redirectToRoute('office',['branch'=>$link,'section'=>'dashboard']);
             }
+            if ($mode==='approve') {
+                if (!$u['is_admin']) { throw $this->createAccessDeniedException(); }
+                $this->approve($branch,(int)($f['draft'] ?? 0),(int)$u['id']);
+                return $this->redirectToRoute('office',['branch'=>$link,'section'=>'dashboard']);
+            }
+            // Sales staff edits, deletes and entries above the approval limit wait on the dashboard for an administrator.
+            if (!$u['is_admin'] && in_array($mode,['void','save','confirm'],true) && ($why=$this->approvalReason($books,$branch,$f,$mode))) {
+                $f['request_key']=(string)($f['request_key'] ?? '') ?: (string)Uuid::v4();
+                if (isset($f['amend']) && $this->rows("SELECT 1 FROM requests WHERE branch_id=? AND state='pending' AND json_extract(payload,'$.amend')=? AND request_key<>?",
+                    [$branch,(string)$f['amend'],$f['request_key']])) {
+                    $this->addFlash('error','A change to this entry is already waiting for approval.');
+                } else {
+                    unset($f['_token'],$f['back']);
+                    $this->db->prepare("INSERT INTO requests(branch_id,requested_by,request_key,payload) VALUES (?,?,?,?)
+                        ON CONFLICT(branch_id,request_key) DO UPDATE SET payload=excluded.payload WHERE requests.state='pending' AND requests.requested_by=excluded.requested_by")
+                        ->execute([$branch,$u['id'],$f['request_key'],json_encode($f+['mode'=>$mode,'why'=>$why],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)]);
+                    $this->db->prepare("INSERT INTO audit_events(user_id,action,detail) VALUES (?,'approval requested',?)")
+                        ->execute([$u['id'],$why.' · '.(isset($f['amend']) ? 'D-'.(int)$f['amend'] : ($f['kind'] ?? '')).' · '.trim(($f['reason'] ?? '') ?: ($f['note'] ?? '') ?: ($f['reference'] ?? ''))]);
+                    $this->addFlash('message','Sent to an administrator for approval.');
+                }
+                if ($back!=='') { return $this->redirect($r->getBasePath().$back); }
+                return $this->redirectToRoute('office',['branch'=>$link,'section'=>'dashboard']);
+            }
             // Check amounts and Edit details on an amendment use the normal preview below; Confirm posting saves the amendment.
             if (isset($f['amend']) && in_array($mode,['void','save','confirm'],true)) {
                 if ($info['role']==='viewer') { throw $this->createAccessDeniedException(); }
@@ -460,6 +540,7 @@ final class OfficeController extends AbstractController
                         $this->db->prepare("INSERT INTO audit_events(user_id,action,detail) VALUES (?,'permission denied',?)")->execute([$u['id'],'Branch '.$branch.' · '.($f['kind'] ?? '')]);
                     }
                     $this->addFlash('error',$e->getMessage());
+                    $duplicate=str_starts_with($e->getMessage(),'Ticket ');
                 }
             }
         }
@@ -734,6 +815,27 @@ final class OfficeController extends AbstractController
         $board=$section==='dashboard';
         $aging=$board || $section==='post' ? $this->rows('SELECT * FROM open_items WHERE branch_id=? AND outstanding_minor<>0 ORDER BY due,id',[$branch]) : [];
         foreach ($aging as &$item) { $item['amount']=Amounts::display($item['outstanding_minor'],$prec[$item['currency']]); } unset($item);
+        // Customers with amounts past due, largest first, with a ready reminder for WhatsApp or email.
+        $overdue=[];
+        if ($board) {
+            $details=array_column($parties,'detail','id');
+            $byName=array_column($parties,'name','id');
+            foreach (Reports::buckets(array_filter($aging,fn($o)=>str_starts_with($o['account'],'customer:')),date('Y-m-d')) as $row) {
+                $late=array_sum(array_slice($row['buckets'],1));
+                if ($late<=0) { continue; }
+                $id=(int)substr($row['account'],9);
+                $oldest=max(array_keys(array_filter($row['buckets'],fn($v)=>$v>0)));
+                $amount=Amounts::display($late,$prec[$row['currency']]);
+                $note=(string)($details[$id] ?? '');
+                $phone=preg_match('/\+?\d[\d\s-]{6,}\d/',$note,$m) ? preg_replace('/\D/','',$m[0]) : '';
+                $email=preg_match('/[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+/',$note,$m) ? $m[0] : '';
+                $message=strtr($this->language->label('Dear %name%, our records show %amount% %currency% overdue on your account with %company%. Please arrange payment at your earliest convenience. Thank you.'),
+                    ['%name%'=>$byName[$id] ?? '','%amount%'=>$amount,'%currency%'=>$row['currency'],'%company%'=>$info['company']]);
+                $overdue[]=['account'=>$row['account'],'name'=>$byName[$id] ?? '','currency'=>$row['currency'],'amount'=>$amount,'late'=>$late,
+                    'oldest'=>['','1–30','31–60','61–90','90+'][$oldest],'phone'=>$phone,'email'=>$email,'message'=>$message];
+            }
+            usort($overdue,fn($a,$b)=>$b['late']<=>$a['late']);
+        }
         $schedule=!$board ? [] : $this->rows("SELECT s.*,p.name,p.currency FROM schedules s JOIN documents d ON d.id=s.document_id JOIN entries e ON e.document_id=d.id
             JOIN parties p ON e.account='creditor:'||p.id WHERE d.branch_id=? AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id) ORDER BY s.due",[$branch]);
         // Repayments settle installments in due order; only installments not yet covered stay on the list.
@@ -788,7 +890,7 @@ final class OfficeController extends AbstractController
             $preview[$i]['native']=Amounts::display($e['native'],$prec[$e['currency']]);
             $preview[$i]['base']=Amounts::display($e['base'],$prec[$info['base']]);
         }
-        return $this->render('office.html.twig',['branch'=>$link]+compact('section','info','metrics','dual','banks','parties','cash','names','doc','lines','totals','prec','preview','f','aging','schedule','services','pending','back')+[
+        return $this->render('office.html.twig',['branch'=>$link]+compact('section','info','metrics','dual','banks','parties','cash','names','doc','lines','totals','prec','preview','f','aging','schedule','services','pending','back','duplicate','overdue')+[
             'recentSales'=>$recentSales,'adminTypes'=>Books::ADMIN_TYPES,'truncated'=>$truncated,'expenseCategories'=>Books::EXPENSE_CATEGORIES,
             // Reissues and refunds pick from ticket sales, tagged with their customer so the list narrows to the chosen one.
             'recentDocs'=>$section==='post' ? $this->rows('SELECT id,reference,day,json_extract(details,\'$.passenger\') AS passenger,json_extract(details,\'$.ticket\') AS ticket,(SELECT substr(e.account,10) FROM entries e WHERE e.document_id=d.id AND e.account LIKE \'customer:%\' LIMIT 1) AS customer

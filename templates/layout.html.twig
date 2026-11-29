@@ -12,7 +12,7 @@
 <body class="{{ app.user ? 'staff' : 'guest' }}">
 <a class="skip" href="#workspace">{{ 'Skip to content'|ui }}</a>
 {% set areas={'home':'Dashboard'} %}
-{% if app.user and is_granted('ROLE_ADMIN') %}{% set areas=areas|merge({'control':'Admin control panel'}) %}{% endif %}
+{% if app.user and is_granted('ROLE_ADMIN') %}{% set areas=areas|merge({'control':'Admin control panel','activity':'Activity log'}) %}{% endif %}
 {% if app.user %}{% set navigation %}
 <nav class="primary" aria-label="{{ 'Main navigation'|ui }}">{% for route,label in areas %}
 <a href="{{ path(route) }}" {% if app.request.attributes.get('_route')==route %}aria-current="page"{% endif %}>{{ label|ui }}</a>
