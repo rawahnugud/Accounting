@@ -14,10 +14,11 @@ body{font-family:dejavusanscondensed;font-size:9pt;color:#26282a;line-height:1.4
 .company{font-size:10.5pt;font-weight:bold;margin-top:2mm}
 .meta{width:100%;margin-bottom:4mm}
 .meta td{vertical-align:top;padding:0}
-.meta strong{font-size:11pt}
+.meta strong{font-size:14pt}
 .figures{width:100%;background:#f3f2ed;margin-bottom:5mm}
 .figures td{padding:3mm 4mm}
 .figures strong{font-size:12pt}
+.figures .closing-total{font-size:15pt;color:#681339}
 .lines{width:100%;border-collapse:collapse}
 .lines th{background:#f3f2ed;font-size:8pt;font-weight:bold;text-align:{{ start }};padding:2.2mm 2mm;border-bottom:1pt solid #26282a}
 .lines td{padding:2mm;border-bottom:.5pt solid #e6e7e8;vertical-align:top;text-align:{{ start }}}
@@ -34,7 +35,7 @@ body{font-family:dejavusanscondensed;font-size:9pt;color:#26282a;line-height:1.4
 <td style="text-align:{{ end }}"><div class="label">{{ 'Account currency'|ui }}</div><bdi>{{ account.currency }}</bdi></td></tr></table>
 <table class="figures"><tr>
 <td><div class="label">{{ 'Opening balance'|ui }}</div><strong>{{ m.balance(statement.opening) }} <bdi>{{ account.currency }}</bdi></strong></td>
-<td style="text-align:{{ end }}"><div class="label">{{ 'Closing balance'|ui }}</div><strong>{{ m.balance(statement.closing) }} <bdi>{{ account.currency }}</bdi></strong></td></tr></table>
+<td style="text-align:{{ end }}"><div class="label">{{ 'Closing balance'|ui }}</div><strong class="closing-total">{{ m.balance(statement.closing) }} <bdi>{{ account.currency }}</bdi></strong></td></tr></table>
 <table class="lines" repeat_header="1"><thead><tr><th style="width:13%">{{ 'Date'|ui }}</th><th>{{ 'Details'|ui }}</th><th class="num" style="width:15.5%">{{ inLabel }}</th><th class="num" style="width:15.5%">{{ outLabel }}</th><th class="num" style="width:19%">{{ 'Balance'|ui }}</th></tr></thead><tbody>
 <tr><td><bdi>{{ from }}</bdi></td><td colspan="3">{{ 'Opening balance'|ui }}</td><td class="num">{{ m.balance(statement.opening) }}</td></tr>
 {% for line in statement.lines %}<tr><td><bdi>{{ line.day }}</bdi></td><td>{{ m.details(line,null) }}</td><td class="num">{{ m.amount(line.debit) }}</td><td class="num">{{ m.amount(line.credit) }}</td><td class="num">{{ m.balance(line.balance) }}</td></tr>
