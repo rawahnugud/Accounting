@@ -33,7 +33,7 @@ final class AccountStatement
         $query->execute(['branch'=>$branch,'account'=>$account,'currency'=>$currency,'start'=>$from,'end'=>$to]);
         $opening=$debits=$credits=$balance=0;
         $lines=[];
-        $format=static fn(int $value):string=>Amounts::format($value,$precision);
+        $format=static fn(int $value):string=>Amounts::display($value,$precision);
         $signed=static fn(int $value):array=>['amount'=>$format(abs($value)), 'side'=>$value>0?'Dr':($value<0?'Cr':'')];
         foreach ($query as $row) {
             $debit=(int)$row['debit']; $credit=(int)$row['credit'];

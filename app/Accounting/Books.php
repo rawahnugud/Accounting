@@ -200,9 +200,13 @@ final class Books
             throw new DomainException('Choose an active original document dated on or before this operation.');
         }
         $source=($f['currency'] ?? '') ?: $base;
-        if ($kind==='opening_party' && !empty($f['customer']) && !empty($f['supplier'])) {
+        $holder=array_values(array_filter(['customer','supplier','creditor'],fn($t)=>!empty($f[$t])));
+        if ($kind==='opening_party' && count($holder)>1) {
             throw new DomainException('Choose one opening balance account.');
         }
+        // An opening balance sits on the side the old books show it: customers default to owing us, suppliers and creditors to being owed.
+        $side=$f['side'] ?? '';
+        if ($kind==='opening_party' && !in_array($side,['','debit','credit'],true)) { throw new DomainException('Choose debit or credit.'); }
         $costSource=($f['cost_currency'] ?? '') ?: $source;
         $cost=$f['cost'] ?? '';
         $this->overrides=[];
@@ -324,7 +328,7 @@ final class Books
                 'payroll'=>[['salary_expense',$base],$party('employee')], 'salary_payment'=>[$party('employee'),$cash('cash')],
                 'advance'=>[['advance:'.explode(':',$party('employee')[0])[1],$party('employee')[1]],$cash('cash')],
                 'recovery'=>[$party('employee'),['advance:'.explode(':',$party('employee')[0])[1],$party('employee')[1]]],
-                'opening_party'=>($f['customer'] ?? '')!=='' ? [$party('customer'),['equity',$base]] : [['equity',$base],$party('supplier')],
+                'opening_party'=>($side ?: (($holder[0] ?? '')==='customer'?'debit':'credit'))==='debit' ? [$party($holder[0] ?? 'supplier'),['equity',$base]] : [['equity',$base],$party($holder[0] ?? 'supplier')],
                 'opening','deposit'=>[$cash('cash'),['equity',$base]], 'withdrawal'=>[['equity',$base],$cash('cash')],
                 'fee'=>[['expense',$base],$cash('cash')], 'transfer'=>[$cash('destination'),$cash('cash')],
                 // Money moves from the From account (credited) to the To account (debited).
@@ -338,6 +342,7 @@ final class Books
             $pair($accounts[0],$accounts[1],$amount,$source);
             $meta['source']=$source;
             $meta['source_rate']=$this->rate($source,$day)['rate'];
+            if ($kind==='opening_party' && $side!=='') { $meta['side']=$side; }
             if ($kind==='balance_transfer') {
                 $meta+=['from'=>$f['from'],'to'=>$f['to'],'to_amount'=>trim($f['to_amount'] ?? '')];
                 if ($meta['to_amount']!=='') {

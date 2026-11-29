@@ -1,0 +1,40 @@
+{% extends 'layout.html.twig' %}
+{% set title='Import and export' %}
+{% block content %}
+<a href="{{ path('control') }}">← {{ 'Admin control panel'|ui }}</a>
+<p class="setup-note">{{ 'Move accounts, opening balances and past entries from the old system. Every file is checked first and nothing is saved until you press Import.'|ui }}</p>
+{% if branches|length>1 %}<form method="get" class="actions"><label>{{ 'Branch'|ui }}<select name="branch">{% for b in branches %}<option value="{{ b.id }}" {{ b.id==branch?'selected' }}>{{ b.company }} · {{ b.name }}</option>{% endfor %}</select></label><button class="secondary">{{ 'Show'|ui }}</button></form>{% endif %}
+<div class="grid">
+<section class="card"><h2>{{ 'Import'|ui }}</h2>
+<form method="post" enctype="multipart/form-data">{{ include('csrf.html.twig') }}<input type="hidden" name="branch" value="{{ branch }}">
+<label>{{ 'CSV files'|ui }}<input type="file" name="files[]" accept=".csv,text/csv" multiple required></label>
+<small>{{ 'Accounts and transactions templates, or account statements exported from the old system as CSV. Load accounts before transactions.'|ui }}</small>
+<fieldset><legend>{{ 'For old-system statements'|ui }}</legend>
+<label>{{ 'Account type'|ui }}<select name="kind">{% for value,text in {'customer':'Customer','supplier':'Supplier','creditor':'Creditor'} %}<option value="{{ value }}">{{ text|ui }}</option>{% endfor %}</select></label>
+<label>{{ 'What to import'|ui }}<select name="what"><option value="history">{{ 'Every statement line, with ticket details'|ui }}</option><option value="balance">{{ 'Closing balance only'|ui }}</option></select></label>
+</fieldset>
+<button name="mode" value="check">{{ 'Check files'|ui }}</button></form></section>
+<section class="card"><h2>{{ 'Export'|ui }}</h2>
+<p>{{ 'Download this branch in the same layout the import reads.'|ui }}</p>
+<p class="task-links"><a href="{{ path('migration',{branch:branch,download:'accounts'}) }}">{{ 'Accounts'|ui }}</a><a href="{{ path('migration',{branch:branch,download:'transactions'}) }}">{{ 'Transactions'|ui }}</a></p>
+<h3>{{ 'Empty templates'|ui }}</h3>
+<p class="task-links"><a href="{{ path('migration',{download:'accounts',template:1}) }}">{{ 'Accounts template'|ui }}</a><a href="{{ path('migration',{download:'transactions',template:1}) }}">{{ 'Transactions template'|ui }}</a></p>
+<small>{{ 'Types: opening, opening_party, sale, receipt, supplier_payment, customer_refund, supplier_refund, liability, loan, repayment, fee, deposit, withdrawal. Dates as YYYY-MM-DD. Side is debit or credit for opening balances.'|ui }}</small>
+</section>
+</div>
+{% if result %}
+{% set problems=result.results|filter(x=>not x.ok)|length %}
+<section class="card" id="check"><h2>{{ 'Check result'|ui }}</h2>
+<p role="{{ problems?'alert':'status' }}">{% if problems %}{{ problems }} {{ 'rows have problems. Fix them in the file and check it again. Nothing was saved.'|ui }}{% else %}{{ result.results|length }} {{ 'rows are ready. Nothing is saved until you press Import.'|ui }}{% endif %}</p>
+<form method="post" class="actions">{{ include('csrf.html.twig') }}<input type="hidden" name="branch" value="{{ branch }}"><input type="hidden" name="token" value="{{ token }}">
+{% if not problems and token %}<button name="mode" value="import">{{ 'Import'|ui }}</button>{% endif %}<button class="secondary" name="mode" value="cancel">{{ 'Cancel'|ui }}</button></form>
+<div class="scroll"><table><tr><th>{{ 'Row'|ui }}</th><th>{{ 'Entry'|ui }}</th><th>{{ 'Result'|ui }}</th></tr>
+{% for x in result.results|sort((a,b)=>a.ok<=>b.ok) %}<tr><td><span dir="auto">{{ x.line }}</span></td><td><span dir="auto">{{ x.label }}</span></td><td>{{ x.ok?'✓':'✕' }} {{ x.message|ui }}</td></tr>{% endfor %}
+</table></div></section>
+{% endif %}
+<section class="card"><h2>{{ 'Past imports'|ui }}</h2>
+{% if imports %}<div class="scroll"><table><tr><th>{{ 'Date (UTC)'|ui }}</th><th>{{ 'Staff'|ui }}</th><th>{{ 'Files'|ui }}</th><th>{{ 'Documents'|ui }}</th><th>{{ 'Status'|ui }}</th></tr>
+{% for i in imports %}<tr><td>{{ i.created_at }}</td><td>{{ i.user }}</td><td><span dir="auto">{{ i.name }}</span></td><td>{{ i.count }}</td><td>{% if i.undone_by %}{{ 'Cancelled'|ui }}{% else %}<details><summary>{{ 'Cancel this import'|ui }}</summary><form method="post">{{ include('csrf.html.twig') }}<input type="hidden" name="branch" value="{{ branch }}"><input type="hidden" name="batch" value="{{ i.id }}"><p>{{ 'Reverses every entry this import saved, on its own date. Accounts it added stay.'|ui }}</p><button name="mode" value="undo">{{ 'Reverse its entries'|ui }}</button></form></details>{% endif %}</td></tr>{% endfor %}
+</table></div>{% else %}<p>{{ 'No imports yet.'|ui }}</p>{% endif %}
+</section>
+{% endblock %}

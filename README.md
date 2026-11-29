@@ -53,7 +53,7 @@ Users with the viewer role can read their assigned branch. Cashiers can record r
 
 To test restore, restore the private snapshot to a **new private file**, point a separate installation's DB_DATABASE at it, and run integrity and ledger checks. For rollback, record the pre-update commit before pulling. Roll the code back to that revision and retain the upgraded database for investigation. The new tables are additive. Restoring an older database discards later entries and requires a maintenance window and explicit approval. Keep private copies of the environment file, application key and database backups together under controlled access.
 
-Run `php tests/books.php`, `php tests/treasury.php`, and `python3 tests/staff_http.py` using the target PHP CLI. Acceptance data is synthetic. Confirm local payroll rules, reporting periods, balances and the preferred refund workflow with the accountant before entering live financial records.
+Run `php tests/books.php`, `php tests/migration.php`, `php tests/treasury.php`, and `python3 tests/staff_http.py` using the target PHP CLI. Acceptance data is synthetic. Confirm local payroll rules, reporting periods, balances and the preferred refund workflow with the accountant before entering live financial records.
 
 Matching open items and bank, supplier and statement reconciliation are retired. Deleting a document that still has an old allocation removes the allocation and reverses its FX document. Each branch can set a unique printable document prefix and sequence. The internal D-number remains a stable link for allocations and reversals.
 
