@@ -560,6 +560,17 @@ final class OfficeController extends AbstractController
                 rewind($file);
                 return new Response(stream_get_contents($file),200,['Content-Type'=>'text/csv; charset=utf-8','Content-Disposition'=>'attachment; filename="statement-'.$from.'-'.$to.'.csv"']);
             }
+            // A real PDF file, so phones can save or share the statement without the print dialog. mPDF shapes Arabic and needs no browser.
+            if ($query->get('download')==='pdf' && $statement) {
+                $rtl=$r->getLocale()==='ar';
+                $pdf=new \Mpdf\Mpdf(['format'=>'A4','margin_left'=>14,'margin_right'=>14,'margin_top'=>14,'margin_bottom'=>16,'default_font'=>'dejavusanscondensed',
+                    'autoScriptToLang'=>true,'autoLangToFont'=>true,'tempDir'=>$this->getParameter('kernel.cache_dir').'/mpdf']);
+                $pdf->SetDirectionality($rtl?'rtl':'ltr');
+                $pdf->SetTitle($this->language->label('Account statement').' · '.$account['name']);
+                $pdf->setFooter(['odd'=>['C'=>['content'=>'{PAGENO} / {nbpg}','font-size'=>8,'color'=>'#6b6e72'],'line'=>0]]);
+                $pdf->WriteHTML($this->renderView('account_statement_pdf.html.twig',compact('info','account','from','to','today','statement','profile','rtl')+['logo'=>$this->getParameter('kernel.project_dir').'/public/assets/midnight-travel.png']));
+                return new Response($pdf->Output('','S'),200,['Content-Type'=>'application/pdf','Content-Disposition'=>'attachment; filename="statement-'.$from.'-'.$to.'.pdf"']);
+            }
             return $this->render('account_statement.html.twig',['branch'=>$link]+compact('info','groups','account','selected','from','to','today','statement','profile','error','balances'));
         }
         if ($section==='statements') {

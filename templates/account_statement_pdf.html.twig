@@ -1,0 +1,46 @@
+{# The downloadable PDF copy of an account statement, laid out like the A4 printout. mPDF reads only simple CSS, so the layout uses tables. #}
+{% import 'statement_macros.html.twig' as m %}
+{% set cashBook=account.group in ['Bank','Safe'] %}{% set inLabel=(cashBook?'Money in':'Debit')|ui %}{% set outLabel=(cashBook?'Money out':'Credit')|ui %}
+{% set start=rtl?'right':'left' %}{% set end=rtl?'left':'right' %}
+<html dir="{{ rtl?'rtl':'ltr' }}"><head><style>
+body{font-family:dejavusanscondensed;font-size:9pt;color:#26282a;line-height:1.45}
+.muted,small,.label{color:#6b6e72;font-size:7.5pt}
+.label{line-height:1.3;margin-bottom:1.2mm}
+.lines small{line-height:1.35}
+.brand{width:100%;border-bottom:1pt solid #85144b;margin-bottom:5mm}
+.brand td{vertical-align:top;padding:0 0 4mm}
+.brand td.title{vertical-align:top;padding-top:2mm}
+.title{color:#85144b;font-size:19pt;font-weight:bold;text-align:{{ end }}}
+.company{font-size:10.5pt;font-weight:bold;margin-top:2mm}
+.meta{width:100%;margin-bottom:4mm}
+.meta td{vertical-align:top;padding:0}
+.meta strong{font-size:11pt}
+.figures{width:100%;background:#f3f2ed;margin-bottom:5mm}
+.figures td{padding:3mm 4mm}
+.figures strong{font-size:12pt}
+.lines{width:100%;border-collapse:collapse}
+.lines th{background:#f3f2ed;font-size:8pt;font-weight:bold;text-align:{{ start }};padding:2.2mm 2mm;border-bottom:1pt solid #26282a}
+.lines td{padding:2mm;border-bottom:.5pt solid #e6e7e8;vertical-align:top;text-align:{{ start }}}
+.lines .num{text-align:{{ end }};white-space:nowrap;font-size:8pt}
+.lines .closing td{background:#f3f2ed;font-weight:bold;border-top:1pt solid #26282a;border-bottom:0}
+.what{color:#26282a}
+.note{margin-top:5mm;font-size:11pt;font-weight:bold;text-align:{{ end }}}
+.issued{margin-top:8mm;padding-top:2.5mm;border-top:.5pt solid #d6d7d9;font-size:7.5pt;color:#6b6e72}
+</style></head><body>
+<table class="brand"><tr><td style="width:55%"><img src="{{ logo }}" style="width:38mm"><div class="company">{{ info.company }}</div>{% if profile.address|default('') %}<div class="muted">{{ profile.address }}</div>{% endif %}{% if profile.contact|default('') %}<div class="muted">{{ profile.contact }}</div>{% endif %}</td><td class="title">{{ 'Account statement'|ui }}</td></tr></table>
+<table class="meta"><tr>
+<td style="width:40%"><div class="label">{{ account.group|ui }}</div><strong>{{ account.name }}</strong></td>
+<td style="width:38%"><div class="label">{{ 'Statement period'|ui }}</div><bdi>{{ from }}</bdi> – <bdi>{{ to }}</bdi></td>
+<td style="text-align:{{ end }}"><div class="label">{{ 'Account currency'|ui }}</div><bdi>{{ account.currency }}</bdi></td></tr></table>
+<table class="figures"><tr>
+<td><div class="label">{{ 'Opening balance'|ui }}</div><strong>{{ m.balance(statement.opening) }} <bdi>{{ account.currency }}</bdi></strong></td>
+<td style="text-align:{{ end }}"><div class="label">{{ 'Closing balance'|ui }}</div><strong>{{ m.balance(statement.closing) }} <bdi>{{ account.currency }}</bdi></strong></td></tr></table>
+<table class="lines" repeat_header="1"><thead><tr><th style="width:13%">{{ 'Date'|ui }}</th><th>{{ 'Details'|ui }}</th><th class="num" style="width:15.5%">{{ inLabel }}</th><th class="num" style="width:15.5%">{{ outLabel }}</th><th class="num" style="width:19%">{{ 'Balance'|ui }}</th></tr></thead><tbody>
+<tr><td><bdi>{{ from }}</bdi></td><td colspan="3">{{ 'Opening balance'|ui }}</td><td class="num">{{ m.balance(statement.opening) }}</td></tr>
+{% for line in statement.lines %}<tr><td><bdi>{{ line.day }}</bdi></td><td>{{ m.details(line,null) }}</td><td class="num">{{ m.amount(line.debit) }}</td><td class="num">{{ m.amount(line.credit) }}</td><td class="num">{{ m.balance(line.balance) }}</td></tr>
+{% else %}<tr><td colspan="5">{{ 'No activity in this period.'|ui }}</td></tr>{% endfor %}
+<tr class="closing"><td><bdi>{{ to }}</bdi></td><td>{{ 'Closing balance'|ui }}</td><td class="num"><bdi>{{ statement.debits }}</bdi></td><td class="num"><bdi>{{ statement.credits }}</bdi></td><td class="num">{{ m.balance(statement.closing) }}</td></tr>
+</tbody></table>
+{% if account.group in ['Customer','Supplier'] %}<div class="note">{{ m.closing_note(account,statement) }}</div>{% endif %}
+<div class="issued">{{ 'Issued on'|ui }} <bdi>{{ today }}</bdi>{% if profile.registration|default('') %} · {{ 'Registration / tax number'|ui }} {{ profile.registration }}{% endif %}</div>
+</body></html>

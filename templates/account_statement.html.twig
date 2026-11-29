@@ -1,8 +1,6 @@
 {% extends 'layout.html.twig' %}
 {% set title='Account statements' %}
-{% macro balance(item) %}<bdi>{{ item.amount }}</bdi> {{ item.side|ui }}{% endmacro %}
-{# Zero debits and credits stay blank so the real amounts stand out. #}
-{% macro amount(value) %}{% if value matches '/[1-9]/' %}<bdi>{{ value }}</bdi>{% endif %}{% endmacro %}
+{% import 'statement_macros.html.twig' as m %}
 {% block content %}
 {% set here=app.request.pathInfo~(app.request.queryString?'?'~app.request.queryString:'') %}
 <form class="statement-tools card" method="get">
@@ -46,6 +44,7 @@
 </div>{% endif %}
 {% if statement %}
 <div class="actions"><button type="button" onclick="window.print()">{{ 'Print / save PDF'|ui }}</button>
+<a href="{{ path('office',{branch:branch,section:'statement',account:selected,from:from,to:to,download:'pdf'}) }}">{{ 'Download PDF'|ui }}</a>
 <a href="{{ path('office',{branch:branch,section:'statement',account:selected,from:from,to:to,download:'csv'}) }}">{{ 'Download CSV'|ui }}</a>
 {% set party=selected|split(':') %}
 {% if info.role!='viewer' and party[0] in ['customer','supplier'] %}<a class="button" href="{{ path('task',{branch:branch,task:party[0]=='customer'?'receipt':'supplier-payment',(party[0]):party[1],back:here}) }}">{{ (party[0]=='customer'?'Record receipt':'Pay supplier')|ui }}</a>{% endif %}{% if info.role!='viewer' and party[0] in ['customer','supplier','creditor','employee'] %} <a class="button secondary" href="{{ path('task',{branch:branch,task:'balance-transfer',from:party[0]~':'~party[1],back:here}) }}">{{ 'Journal transfer'|ui }}</a>{% endif %}
@@ -57,17 +56,17 @@
 <div class="statement-meta"><div><small>{{ account.group|ui }}</small><strong>{{ account.name }}</strong></div>
 <div><small>{{ 'Statement period'|ui }}</small><bdi>{{ from }}</bdi> – <bdi>{{ to }}</bdi></div>
 <div><small>{{ 'Account currency'|ui }}</small><bdi>{{ account.currency }}</bdi></div></div>
-<div class="statement-figures">{% for label,value in {'Opening balance':statement.opening,'Closing balance':statement.closing} %}<div><small>{{ label|ui }}</small><strong>{{ _self.balance(value) }} <bdi>{{ account.currency }}</bdi></strong></div>{% endfor %}</div>
+<div class="statement-figures">{% for label,value in {'Opening balance':statement.opening,'Closing balance':statement.closing} %}<div><small>{{ label|ui }}</small><strong>{{ m.balance(value) }} <bdi>{{ account.currency }}</bdi></strong></div>{% endfor %}</div>
 {# Banks and safes read as money in and out; customers, suppliers and general accounts keep debit and credit. #}
 {% set cashBook=account.group in ['Bank','Safe'] %}{% set inLabel=(cashBook?'Money in':'Debit')|ui %}{% set outLabel=(cashBook?'Money out':'Credit')|ui %}
-<div class="scroll"><table class="statement-table"><thead><tr><th>{{ 'Date'|ui }}</th><th>{{ 'Document and reference'|ui }}</th><th>{{ 'Passenger, ticket and PNR'|ui }}</th><th>{{ 'Activity'|ui }}</th><th class="num">{{ inLabel }}</th><th class="num">{{ outLabel }}</th><th class="num">{{ 'Balance'|ui }}</th>{% if info.role!='viewer' %}<th class="no-print"></th>{% endif %}</tr></thead><tbody>
+<div class="scroll"><table class="statement-table"><thead><tr><th>{{ 'Date'|ui }}</th><th>{{ 'Details'|ui }}</th><th class="num">{{ inLabel }}</th><th class="num">{{ outLabel }}</th><th class="num">{{ 'Balance'|ui }}</th>{% if info.role!='viewer' %}<th class="no-print"></th>{% endif %}</tr></thead><tbody>
 {% set edit=info.role!='viewer' %}
-<tr><td><bdi>{{ from }}</bdi></td><td colspan="5" class="label">{{ 'Opening balance'|ui }}</td><td class="num">{{ _self.balance(statement.opening) }}</td>{% if edit %}<td class="no-print"></td>{% endif %}</tr>
-{% for line in statement.lines %}<tr data-line><td><bdi>{{ line.day }}</bdi></td><td>{% if line.doc %}<a href="{{ path('office',{branch:branch,section:'d',doc:line.doc,back:here}) }}"><bdi>{{ line.number }}</bdi></a>{% else %}<bdi>{{ line.number }}</bdi>{% endif %}<small>{{ line.reference }}</small></td><td class="ticket">{% if line.passenger %}<bdi>{{ line.passenger }}</bdi>{% endif %}{% if line.ticket %}<small>{{ 'Ticket'|ui }} <bdi>{{ line.ticket }}</bdi></small>{% endif %}{% if line.pnr %}<small>PNR <bdi>{{ line.pnr }}</bdi></small>{% endif %}</td><td class="activity">{% if line.note %}<span dir="auto" title="{{ line.operation|ui }}">{{ line.note }}</span>{% else %}{{ line.operation|ui }}{% endif %}</td><td class="num" data-label="{{ inLabel }}">{{ _self.amount(line.debit) }}</td><td class="num" data-label="{{ outLabel }}">{{ _self.amount(line.credit) }}</td><td class="num" data-label="{{ 'Balance'|ui }}">{{ _self.balance(line.balance) }}</td>{% if edit %}<td class="no-print">{% if line.doc %}<a href="{{ path('office',{branch:branch,section:'edit',doc:line.doc,back:here}) }}">{{ 'Edit'|ui }}</a><a href="{{ path('office',{branch:branch,section:'d',doc:line.doc,back:here}) }}#change">{{ 'Delete'|ui }}</a>{% endif %}</td>{% endif %}</tr>
-{% else %}<tr><td colspan="{{ edit?8:7 }}" class="label">{{ 'No activity in this period.'|ui }}</td></tr>{% endfor %}
-<tr id="no-match" hidden><td colspan="{{ edit?8:7 }}" class="label">{{ 'No lines match your search.'|ui }}</td></tr>
-<tr class="closing"><td><bdi>{{ to }}</bdi></td><th colspan="3">{{ 'Closing balance'|ui }}</th><td class="num" data-label="{{ inLabel }}"><bdi>{{ statement.debits }}</bdi></td><td class="num" data-label="{{ outLabel }}"><bdi>{{ statement.credits }}</bdi></td><td class="num" data-label="{{ 'Balance'|ui }}">{{ _self.balance(statement.closing) }}</td>{% if edit %}<td class="no-print"></td>{% endif %}</tr></tbody></table></div>
-{% if account.group in ['Customer','Supplier'] %}<p class="balance-note">{% if statement.closing_minor==0 %}{{ 'This account is settled as of the closing date.'|ui }}{% elseif account.group=='Customer' %}{{ (statement.closing_minor>0?'Amount due from customer':'Credit in customer’s favour')|ui }}{% else %}{{ (statement.closing_minor<0?'Amount payable to supplier':'Supplier prepayment or credit')|ui }}{% endif %}{% if statement.closing_minor!=0 %} · <bdi>{{ statement.closing.amount }} {{ account.currency }}</bdi>{% endif %}</p>{% endif %}
+<tr><td><bdi>{{ from }}</bdi></td><td colspan="3" class="label">{{ 'Opening balance'|ui }}</td><td class="num">{{ m.balance(statement.opening) }}</td>{% if edit %}<td class="no-print"></td>{% endif %}</tr>
+{% for line in statement.lines %}<tr data-line><td><bdi>{{ line.day }}</bdi></td><td class="details">{{ m.details(line,line.doc?path('office',{branch:branch,section:'d',doc:line.doc,back:here}):null) }}</td><td class="num" data-label="{{ inLabel }}">{{ m.amount(line.debit) }}</td><td class="num" data-label="{{ outLabel }}">{{ m.amount(line.credit) }}</td><td class="num" data-label="{{ 'Balance'|ui }}">{{ m.balance(line.balance) }}</td>{% if edit %}<td class="no-print">{% if line.doc %}<a href="{{ path('office',{branch:branch,section:'edit',doc:line.doc,back:here}) }}">{{ 'Edit'|ui }}</a><a href="{{ path('office',{branch:branch,section:'d',doc:line.doc,back:here}) }}#change">{{ 'Delete'|ui }}</a>{% endif %}</td>{% endif %}</tr>
+{% else %}<tr><td colspan="{{ edit?6:5 }}" class="label">{{ 'No activity in this period.'|ui }}</td></tr>{% endfor %}
+<tr id="no-match" hidden><td colspan="{{ edit?6:5 }}" class="label">{{ 'No lines match your search.'|ui }}</td></tr>
+<tr class="closing"><td><bdi>{{ to }}</bdi></td><th>{{ 'Closing balance'|ui }}</th><td class="num" data-label="{{ inLabel }}"><bdi>{{ statement.debits }}</bdi></td><td class="num" data-label="{{ outLabel }}"><bdi>{{ statement.credits }}</bdi></td><td class="num" data-label="{{ 'Balance'|ui }}">{{ m.balance(statement.closing) }}</td>{% if edit %}<td class="no-print"></td>{% endif %}</tr></tbody></table></div>
+{% if account.group in ['Customer','Supplier'] %}<p class="balance-note">{{ m.closing_note(account,statement) }}</p>{% endif %}
 <footer>{{ 'Issued on'|ui }} <bdi>{{ today }}</bdi>{% if profile.registration|default('') %} · {{ 'Registration / tax number'|ui }} {{ profile.registration }}{% endif %}</footer>
 </article>
 <script>

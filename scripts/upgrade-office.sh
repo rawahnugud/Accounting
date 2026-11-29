@@ -2,6 +2,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 bash scripts/backup.sh pre-office
+# Install new or updated libraries (for example mPDF for statement PDFs) before the code that needs them runs.
+composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
+composer check-platform-reqs --no-dev
 php artisan migrate --force
 # Production never checks the compiled container for staleness, so drop it and let the next request rebuild it with the new routes and services.
 rm -rf "$(php -r 'require "bootstrap/runtime.php"; echo (($_SERVER["LARAVEL_STORAGE_PATH"] ?? "") ?: "storage")."/framework/cache/symfony";')"

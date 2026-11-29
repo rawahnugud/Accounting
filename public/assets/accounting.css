@@ -224,21 +224,22 @@ main>ul>li{padding:1rem 1.25rem;background:var(--paper);border-radius:var(--radi
 .statement-paper .scroll{box-shadow:none;border:1px solid var(--line)}
 .statement-table td,.statement-table th{text-align:start}
 .statement-table .num,.statement-table td.no-print{text-align:end;white-space:nowrap}
-/* A line's note replaces the operation name and gets room to read; headers wrap and Edit and Delete stack so the table fits the page. */
-.statement-table td.activity{min-width:10rem;overflow-wrap:anywhere;white-space:normal}
+/* One details cell holds the note or operation, then the document, reference, passenger, ticket and PNR; codes stay whole and Edit and Delete stack so the table fits the page. */
+.statement-table td.details{min-width:12rem;overflow-wrap:anywhere;white-space:normal}
+.statement-table .what{color:var(--ink)}
+.statement-table .code{white-space:nowrap;overflow-wrap:normal}
 .statement-table th{white-space:normal}
 .statement-table td,.statement-table th{padding-inline:.65rem}
 .statement-table td.no-print a{display:block}
-.statement-table td.activity span{display:block}
 @media screen and (max-width:640px){.statement-table td.no-print a{display:inline-block;margin-inline-start:1.25rem}}
-/* Print never uses the narrow-screen nowrap rule: notes wrap and the notes column gets the room, so every column fits on A4. */
+/* Print never uses the narrow-screen nowrap rule: five columns on A4, with the details column taking the room left by the date and the amounts. */
 @media print{
   .statement-table{table-layout:fixed}
-  .statement-table td,.statement-table th{white-space:normal}.statement-table td{overflow-wrap:anywhere}
-  .statement-table .num{font-size:8pt}
-  .statement-table td.activity{min-width:0}
-  .statement-table thead th:nth-child(1){width:12.5%}.statement-table thead th:nth-child(2){width:10%}.statement-table thead th:nth-child(3){width:9%}
-  .statement-table thead th:nth-child(5),.statement-table thead th:nth-child(6){width:13%}.statement-table thead th:nth-child(7){width:19%}
+  .statement-table td,.statement-table th{white-space:normal}
+  .statement-table .num{font-size:8pt;white-space:nowrap}
+  .statement-table td.details{min-width:0}
+  .statement-table thead th:nth-child(1){width:13%}
+  .statement-table thead th:nth-child(3),.statement-table thead th:nth-child(4){width:15.5%}.statement-table thead th:nth-child(5){width:19%}
 }
 /* On phones each statement line becomes a small card so amounts and balances stay on screen. */
 @media screen and (max-width:640px){
