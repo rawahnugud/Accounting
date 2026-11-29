@@ -17,11 +17,11 @@
 <nav class="primary" aria-label="{{ 'Main navigation'|ui }}">{% for route,label in areas %}
 <a href="{{ path(route) }}" {% if app.request.attributes.get('_route')==route %}aria-current="page"{% endif %}>{{ label|ui }}</a>
 {% endfor %}</nav>
-{% if branch is defined and info is defined %}
+{% if (branch is defined and info is defined) or is_granted('ROLE_ADMIN') %}{% set nav_branch=info is defined ? branch : 0 %}
 <nav class="primary branch-nav" aria-label="{{ 'Branch navigation'|ui }}">
-<a href="{{ path('office',{branch:branch,section:'statement'}) }}" {% if app.request.query.get('view')=='statement' %}aria-current="page"{% endif %}>{{ 'Account statements'|ui }}</a>
+<a href="{{ path('office',{branch:nav_branch,section:'statement'}) }}" {% if app.request.query.get('view')=='statement' %}aria-current="page"{% endif %}>{{ 'Account statements'|ui }}</a>
 {% for page,label in {'post':'Record transaction','report':'General ledger','statements':'Management reports'} %}
-{% if page!='post' or info.role!='viewer' %}<a href="{{ path('office',{branch:branch,section:{'post':'new','report':'ledger','statements':'reports'}[page]}) }}" {% if app.request.attributes.get('section')==page and app.request.query.get('view')!='statement' %}aria-current="page"{% endif %}>{{ label|ui }}</a>{% endif %}
+{% if page!='post' or (info.role ?? 'admin')!='viewer' %}<a href="{{ path('office',{branch:nav_branch,section:{'post':'new','report':'ledger','statements':'reports'}[page]}) }}" {% if app.request.attributes.get('section')==page and app.request.query.get('view')!='statement' %}aria-current="page"{% endif %}>{{ label|ui }}</a>{% endif %}
 {% endfor %}</nav>
 {% endif %}
 <form class="logout" action="{{ path('logout') }}" method="post">{{ include('csrf.html.twig') }}<button>{{ 'Sign out'|ui }}</button></form>
