@@ -7,6 +7,7 @@ use App\Accounting\Corrections;
 use App\Accounting\AccountStatement;
 use App\Language;
 use App\Accounting\Books;
+use App\Accounting\Migration;
 use App\Accounting\Reports;
 use DomainException;
 use PDO;
@@ -134,6 +135,76 @@ final class OfficeController extends AbstractController
             'banks'=>$this->rows('SELECT a.*,b.name AS branch FROM cash_accounts a JOIN branches b ON b.id=a.branch_id'),
             'audit'=>$this->rows('SELECT a.*,u.name FROM audit_events a JOIN users u ON u.id=a.user_id ORDER BY a.id DESC LIMIT 100')
         ]);
+    }
+    /** Moving from the old system: check uploaded CSV files, then import or cancel them, cancel a past import, or download data and templates. */
+    public function migration(Request $r): Response
+    {
+        $u=$this->identity();
+        if (!$u['is_admin']) { throw $this->createAccessDeniedException(); }
+        $branches=$this->rows('SELECT b.id,b.name,c.name AS company FROM branches b JOIN companies c ON c.id=b.company_id ORDER BY c.name,b.name');
+        $branch=(int)($r->request->get('branch') ?? $r->query->get('branch') ?? ($branches[0]['id'] ?? 0));
+        if (!in_array($branch,array_map('intval',array_column($branches,'id')),true)) { throw $this->createNotFoundException(); }
+        $m=new Migration($this->db,$branch,(int)$u['id']);
+        $sheet=(string)$r->query->get('download','');
+        if (in_array($sheet,['accounts','transactions'],true)) {
+            $template=$r->query->getBoolean('template');
+            return new Response($template ? Migration::template($sheet) : $m->export($sheet),200,
+                ['Content-Type'=>'text/csv; charset=utf-8','Content-Disposition'=>'attachment; filename="'.$sheet.($template?'-template':'').'.csv"']);
+        }
+        // A checked upload waits here until Import or Cancel, so the same bytes that were checked are the ones saved.
+        $dir=$this->getParameter('kernel.project_dir').'/storage/app/private/imports';
+        $result=null; $token='';
+        if ($r->isMethod('POST')) {
+            $this->csrf($r);
+            $mode=(string)$r->request->get('mode','');
+            $token=(string)$r->request->get('token','');
+            if ($token!=='' && !preg_match('/^[a-f0-9]{32}$/D',$token)) { throw new HttpException(422,'Invalid upload.'); }
+            try {
+                if ($mode==='undo') {
+                    $m->undo($r->request->getInt('batch'));
+                    $this->addFlash('message','Import cancelled. Its entries were reversed.');
+                    return $this->redirectToRoute('migration',['branch'=>$branch]);
+                }
+                if ($mode==='cancel') {
+                    if ($token!=='' && is_file("$dir/$token.json")) { unlink("$dir/$token.json"); }
+                    $this->addFlash('message','Import cancelled. Nothing was saved.');
+                    return $this->redirectToRoute('migration',['branch'=>$branch]);
+                }
+                if ($mode==='check') {
+                    $files=[];
+                    foreach ($r->files->all('files') as $file) {
+                        if (!$file || !$file->isValid() || $file->getSize()>10000000) { throw new DomainException('Upload CSV files of up to 10 MB each.'); }
+                        $files[]=[$file->getClientOriginalName(),(string)file_get_contents($file->getPathname())];
+                    }
+                    if (!$files) { throw new DomainException('Choose one or more CSV files.'); }
+                    $kind=(string)$r->request->get('kind','customer'); $what=(string)$r->request->get('what','history');
+                    $result=$m->load($files,false,$kind,$what);
+                    $token='';
+                    if ($result['ok']) {
+                        $token=bin2hex(random_bytes(16));
+                        if (!is_dir($dir)) { mkdir($dir,0700,true); }
+                        file_put_contents("$dir/$token.json",json_encode(compact('files','branch','kind','what'),JSON_THROW_ON_ERROR));
+                    }
+                } elseif ($mode==='import') {
+                    $saved=json_decode(is_file("$dir/$token.json") ? (string)file_get_contents("$dir/$token.json") : '',true)
+                        ?: throw new DomainException('The checked files are no longer available. Upload them again.');
+                    if ((int)$saved['branch']!==$branch) { throw new HttpException(422,'Invalid upload.'); }
+                    $result=$m->load($saved['files'],true,$saved['kind'],$saved['what']);
+                    if ($result['ok']) {
+                        unlink("$dir/$token.json");
+                        $this->addFlash('message','Import saved.');
+                        return $this->redirectToRoute('migration',['branch'=>$branch]);
+                    }
+                } else {
+                    throw new HttpException(422,'Choose an import action.');
+                }
+            } catch (DomainException $e) {
+                $this->addFlash('error',$e->getMessage());
+                return $this->redirectToRoute('migration',['branch'=>$branch]);
+            }
+        }
+        return $this->render('migration.html.twig',['branches'=>$branches,'branch'=>$branch,'result'=>$result,'token'=>$token,
+            'imports'=>$this->rows('SELECT i.*,u.name AS user,json_array_length(i.documents) AS count FROM imports i JOIN users u ON u.id=i.user_id WHERE i.branch_id=? ORDER BY i.id DESC LIMIT 50',[$branch])]);
     }
     private function setup(array $f,int $actor): string
     {

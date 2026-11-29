@@ -1,0 +1,86 @@
+<?php
+declare(strict_types=1);
+require dirname(__DIR__).'/vendor/autoload.php';
+use App\Accounting\Migration;
+
+$db=new PDO('sqlite::memory:',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+$db->exec('PRAGMA foreign_keys=ON');
+foreach (glob(dirname(__DIR__).'/database/*.sql') as $f) { $db->exec(file_get_contents($f)); }
+$db->exec("INSERT INTO users(id,name,email,password,is_admin) VALUES (1,'Admin','local@test.invalid','unused',1);
+INSERT INTO companies VALUES (1,'Test','USD'); INSERT INTO branches VALUES (1,1,'Sudan');
+INSERT INTO rates VALUES (1,'SDG','2025-12-01','5650');");
+function same($actual,$want): void { if ($actual!==$want) { throw new RuntimeException(json_encode([$actual,$want],JSON_UNESCAPED_UNICODE)); } }
+function pass(string $what): void { echo "PASS $what\n"; }
+$m=new Migration($db,1,1);
+$count=fn()=>(int)$db->query('SELECT COUNT(*) FROM documents')->fetchColumn();
+$balance=fn($a)=>(int)$db->query("SELECT COALESCE(SUM(native_minor),0) FROM ledger WHERE account=".$db->quote($a))->fetchColumn();
+
+$accounts=Migration::template('accounts');
+$transactions=Migration::template('transactions');
+$check=$m->load([['transactions.csv',$transactions]],false);
+same($check['ok'],false);
+same(str_contains($check['results'][0]['message'],'is not set up'),true);
+pass('a transaction naming a missing account fails the check');
+
+$check=$m->load([['accounts.csv',$accounts],['transactions.csv',$transactions]],false);
+same($check['ok'],true); same($count(),0); same((int)$db->query('SELECT COUNT(*) FROM parties')->fetchColumn(),0);
+pass('a check saves nothing');
+
+$saved=$m->load([['accounts.csv',$accounts],['transactions.csv',$transactions]],true);
+same($saved['ok'],true); same($saved['documents'],6); same($count(),6);
+same($balance('customer:1'),98000+60000-60000);
+same($balance('supplier:2'),-155489-58000+58000);
+pass('templates load accounts, openings with sides, a sale with ticket details, a receipt at an agreed rate and a payment');
+
+same($m->load([['transactions.csv',$transactions]],true)['documents'],0); same($count(),6);
+pass('loading the same file again is recognised and adds nothing');
+
+$bad=str_replace('2026-01-07','2026-13-07',$transactions);
+$result=$m->load([['transactions.csv',$bad]],true);
+same($result['ok'],false); same($result['batch'],null); same($count(),6);
+pass('one bad row stops the whole import');
+
+$exported=$m->export('transactions');
+$fresh=new PDO('sqlite::memory:',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+foreach (glob(dirname(__DIR__).'/database/*.sql') as $f) { $fresh->exec(file_get_contents($f)); }
+$fresh->exec("INSERT INTO users(id,name,email,password,is_admin) VALUES (1,'Admin','local@test.invalid','unused',1);
+INSERT INTO companies VALUES (1,'Test','USD'); INSERT INTO branches VALUES (1,1,'Sudan'); INSERT INTO rates VALUES (1,'SDG','2025-12-01','5650');");
+$copy=new Migration($fresh,1,1);
+same($copy->load([['a.csv',$m->export('accounts')],['t.csv',$exported]],true)['documents'],6);
+same($copy->export('transactions'),$exported);
+pass('export loads into an empty system and exports the same file');
+
+same($m->undo($saved['batch']),6);
+same($balance('customer:1'),0); same($balance('supplier:2'),0);
+try { $m->undo($saved['batch']); throw new RuntimeException('Expected rejection'); } catch (DomainException) {}
+pass('a finished import can be cancelled once');
+
+// The old system's statement export: header block, then description, rate, receipt, balance, credit, debit and date columns.
+$row=fn(array $cells)=>implode(',',array_map(fn($v)=>'"'.$v.'"',array_replace(array_fill(0,23,''),$cells)));
+$statement=implode("\n",[
+    $row([0=>'Midnight Travel & Tourism']),
+    $row([0=>'29/Nov/2026',3=>':',5=>'إلـى',6=>'01-Jan-2026',7=>':',9=>'في الفـتـرة مـن',11=>'Sample Customer',21=>':',22=>'الحـســـــاب']),
+    $row([4=>'دولار امريكي',7=>':',9=>'الـعــمــلــة']),
+    $row([0=>'100.00',17=>'الرصـيـد الإفـتـتـاحـي : ']),
+    $row([0=>'الـبـيــان',8=>'سعر الصرف',10=>'الإيـصـال',12=>'الرصــيـــد',15=>'دائـــن',16=>'مــديــن',19=>'التـاريـخ']),
+    $row([0=>' مبيعات تذاكـر Tarco Airline - USD لحساب Sample Customer -  - Tarco Airline - USD حجز/تذكرة رقم XYZ789 إسم المسافر AD Mr. JOHN DOE الوجهه KRT-JED',7=>'1.00',10=>'17',12=>'350.00',16=>'250.00',20=>'14-May-2026']),
+    $row([0=>' إيداع بواسطة Sample Customer في حساب بنك الخرطوم',7=>'1.00',10=>'18',12=>'( 50.00 )',15=>'400.00',20=>'15-May-2026']),
+    $row([15=>'400.00',16=>'250.00',19=>'الإجــمــالــي']),
+    $row([0=>'( 50.00 )',18=>'الرصـيـد الختـامــي :']),
+]);
+$history=$m->load([['Statement.csv',$statement]],true,'customer','history');
+same($history['ok'],true); same($history['documents'],3);
+$ali=(int)$db->query("SELECT id FROM parties WHERE name='Sample Customer'")->fetchColumn();
+same($balance("customer:$ali"),-5000);
+$meta=json_decode($db->query("SELECT details FROM documents WHERE reference='Old #17'")->fetchColumn(),true);
+same([$meta['pnr'],$meta['passenger'],$meta['route'],$meta['airline']],['XYZ789','AD Mr. JOHN DOE','KRT-JED','Tarco Airline - USD']);
+pass('an old-system statement loads its opening balance and every line with ticket details, and the balance matches');
+
+same($m->load([['Statement.csv',str_replace('"( 50.00 )","","","","","",','"( 60.00 )","","","","","",',$statement)]],false,'customer','history')['ok'],false);
+pass('a statement whose lines do not add up to its balances is rejected');
+
+$m->undo($history['batch']);
+$balanceOnly=$m->load([['Statement.csv',$statement]],true,'customer','balance');
+same($balanceOnly['documents'],1); same($balance("customer:$ali"),-5000);
+same((string)$db->query("SELECT day FROM documents ORDER BY id DESC LIMIT 1")->fetchColumn(),'2026-11-29');
+pass('balance only posts the closing balance on the statement date');

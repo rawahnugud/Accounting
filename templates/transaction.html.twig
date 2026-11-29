@@ -15,7 +15,7 @@
 {% set fields={
  sale:'customer supplier',reissue:'customer supplier',refund:'customer supplier',receipt:'customer cash',customer_refund:'customer cash',
  supplier_payment:'supplier cash',supplier_refund:'supplier cash',liability:'creditor',loan:'creditor cash',repayment:'creditor cash',payroll:'employee',
- salary_payment:'employee cash',advance:'employee cash',recovery:'employee',transfer:'cash destination',opening_party:'customer supplier'
+ salary_payment:'employee cash',advance:'employee cash',recovery:'employee',transfer:'cash destination',opening_party:'customer supplier creditor'
 } %}
 {% set accounts=(fields[kind]|default('cash'))|split(' ') %}
 {% set travel=kind in ['sale','reissue','refund'] %}
@@ -24,7 +24,7 @@
 {% if cancel %}<a href="{{ cancel }}">{{ '← Back'|ui }}</a>{% else %}<a href="{{ path('office',{branch:branch,section:'new'}) }}">{{ '← Choose a different task'|ui }}</a>{% endif %}
 <form class="card task-form" method="post">{{ include('csrf.html.twig') }}
 {% if f.amend|default(0) %}<h2>{{ 'Amend document'|ui }} D-{{ f.amend }}</h2><input type="hidden" name="amend" value="{{ f.amend }}">{% endif %}{% if f.back|default('') %}<input type="hidden" name="back" value="{{ f.back }}">{% endif %}
-<input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="request_key" value="{{ f.request_key|default(key) }}">
+<input type="hidden" name="kind" value="{{ kind }}">{% if f.side|default('') %}<input type="hidden" name="side" value="{{ f.side }}">{% endif %}<input type="hidden" name="request_key" value="{{ f.request_key|default(key) }}">
 {% if kind=='opening_party' %}<p>{{ 'Choose either a customer or a supplier.'|ui }}</p>{% endif %}
 <div class="grid">
 {% if kind=='balance_transfer' %}<p>{{ 'The From account is credited and the To account is debited, for example when a client pays a supplier or creditor directly.'|ui }}</p>
