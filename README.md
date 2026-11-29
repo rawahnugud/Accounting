@@ -39,7 +39,17 @@ bash scripts/promote-admin.sh rawah@midnighttravel.net
 
 `scripts/update.sh` pulls and runs `scripts/upgrade-office.sh`. It keeps the PHP handler block that cPanel adds to `public/.htaccess`, so the pull no longer conflicts on that file, and it stops if the file has any other local change. The upgrade clears the compiled Symfony cache. The promotion step is only needed once.
 
-For a daily verified snapshot, add a cPanel cron job such as `0 2 * * * export PATH="/opt/alt/php81/usr/bin:$PATH"; bash "$HOME/apps/accounting-php81/scripts/backup.sh"`, using the same PHP path as above. Snapshots go to `~/accounting-backups` (or ACCOUNTING_BACKUPS), daily ones older than 30 days (ACCOUNTING_BACKUP_DAYS) are removed, and a warning is printed if any document does not balance. Copy snapshots off the server from time to time.
+For a daily verified snapshot, add a cPanel cron job such as `0 2 * * * export PATH="/opt/alt/php81/usr/bin:$PATH"; bash "$HOME/apps/accounting-php81/scripts/backup.sh"`, using the same PHP path as above. Snapshots go to `~/accounting-backups` (or ACCOUNTING_BACKUPS), daily ones older than 30 days (ACCOUNTING_BACKUP_DAYS) are removed, and a warning is printed if any document does not balance. Copy snapshots off the server from time to time, or let the backup do it:
+
+**Off-site copy.** Create a private file `~/.accounting-offsite` (run `chmod 600 ~/.accounting-offsite`) with the upload address, its login and a long passphrase:
+
+```sh
+ACCOUNTING_OFFSITE_URL="https://app.koofr.net/dav/Koofr/accounting-backups/"
+ACCOUNTING_OFFSITE_USER="you@example.com:app-password"
+ACCOUNTING_BACKUP_PASSPHRASE="a long random phrase kept outside this server"
+```
+
+Each backup is then compressed, encrypted with AES-256 and uploaded with curl. Any WebDAV address (Koofr, pCloud, Nextcloud, a NAS) works, and so do `ftps://` or `sftp://` addresses if the host's curl supports them; create the destination folder first. If the upload fails the script exits with an error, so the cron email reports it, and the local snapshot is kept. Old copies are not removed from the destination, so set its own retention or delete old files there. Keep the passphrase somewhere safe off the server, because without it the copies cannot be opened. To restore one, download it and run `openssl enc -d -aes-256-cbc -pbkdf2 -in FILE.sqlite.gz.enc | gunzip > restored.sqlite`, then follow the restore test below.
 
 To promote an existing staff login with its current password, run `php artisan staff:promote EMAIL --keep-password` from the private hosting terminal.
 
