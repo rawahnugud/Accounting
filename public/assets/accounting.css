@@ -224,6 +224,11 @@ main>ul>li{padding:1rem 1.25rem;background:var(--paper);border-radius:var(--radi
 .statement-paper .scroll{box-shadow:none;border:1px solid var(--line)}
 .statement-table td,.statement-table th{text-align:start}
 .statement-table .num,.statement-table td.no-print{text-align:end;white-space:nowrap}
+/* A line's note replaces the operation name and gets room to read; headers wrap and Edit and Delete stack so the table fits the page. */
+.statement-table td.activity{min-width:10rem;overflow-wrap:anywhere;white-space:normal}
+.statement-table th{white-space:normal}
+.statement-table td,.statement-table th{padding-inline:.65rem}
+.statement-table td.no-print a{display:block}
 /* On phones each statement line becomes a small card so amounts and balances stay on screen. */
 @media screen and (max-width:640px){
   .statement-paper .scroll{overflow:visible;border:0}

@@ -48,6 +48,7 @@ final class AccountStatement
                 'operation'=>Books::TYPES[$row['kind']] ?? ucfirst(str_replace('_',' ',$row['kind'])),
                 'pnr'=>($details['pnr'] ?? '') ?: ($related['pnr'] ?? ''), 'ticket'=>($details['ticket'] ?? '') ?: ($related['ticket'] ?? ''),
                 'passenger'=>($details['passenger'] ?? '') ?: ($related['passenger'] ?? ''),
+                'note'=>$details['note'] ?? '',
                 'debit'=>$format($debit),'credit'=>$format($credit),'balance'=>$signed($balance)];
         }
         return ['lines'=>$lines,'opening'=>$signed($opening),'closing'=>$signed($balance),
