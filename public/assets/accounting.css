@@ -530,3 +530,37 @@ main nav.tabs a[aria-current]{background:var(--wine);color:#fff;box-shadow:0 1px
 .doc-menu>div a{padding:.5rem .75rem;border-radius:var(--radius-sm);color:var(--ink);text-decoration:none}
 .doc-menu>div a:hover{background:var(--soft);color:var(--wine)}
 .doc-accounting td:nth-child(n+2),.doc-accounting th:nth-child(n+2){text-align:end}
+/* Phones: the top bar keeps the currency picker and language switch whole, and the page title in the sidebar stands in for "Accounting system". */
+@media(max-width:560px){
+  .topbar{gap:.5rem}
+  .staff .topbar>strong{display:none}
+  .theme-toggle{margin-inline-start:0}
+  .view-currency{flex:none;margin-inline-start:auto}
+}
+/* Phones: a table wider than the screen (marked .stack by the layout script) shows one card per row, each value labelled with its column heading. */
+@media screen and (max-width:640px){
+  .scroll:has(>table.stack){overflow:visible}
+  table.stack,.stack>tbody,.stack>tfoot,.stack tr,.stack td,.stack th{display:block;width:auto}
+  .stack>thead,.stack tr.stack-head{display:none}
+  .stack tr{padding:.6rem .9rem;border-bottom:1px solid var(--line)}
+  .stack tr:last-child{border-bottom:0}
+  .stack tr>:is(td,th){padding:.15rem 0;border:0;white-space:normal;overflow-wrap:anywhere;text-align:start;background:none}
+  .stack tr>:first-child{color:var(--ink);font-weight:600}
+  .stack tr>[data-label]{text-align:end}
+  .stack tr>[data-label]::before{content:attr(data-label);float:inline-start;margin-inline-end:1rem;color:var(--muted);font-weight:400;text-align:start}
+  .stack tr>:is(:empty,:has(>bdi:only-child:empty)){display:none}
+  .dual-values.stack td:last-child{background:none}
+  .stack tr>[data-label]:has(details,form){text-align:start}
+  .stack tr>[data-label]:has(details,form)::before{float:none;display:block;margin-bottom:.3rem}
+  .stack .closing>*{border-top:0}
+}
+/* Free text takes its direction from its first letter, so Arabic reads right to left on English screens and English names are not cut on Arabic ones. */
+.doc-details dd>bdi{display:block;unicode-bidi:plaintext}
+input:not([type]),input[type=text],input[type=search],textarea{unicode-bidi:plaintext}
+/* A4 print from any device: the phone nowrap rule (max-width:860px also matches the page) must not push columns off the paper, and long passenger names wrap between words inside a wider column. */
+@media print{
+  th,td{white-space:normal}
+  .statement-table td.ticket bdi{white-space:normal}
+  .statement-table td.ticket{overflow-wrap:normal}
+  .statement-table thead th:nth-child(3){width:15%}
+}
