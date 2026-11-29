@@ -37,6 +37,7 @@ final class Books
         return $value;
     }
     private array $overrides=[];
+    private array $viewRates=[];
     private function rate(string $currency,string $day): array
     {
         $row=$this->one('SELECT c.reporting_currency AS base, n.decimals AS places, r.decimals AS base_places
@@ -59,7 +60,8 @@ final class Books
     /** A reporting-currency amount shown in another currency at the rate on the day. Read only; nothing is posted. */
     public function fromBase(int $base,string $currency,string $day): int
     {
-        return $this->convert($base,$this->rate($currency,$day),false);
+        // Screens convert every line at one day's rate, so look each rate up once per request.
+        return $this->convert($base,$this->viewRates[$currency.'|'.$day] ??= $this->rate($currency,$day),false);
     }
     /**
      * Restate foreign-currency balances at the day's rate and post the difference to exchange differences.

@@ -668,9 +668,9 @@ final class OfficeController extends AbstractController
             SUM(CASE WHEN e.account='service_cost' THEN e.base_minor ELSE 0 END) AS cost
             FROM documents d JOIN entries e ON e.document_id=d.id
             LEFT JOIN parties p ON p.branch_id=d.branch_id AND e.account='customer:'||p.id
-            WHERE d.branch_id=? AND d.kind IN ('sale','reissue','refund')
-            AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id)
-            GROUP BY d.id ORDER BY d.id DESC LIMIT 10",[$branch]) : [];
+            WHERE d.id IN (SELECT s.id FROM documents s WHERE s.branch_id=? AND s.kind IN ('sale','reissue','refund')
+            AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=s.id) ORDER BY s.id DESC LIMIT 10)
+            GROUP BY d.id ORDER BY d.id DESC",[$branch]) : [];
         // Revenue and cost convert per booked currency, so a sale already in the total currency keeps its booked amount.
         $saleIds=array_map('intval',array_column($recentSales,'id')) ?: [0];
         $saleValue=[];
