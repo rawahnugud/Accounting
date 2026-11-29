@@ -1,3 +1,11 @@
+@font-face{
+  font-family:Inter;src:url(fonts/Inter.woff2) format("woff2");
+  font-style:normal;font-weight:100 900;font-display:swap;
+}
+@font-face{
+  font-family:"Noto Sans Arabic";src:url(fonts/NotoSansArabic.woff2) format("woff2");
+  font-style:normal;font-weight:100 900;font-display:swap;
+}
 /* Midnight Travel Accounting. One stylesheet, brand wine #85144b.
    Admin-dashboard layout: dark wine sidebar with icons, white top bar, title strip,
    flat cards with soft shadows and KPI icon tiles. Original CSS and icons, no template files.
@@ -12,10 +20,10 @@
   --shadow:0 1px 2px rgba(56,65,74,.15);
   --shadow-lg:0 5px 10px rgba(30,32,37,.12);
   color:var(--body);background:var(--page);
-  font:14.5px/1.55 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+  font:14.5px/1.55 Inter,"Noto Sans Arabic",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
   -webkit-font-smoothing:antialiased;
 }
-html[dir=rtl]{font-family:Tahoma,"Segoe UI",Arial,sans-serif}
+html[dir=rtl]{font-family:"Noto Sans Arabic",Inter,Tahoma,Arial,sans-serif;line-height:1.7}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--page);min-height:100vh}
@@ -266,10 +274,10 @@ main>ul>li{padding:1rem 1.25rem;background:var(--paper);border-radius:var(--radi
 .statement-paper .report-values{border:0}
 
 /* Sign-in: wine cover band with the card floating over it */
-.guest{min-height:100vh;background:linear-gradient(160deg,var(--wine) 0%,var(--night) 100%) top/100% 380px no-repeat,var(--page)}
+.guest{min-height:100vh;background:var(--page)}
 .guest .topbar{position:static;height:auto;padding:1rem 1.5rem;background:transparent;box-shadow:none}
-.guest .language{background:rgba(255,255,255,.12)}
-.guest .language a{color:rgba(255,255,255,.8)}
+.guest .language{background:var(--thead)}
+.guest .language a{color:var(--muted)}
 .guest .language a[aria-current]{background:#fff;color:var(--wine)}
 .guest main{width:min(440px,92%);margin:clamp(1rem,8vh,5rem) auto 3rem;padding:2.5rem 2.25rem 2.25rem;background:#fff;border-radius:var(--radius);box-shadow:var(--shadow-lg)}
 .login-logo{display:block;width:190px;max-width:70%;height:auto;margin:0 auto 1.25rem}
@@ -451,7 +459,7 @@ main nav.tabs a[aria-current]{background:var(--wine);color:#fff;box-shadow:0 1px
 @media screen{
   /* tailwind.config.js: paper / ink scales, shadow-card; rounded-xl cards, rounded-lg controls */
   :root{
-    --page:#F3F2EE;--thead:#F3F2ED;--ink:#12141B;--body:#2C303C;--muted:#454A59;
+    --page:#f8f6f4;--thead:#f6f2f3;--ink:#12141B;--body:#2C303C;--muted:#454A59;
     --line:rgba(18,20,27,.08);--line-2:rgba(18,20,27,.15);
     --radius:12px;--radius-sm:8px;
     --shadow:0 1px 2px 0 rgb(0 0 0 / .06),0 1px 3px 0 rgb(0 0 0 / .08);
@@ -466,13 +474,13 @@ main nav.tabs a[aria-current]{background:var(--wine);color:#fff;box-shadow:0 1px
   .card,details,.scroll,.branch-link,.task-links a,main>ul>li,.sale-summary,.statement-paper,main nav.tabs{border:1px solid rgba(18,20,27,.1);box-shadow:var(--shadow)}
   details details,details .task-links a,.statement-paper .scroll,.doc-card .sale-summary{box-shadow:none}
   /* AppLayout header: bg-white/90 backdrop-blur, border-b ink-950/8 */
-  .staff .topbar{background:rgba(243,242,238,.9);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:none;border-bottom:1px solid var(--line)}
+  .staff .topbar{background:var(--paper);box-shadow:none;border-bottom:1px solid var(--line)}
   .staff .topbar .language,.staff .topbar .theme-toggle{background:var(--line)}
   .staff .page-heading::before{box-shadow:none;border-top:0;border-bottom:1px solid var(--line)}
   /* Mono uppercase labels (StatCard label, DataTable thead, Badge, nav): font-mono text-xs uppercase tracking-wide */
-  html:not([dir=rtl]) :is(.metrics .card a,thead th,table:not(:has(thead)) tr:first-child>th,.context span,.role,.desktop-nav .primary::before,.doc-details dt,.dual-values thead th){font-family:var(--mono);text-transform:uppercase;letter-spacing:.05em}
-  html:not([dir=rtl]) :is(.metrics .card a,.doc-details dt){font-size:.75rem;color:rgba(69,74,89,.7)}
-  html:not([dir=rtl]) :is(thead th,table:not(:has(thead)) tr:first-child>th){font-size:.75rem;font-weight:500;color:var(--muted)}
+  html:not([dir=rtl]) :is(.metrics .card a,thead th,table:not(:has(thead)) tr:first-child>th,.context span,.role,.desktop-nav .primary::before,.doc-details dt,.dual-values thead th){font-family:inherit;text-transform:none;letter-spacing:normal}
+  html:not([dir=rtl]) :is(.metrics .card a,.doc-details dt){font-size:.85rem;color:var(--muted)}
+  html:not([dir=rtl]) :is(thead th,table:not(:has(thead)) tr:first-child>th){font-size:.84rem;font-weight:600;color:var(--muted)}
   html:not([dir=rtl]) .report-values tr>th{font-family:inherit;text-transform:none;letter-spacing:0;font-size:.9rem;color:var(--ink)}
   /* Badge: rounded px-1.5 py-0.5 text-[11px] */
   .context span,.role{padding:.125rem .375rem;border-radius:4px;font-size:11px;font-weight:500}
@@ -482,14 +490,14 @@ main nav.tabs a[aria-current]{background:var(--wine);color:#fff;box-shadow:0 1px
   thead th,table:not(:has(thead)) tr:first-child>th{background:#F8F8F7}
   tbody tr:hover td,tr:hover>td{background:rgba(18,20,27,.02)}
   /* AppLayout NavLink: rail (3px inline-start border), accent/10 when active, ink-950/5 on hover */
-  html:not([dir=rtl]) .primary a{font-family:var(--mono);font-size:13px;text-transform:uppercase;letter-spacing:.05em}
+  html:not([dir=rtl]) .primary a{font-family:inherit;font-size:.94rem;letter-spacing:normal}
   .primary a[aria-current]{background:rgba(244,182,210,.1)}
   .primary a[aria-current]::after{top:0;bottom:0;border-radius:0}
   html[data-theme=light] .primary a:hover{background:rgba(18,20,27,.05);color:var(--ink)}
   html[data-theme=light] .primary a[aria-current]{background:rgba(133,20,75,.1);color:var(--ink)}
   /* Button: rounded-lg font-medium; secondary = transparent with border ink-950/20, hover ink-950/5 */
   button,a.button,input,select,textarea{border-radius:var(--radius-sm)}
-  .secondary,button.secondary{background:transparent;color:var(--ink);border-color:rgba(18,20,27,.2)}
+  .secondary,button.secondary{background:var(--paper);color:var(--ink);border-color:rgba(18,20,27,.2)}
   .secondary:hover,button.secondary:hover{background:rgba(18,20,27,.05);color:var(--ink);border-color:rgba(18,20,27,.2)}
   .theme-toggle,.logout button{border-radius:var(--radius-sm)}
   /* Input: border ink-950/15, placeholder ink-600/40, focus ring accent */
@@ -499,7 +507,16 @@ main nav.tabs a[aria-current]{background:var(--wine);color:#fff;box-shadow:0 1px
   @keyframes sd-slide-up{from{transform:translateY(8px);opacity:0}to{transform:translateY(0);opacity:1}}
   [role=alert],[role=status],dialog.confirm[open]{animation:sd-slide-up 150ms ease-out}
   dialog.confirm::backdrop{background:rgba(18,20,27,.4)}
-  .guest main{border-radius:var(--radius)}
+  .guest main{border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 8px 32px rgba(60,32,45,.07)}
+  .guest h1,html[dir=rtl] .guest h1{font-size:1.55rem;color:var(--ink)}
+  .staff .page-heading h1{font-size:clamp(1.4rem,2vw,1.8rem)}
+  .page-heading h1{text-transform:none;letter-spacing:normal}
+  .guest .topbar{background:var(--paper);border-bottom:1px solid var(--line)}
+  .task-form label input,.task-form label select{margin-top:.25rem}
+  .task-form label input[type=checkbox],.task-form label input[type=radio]{margin-top:0}
+  .statement-meta>div:first-child strong{font-size:1.4rem}
+  .statement-figures>div:last-child strong{font-size:1.5rem;color:var(--wine)}
+  .statement-table .num,.metrics strong{font-variant-numeric:tabular-nums}
 }
 /* index.css: respect reduced motion */
 @media (prefers-reduced-motion:reduce){
@@ -563,4 +580,9 @@ input:not([type]),input[type=text],input[type=search],textarea{unicode-bidi:plai
   .statement-table td.ticket bdi{white-space:normal}
   .statement-table td.ticket{overflow-wrap:normal}
   .statement-table thead th:nth-child(3){width:15%}
+}
+
+@media print{
+  .statement-meta>div:first-child strong{font-size:14pt}
+  .statement-figures>div:last-child strong{font-size:15pt;color:#681339}
 }
