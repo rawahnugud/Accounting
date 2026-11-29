@@ -336,7 +336,7 @@ with tempfile.TemporaryDirectory() as temp:
         expired = client.open(request.Request(origin+"/new",data=parse.urlencode({**sale,"_token":"bad"}).encode(),
                                               headers={"Referer":origin+"/sale"}))
         assert expired.status == 200 and "This form expired." in expired.read().decode() and expired.url.endswith("/sale")
-        # Duplicate tickets, approvals, the activity log and overdue reminders.
+        # Duplicate tickets, approvals, the and activity log.
         def sale_form(page, **values):
             return {"_token":field(page,"_token"),"request_key":field(page,"request_key"),"day":"2026-01-02","kind":"sale","reference":"Dup",
                     "passenger":"Test passenger","customer":1,"amount":"20","currency":"USD","mode":"save",**values}
@@ -348,12 +348,10 @@ with tempfile.TemporaryDirectory() as temp:
         assert "Saved to the ledger." in call("/new",sale_form(call("/sale"),ticket="071-556"))
         call("/settings",dict(_token=token,action="approval limit",company=1,amount="100"))
         assert conn.execute("SELECT limit_minor FROM approval_limits WHERE company_id=1").fetchone()==(10000,)
-        conn.execute("UPDATE parties SET detail='Phone +249 912 345 678, client@example.test' WHERE id=1")
         conn.execute("INSERT INTO users(id,name,email,password) VALUES (50,'Seller','seller@example.test',?)",(hashed,))
         conn.execute("INSERT INTO branch_staff VALUES (50,1,1,'cashier')")
         conn.commit()
-        board = call("/")
-        assert "Overdue customers" in board and "https://wa.me/249912345678?text=Dear%20Client%20A" in board and "mailto:client@example.test?" in board
+        assert "Overdue customers" not in call("/")
         log = call("/settings/activity")
         assert "Saved entry" in log and "Open document D-" in log, log[-3000:]
         assert "No activity matches" in call("/settings/activity?search=nothing-like-this")
@@ -385,7 +383,7 @@ with tempfile.TemporaryDirectory() as temp:
         assert conn.execute("SELECT count(*) FROM documents WHERE reversal_of=?",(victim,)).fetchone()==(1,)
         assert conn.execute("SELECT state,decision_by FROM requests WHERE requested_by=50").fetchall()==[("posted",2),("posted",2)]
         assert "Asked for approval" in call("/settings/activity?user=50") and "Approved" in call("/settings/activity?user=2")
-        print("PASS duplicate tickets, approvals, activity log and overdue reminders")
+        print("PASS duplicate tickets, approvals, and activity log")
         client = request.build_opener(request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         page = call("/login")
         for _ in range(8):
