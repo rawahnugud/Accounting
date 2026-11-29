@@ -434,7 +434,7 @@ main nav.tabs a[aria-current]{background:var(--wine);color:#fff;box-shadow:0 1px
 @media screen{
   /* tailwind.config.js: paper / ink scales, shadow-card; rounded-xl cards, rounded-lg controls */
   :root{
-    --page:#FAFAF8;--thead:#F3F2ED;--ink:#12141B;--body:#2C303C;--muted:#454A59;
+    --page:#F3F2EE;--thead:#F3F2ED;--ink:#12141B;--body:#2C303C;--muted:#454A59;
     --line:rgba(18,20,27,.08);--line-2:rgba(18,20,27,.15);
     --radius:12px;--radius-sm:8px;
     --shadow:0 1px 2px 0 rgb(0 0 0 / .06),0 1px 3px 0 rgb(0 0 0 / .08);
@@ -449,7 +449,8 @@ main nav.tabs a[aria-current]{background:var(--wine);color:#fff;box-shadow:0 1px
   .card,details,.scroll,.branch-link,.task-links a,main>ul>li,.sale-summary,.statement-paper,main nav.tabs{border:1px solid rgba(18,20,27,.1);box-shadow:var(--shadow)}
   details details,details .task-links a,.statement-paper .scroll,.doc-card .sale-summary{box-shadow:none}
   /* AppLayout header: bg-white/90 backdrop-blur, border-b ink-950/8 */
-  .staff .topbar{background:rgba(255,255,255,.9);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:none;border-bottom:1px solid var(--line)}
+  .staff .topbar{background:rgba(243,242,238,.9);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:none;border-bottom:1px solid var(--line)}
+  .staff .topbar .language,.staff .topbar .theme-toggle{background:var(--line)}
   .staff .page-heading::before{box-shadow:none;border-top:0;border-bottom:1px solid var(--line)}
   /* Mono uppercase labels (StatCard label, DataTable thead, Badge, nav): font-mono text-xs uppercase tracking-wide */
   html:not([dir=rtl]) :is(.metrics .card a,thead th,table:not(:has(thead)) tr:first-child>th,.context span,.role,.desktop-nav .primary::before,.doc-details dt,.dual-values thead th){font-family:var(--mono);text-transform:uppercase;letter-spacing:.05em}
