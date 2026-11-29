@@ -249,7 +249,7 @@ final class Books
             $meta[$field]=trim($f[$field] ?? '');
             // Reissues and refunds keep the original ticket's details unless staff enter new ones.
             if ($meta[$field]==='' && !in_array($field,['note','category'],true)) { $meta[$field]=(string)($inherited[$field] ?? ''); }
-            if (strlen($meta[$field])>500) { throw new DomainException('Detail exceeds 500 characters.'); }
+            if (mb_strlen($meta[$field])>500) { throw new DomainException('Detail exceeds 500 characters.'); }
         }
         // Every ticket operation names its passenger; reissues and refunds may take it from the original sale.
         if (in_array($kind,['sale','reissue','refund'],true) && $meta['passenger']==='') { throw new DomainException('Enter the passenger name.'); }

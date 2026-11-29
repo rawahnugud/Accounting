@@ -24,6 +24,7 @@ $balance=fn($a)=>(int)$db->query('SELECT COALESCE(SUM(native_minor),0) FROM ledg
 $sale=form('sale',['customer'=>1,'supplier'=>2,'amount'=>'3000000','currency'=>'SDG','cost'=>'1000','cost_currency'=>'USD']);
 $book->transact($sale,true);
 denied(fn()=>$book->transact(['passenger'=>'']+$sale,true));
+$book->transact(['note'=>str_repeat('ب',500)]+$sale,true); denied(fn()=>$book->transact(['note'=>str_repeat('ب',501)]+$sale,true));
 same($balance('customer:1'),0);
 $id=$book->transact($sale)['id'];
 same($book->transact($sale)['id'],$id);
