@@ -8,11 +8,14 @@ use App\Accounting\BranchAccessDenied;
 use App\Accounting\Treasury;
 use PDO;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\HttpFoundation\RateLimiter\RequestRateLimiterInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\Security\Core\Exception\TooManyLoginAttemptsAuthenticationException;
 use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
+use Symfony\Component\Security\Http\SecurityRequestAttributes;
 
 final class StaffTreasuryController extends AbstractController
 {
@@ -58,7 +61,8 @@ final class StaffTreasuryController extends AbstractController
         return $this->render('forgot_password.html.twig', ['sent' => $sent]);
     }
 
-    public function resetPassword(string $token, Request $request): Response
+    public function resetPassword(string $token, Request $request,
+        #[Autowire(service: 'security.login_throttling.main.limiter')] RequestRateLimiterInterface $logins): Response
     {
         $find = $this->db->prepare("SELECT email FROM password_reset_tokens WHERE token = ? AND created_at > datetime('now','-60 minutes')");
         $find->execute([hash('sha256', $token)]);
@@ -75,6 +79,9 @@ final class StaffTreasuryController extends AbstractController
             } else {
                 $this->db->prepare('UPDATE users SET password = ?, updated_at = CURRENT_TIMESTAMP WHERE email = ?')->execute([password_hash($password, PASSWORD_BCRYPT), $email]);
                 $this->db->prepare('DELETE FROM password_reset_tokens WHERE email = ?')->execute([$email]);
+                // Lift the sign-in lockout for this email on this device, so the new password works straight away.
+                $request->attributes->set(SecurityRequestAttributes::LAST_USERNAME, $email);
+                $logins->reset($request);
                 $this->addFlash('message', 'Password changed. Sign in with the new password.');
                 return $this->redirectToRoute('login');
             }
