@@ -50,5 +50,7 @@
 // Keep the session alive while someone is actively filling a form; an idle page still expires as before.
 (()=>{let busy=false;for(const e of ['input','change','click'])addEventListener(e,()=>busy=true,true);
 setInterval(()=>{if(busy){busy=false;fetch('{{ path('ping') }}',{credentials:'same-origin'}).catch(()=>{});}},300000);})();
-</script>{% endif %}
+</script>
+{# Chrome and Edge fetch a page while the pointer rests on its link, so the click opens at once. Downloads and links that change the language or total currency are left alone. #}
+<script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/logout","/export*","/workbook*","/*\\?*download=*","/*\\?*lang=*","/*\\?*in=*"]}}]},"eagerness":"moderate"}]}</script>{% endif %}
 </body></html>
