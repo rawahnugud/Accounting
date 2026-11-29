@@ -14,7 +14,8 @@ with tempfile.TemporaryDirectory() as tmp:
     for folder in ["framework/sessions","framework/cache/data","logs"]:
         (storage / folder).mkdir(parents=True)
     env = dict(os.environ, APP_KEY="a"*32, APP_ENV="test", DB_CONNECTION="sqlite", DB_DATABASE=str(target),
-               LARAVEL_STORAGE_PATH=str(storage), ACCOUNTING_BACKUPS=str(Path(tmp) / "backups"))
+               LARAVEL_STORAGE_PATH=str(storage), ACCOUNTING_BACKUPS=str(Path(tmp) / "backups"),
+               ACCOUNTING_OFFSITE_FILE=str(Path(tmp) / "no-offsite"))
     old = sqlite3.connect(target)
     for path in sorted((root / "database").glob("00[0-2]*.sql")):
         old.executescript(path.read_text())
@@ -39,6 +40,18 @@ with tempfile.TemporaryDirectory() as tmp:
         assert restored.execute("PRAGMA integrity_check").fetchone()==("ok",)
         assert restored.execute("SELECT count(*) FROM migrations").fetchone()==(3,)
         assert restored.execute("SELECT amount_minor FROM treasury_transfers").fetchone()==(1575,)
+    # The off-site copy is encrypted, uploaded with curl (a file:// target here) and decrypts to a sound snapshot.
+    offsite = Path(tmp)/"offsite"; offsite.mkdir()
+    subprocess.run(["bash","scripts/backup.sh"],env=dict(env,ACCOUNTING_OFFSITE_URL=offsite.as_uri()+"/",
+                   ACCOUNTING_BACKUP_PASSPHRASE="synthetic pass phrase"),check=True)
+    sealed = next(offsite.glob("daily-*.sqlite.gz.enc"))
+    assert not list((Path(tmp)/"backups").glob("*.enc")) and not sealed.read_bytes().startswith(b"SQLite")
+    opened = Path(tmp)/"offsite.sqlite"
+    subprocess.run(f"openssl enc -d -aes-256-cbc -pbkdf2 -pass env:P -in '{sealed}' | gunzip > '{opened}'",
+                   shell=True,env=dict(env,P="synthetic pass phrase"),check=True)
+    with sqlite3.connect(opened) as copy:
+        assert copy.execute("PRAGMA integrity_check").fetchone()==("ok",)
+        assert copy.execute("SELECT amount_minor FROM treasury_transfers").fetchone()==(1575,)
     subprocess.run(["php","artisan","staff:promote","tester@example.invalid"],input=os.urandom(30).hex().encode(),env=env,check=True)
     with sqlite3.connect(target) as db:
         saved = db.execute("SELECT password FROM users WHERE id=1").fetchone()[0]
@@ -58,4 +71,4 @@ with tempfile.TemporaryDirectory() as tmp:
     with sqlite3.connect(target) as db:
         assert db.execute("SELECT COUNT(*) FROM documents").fetchone()==(1,)
         assert db.execute("SELECT SUM(native_minor) FROM ledger WHERE account='cash:1'").fetchone()==(425,)
-    print("PASS legacy upgrade, private backup/restore, explicit admin promotion, 32 competing submissions and preserved balances")
+    print("PASS legacy upgrade, private backup/restore, encrypted off-site copy, explicit admin promotion, 32 competing submissions and preserved balances")

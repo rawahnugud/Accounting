@@ -24,3 +24,18 @@ if ($bad) { fwrite(STDERR, "WARNING: unbalanced documents D-".implode(", D-", $b
 ' "$backup"
 # Daily snapshots older than ACCOUNTING_BACKUP_DAYS (default 30) are removed; named snapshots are kept.
 find "$backup_dir" -maxdepth 1 -name 'daily-*.sqlite' -mtime +"${ACCOUNTING_BACKUP_DAYS:-30}" -delete
+# Off-site copy: when ACCOUNTING_OFFSITE_URL is set (normally in the private file ~/.accounting-offsite, see README),
+# the snapshot is compressed, encrypted with ACCOUNTING_BACKUP_PASSPHRASE and uploaded with curl, so the books
+# survive the loss of this server. A failed upload exits non-zero, so cron reports it; the local snapshot stays.
+offsite_file=${ACCOUNTING_OFFSITE_FILE:-"$HOME/.accounting-offsite"}
+if [ -f "$offsite_file" ]; then . "$offsite_file"; fi
+if [ -n "${ACCOUNTING_OFFSITE_URL:-}" ]; then
+    : "${ACCOUNTING_BACKUP_PASSPHRASE:?Set ACCOUNTING_BACKUP_PASSPHRASE to encrypt the off-site copy.}"
+    sealed="$backup.gz.enc"
+    trap 'rm -f "$sealed"' EXIT
+    gzip -c "$backup" | ACCOUNTING_BACKUP_PASSPHRASE="$ACCOUNTING_BACKUP_PASSPHRASE" \
+        openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:ACCOUNTING_BACKUP_PASSPHRASE -out "$sealed"
+    login=(); if [ -n "${ACCOUNTING_OFFSITE_USER:-}" ]; then login=(--user "$ACCOUNTING_OFFSITE_USER"); fi
+    curl --fail --silent --show-error --retry 3 --ftp-create-dirs ${login[@]+"${login[@]}"} -T "$sealed" "${ACCOUNTING_OFFSITE_URL%/}/$(basename "$sealed")"
+    echo "Off-site copy uploaded: $(basename "$sealed")"
+fi
