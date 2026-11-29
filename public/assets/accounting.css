@@ -286,6 +286,10 @@ main>ul>li{padding:1rem 1.25rem;background:var(--paper);border-radius:var(--radi
 .guest form p{margin:0 0 1rem}
 .guest .context,.guest .actions{justify-content:center}
 .guest form button{width:100%;min-height:2.75rem;margin-top:.5rem;font-size:.95rem}
+.pw{position:relative;display:block}
+.pw input{padding-inline-end:4.5rem}
+.guest form .pw button{position:absolute;top:.4rem;bottom:0;inset-inline-end:0;width:auto;min-height:0;margin:0;padding:0 .9rem;background:none;border:0;box-shadow:none;color:var(--wine);font-size:.85rem;font-weight:600}
+.guest form .pw button:hover{background:none;text-decoration:underline}
 
 /* Phones and tablets */
 @media(max-width:860px){

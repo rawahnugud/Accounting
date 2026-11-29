@@ -259,6 +259,10 @@ with tempfile.TemporaryDirectory() as temp:
         raw="ab"*32
         conn.execute("UPDATE password_reset_tokens SET token=? WHERE email='viewer@example.test'",(hashlib.sha256(raw.encode()).hexdigest(),))
         conn.commit()
+        login=call("/login")
+        assert 'type="password"' in login and "'Show'" in login
+        for _ in range(7): locked=call("/login",{"email":"viewer@example.test","password":"wrong-password-1","_token":field(login,"_token")})
+        assert "Too many sign-in attempts" in locked
         reset=call("/reset-password/"+raw)
         assert "do not match" in call("/reset-password/"+raw,dict(_token=field(reset,"_token"),password="new-password-123",confirm="other-password-1"))
         assert "Password changed" in call("/reset-password/"+raw,dict(_token=field(reset,"_token"),password="new-password-123",confirm="new-password-123"))
