@@ -75,7 +75,7 @@ same($before['closing_minor'],$expected);
 same($before['lines'],[]);
 $supplier=$statements->read(1,'supplier:2','USD',2,'2026-01-01','2026-01-31');
 same($supplier['closing_minor'],0);
-same($supplier['debits'],'1000.00'); same($supplier['credits'],'1000.00');
+same($supplier['debits'],'1,000.00'); same($supplier['credits'],'1,000.00');
 same((int)$db->query("SELECT COUNT(*) FROM currencies WHERE code IN ('USD','SDG','AED','SAR')")->fetchColumn(),4);
 echo "PASS statement balances, supplier debit/credit, inactive period and standard currencies\n";
 $loan=$post('loan',['creditor'=>4,'cash'=>1,'amount'=>'300','day'=>'2026-03-02']);
