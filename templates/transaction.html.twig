@@ -53,6 +53,7 @@
 <label data-rate>{{ 'Converted amount in'|ui }} <bdi>{{ info.base }}</bdi> {{ '(optional)'|ui }}<input name="converted" inputmode="decimal" value="{{ f.converted|default('') }}"></label></div>{% endif %}
 {% if kind=='payroll' %}<div class="grid">{% for k,label in {allowance:'Allowances',deduction:'Deductions'} %}<label>{{ (label)|ui }} {{ '(optional)'|ui }}<input name="{{ k }}" inputmode="decimal" value="{{ f[k]|default('') }}"></label>{% endfor %}</div>{% endif %}
 {% if kind=='reverse' %}<label>{{ 'Reason for deleting'|ui }}<input name="note" required value="{{ f.note|default('') }}"></label>
+{% else %}<label>{{ 'Notes'|ui }} {{ '(optional)'|ui }}<textarea name="note" maxlength="500" rows="2">{{ f.note|default('') }}</textarea></label>
 {% endif %}
 {% if f.amend|default(0) %}<label>{{ 'Reason for correction'|ui }}<input name="reason" required value="{{ f.reason|default('') }}"></label>{% endif %}
 <div class="actions"><button name="mode" value="save">{{ (f.amend|default(0)?'Save changes':(kind=='sale'?'Save sale':'Save transaction'))|ui }}</button> <button class="secondary" name="mode" value="preview">{{ 'Check amounts before saving'|ui }}</button>{% if cancel %}<a href="{{ cancel }}">{{ 'Cancel'|ui }}</a>{% endif %}</div>
