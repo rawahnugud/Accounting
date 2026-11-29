@@ -197,8 +197,10 @@ with tempfile.TemporaryDirectory() as temp:
         assert "Closing balance" in customer_copy and "586.25" in customer_copy and "/edit/" in customer_copy and "Void" not in customer_copy
         assert "Supplier One" not in customer_copy.split('<article class="statement-paper">',1)[1].split('</article>',1)[0]
         assert "Closing balance" in call(statement_url+"&download=csv")
+        with client.open(origin+statement_url+"&download=pdf") as pdf:
+            assert pdf.headers["Content-Type"]=="application/pdf" and pdf.read(5)==b"%PDF-", pdf.headers
         assert 'href="/receipt?customer=1&amp;back=' in customer_copy
-        assert "Passenger, ticket and PNR" in customer_copy and 'name="pnr"' in call("/sale")
+        assert ">Details<" in customer_copy and 'name="pnr"' in call("/sale")
         balances=call("/statement")
         assert "Customers who owe us" in balances and re.search(r'href="/statement\?account=customer(?:%3A|:)1[^"]*">Client A</a>',balances)
         receipt=call("/receipt?customer=1&back=/statement?account=customer:1")
