@@ -815,27 +815,6 @@ final class OfficeController extends AbstractController
         $board=$section==='dashboard';
         $aging=$board || $section==='post' ? $this->rows('SELECT * FROM open_items WHERE branch_id=? AND outstanding_minor<>0 ORDER BY due,id',[$branch]) : [];
         foreach ($aging as &$item) { $item['amount']=Amounts::display($item['outstanding_minor'],$prec[$item['currency']]); } unset($item);
-        // Customers with amounts past due, largest first, with a ready reminder for WhatsApp or email.
-        $overdue=[];
-        if ($board) {
-            $details=array_column($parties,'detail','id');
-            $byName=array_column($parties,'name','id');
-            foreach (Reports::buckets(array_filter($aging,fn($o)=>str_starts_with($o['account'],'customer:')),date('Y-m-d')) as $row) {
-                $late=array_sum(array_slice($row['buckets'],1));
-                if ($late<=0) { continue; }
-                $id=(int)substr($row['account'],9);
-                $oldest=max(array_keys(array_filter($row['buckets'],fn($v)=>$v>0)));
-                $amount=Amounts::display($late,$prec[$row['currency']]);
-                $note=(string)($details[$id] ?? '');
-                $phone=preg_match('/\+?\d[\d\s-]{6,}\d/',$note,$m) ? preg_replace('/\D/','',$m[0]) : '';
-                $email=preg_match('/[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+/',$note,$m) ? $m[0] : '';
-                $message=strtr($this->language->label('Dear %name%, our records show %amount% %currency% overdue on your account with %company%. Please arrange payment at your earliest convenience. Thank you.'),
-                    ['%name%'=>$byName[$id] ?? '','%amount%'=>$amount,'%currency%'=>$row['currency'],'%company%'=>$info['company']]);
-                $overdue[]=['account'=>$row['account'],'name'=>$byName[$id] ?? '','currency'=>$row['currency'],'amount'=>$amount,'late'=>$late,
-                    'oldest'=>['','1–30','31–60','61–90','90+'][$oldest],'phone'=>$phone,'email'=>$email,'message'=>$message];
-            }
-            usort($overdue,fn($a,$b)=>$b['late']<=>$a['late']);
-        }
         $schedule=!$board ? [] : $this->rows("SELECT s.*,p.name,p.currency FROM schedules s JOIN documents d ON d.id=s.document_id JOIN entries e ON e.document_id=d.id
             JOIN parties p ON e.account='creditor:'||p.id WHERE d.branch_id=? AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id) ORDER BY s.due",[$branch]);
         // Repayments settle installments in due order; only installments not yet covered stay on the list.
@@ -890,7 +869,7 @@ final class OfficeController extends AbstractController
             $preview[$i]['native']=Amounts::display($e['native'],$prec[$e['currency']]);
             $preview[$i]['base']=Amounts::display($e['base'],$prec[$info['base']]);
         }
-        return $this->render('office.html.twig',['branch'=>$link]+compact('section','info','metrics','dual','banks','parties','cash','names','doc','lines','totals','prec','preview','f','aging','schedule','services','pending','back','duplicate','overdue')+[
+        return $this->render('office.html.twig',['branch'=>$link]+compact('section','info','metrics','dual','banks','parties','cash','names','doc','lines','totals','prec','preview','f','aging','schedule','services','pending','back','duplicate')+[
             'recentSales'=>$recentSales,'adminTypes'=>Books::ADMIN_TYPES,'truncated'=>$truncated,'expenseCategories'=>Books::EXPENSE_CATEGORIES,
             // Reissues and refunds pick from ticket sales, tagged with their customer so the list narrows to the chosen one.
             'recentDocs'=>$section==='post' ? $this->rows('SELECT id,reference,day,json_extract(details,\'$.passenger\') AS passenger,json_extract(details,\'$.ticket\') AS ticket,(SELECT substr(e.account,10) FROM entries e WHERE e.document_id=d.id AND e.account LIKE \'customer:%\' LIMIT 1) AS customer
