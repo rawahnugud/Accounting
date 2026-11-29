@@ -1,0 +1,17 @@
+{% extends 'layout.html.twig' %}
+{% set title='Activity log' %}
+{% set q=app.request.query %}
+{% set actions={'post':'Saved entry','Amend document':'Edited entry','Delete document':'Deleted entry','approval requested':'Asked for approval','approve':'Approved','discard entry':'Rejected or withdrawn','import':'Imported file','cancel import':'Cancelled import','permission denied':'Blocked action'} %}
+{% block content %}
+<p>{{ 'Every save, edit, delete, import, approval and settings change, newest first.'|ui }}</p>
+<form method="get" class="card"><div class="grid">
+<label>{{ 'Staff'|ui }}<select name="user"><option value="">{{ 'All staff'|ui }}</option>{% for u in users %}<option value="{{ u.id }}" {{ q.get('user')==u.id?'selected' }}>{{ u.name }}</option>{% endfor %}</select></label>
+<label>{{ 'From'|ui }}<input type="date" name="from" value="{{ q.get('from') }}"></label>
+<label>{{ 'Through'|ui }}<input type="date" name="to" value="{{ q.get('to') }}"></label>
+<label>{{ 'Search'|ui }}<input name="search" value="{{ q.get('search') }}" placeholder="D-120"></label>
+</div><button>{{ 'Apply filters'|ui }}</button></form>
+<div class="scroll"><table><thead><tr><th>{{ 'Date (UTC)'|ui }}</th><th>{{ 'Staff'|ui }}</th><th>{{ 'Action'|ui }}</th><th>{{ 'Details'|ui }}</th></tr></thead>
+<tbody>{% for a in events %}<tr><td><bdi>{{ a.created_at }}</bdi></td><td>{{ a.name }}</td><td>{{ (actions[a.action]|default(a.action))|ui }}</td><td><bdi>{{ a.detail }}</bdi>{% if a.branch %} · <a href="{{ path('office',{branch:a.branch,section:'d',doc:a.doc}) }}">{{ 'Open document'|ui }} D-{{ a.doc }}</a>{% endif %}</td></tr>
+{% else %}<tr><td colspan="4">{{ 'No activity matches these filters.'|ui }}</td></tr>{% endfor %}</tbody></table></div>
+{% if more %}<p><a class="button secondary" href="{{ path('activity',q.all|merge({before:events|last.id})) }}">{{ 'Show older activity'|ui }}</a></p>{% endif %}
+{% endblock %}

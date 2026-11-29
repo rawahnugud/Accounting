@@ -100,9 +100,15 @@ final class Reports
         $q=$this->db->prepare("SELECT account,currency,due,outstanding_minor FROM open_items WHERE branch_id=? AND outstanding_minor<>0
             AND (account LIKE 'customer:%' OR account LIKE 'supplier:%') ORDER BY account");
         $q->execute([$branch]);
+        return self::buckets($q->fetchAll(PDO::FETCH_ASSOC),$today);
+    }
+
+    /** Groups open items (account, currency, due, outstanding_minor) by account into current, 1–30, 31–60, 61–90 and over 90 days past due. */
+    public static function buckets(array $items,string $today): array
+    {
         $now=new \DateTimeImmutable($today);
         $aging=[];
-        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        foreach ($items as $r) {
             $gap=(new \DateTimeImmutable($r['due']))->diff($now);
             $days=$gap->invert ? -$gap->days : $gap->days;
             $bucket=match(true) {$days<=0=>0,$days<=30=>1,$days<=60=>2,$days<=90=>3,default=>4};
