@@ -24,7 +24,7 @@
     RewriteRule ^ index.php [L]
 </IfModule>
 
-# Compress text responses and let browsers keep static files. The stylesheet link carries ?v=, so bump it when the CSS changes.
+# Compress text responses and let browsers keep static files. The stylesheet link carries ?v=<file time>, so each change gets a new address.
 <IfModule mod_deflate.c>
     <IfModule mod_filter.c>
         AddOutputFilterByType DEFLATE text/html text/css text/plain text/csv application/javascript application/json image/svg+xml
