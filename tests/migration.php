@@ -76,8 +76,14 @@ $meta=json_decode($db->query("SELECT details FROM documents WHERE reference='Old
 same([$meta['pnr'],$meta['passenger'],$meta['route'],$meta['airline']],['XYZ789','AD Mr. JOHN DOE','KRT-JED','Tarco Airline - USD']);
 pass('an old-system statement loads its opening balance and every line with ticket details, and the balance matches');
 
-same($m->load([['Statement.csv',str_replace('"( 50.00 )","","","","","",','"( 60.00 )","","","","","",',$statement)]],false,'customer','history')['ok'],false);
-pass('a statement whose lines do not add up to its balances is rejected');
+$mismatch=$m->load([['Statement.csv',str_replace('"( 50.00 )","","","","","",','"( 60.00 )","","","","","",',$statement)]],false,'customer','history');
+same($mismatch['ok'],false);
+// Arabic staff read the reason in Arabic, with the amounts kept.
+$stack=new Symfony\Component\HttpFoundation\RequestStack();
+$arabic=Symfony\Component\HttpFoundation\Request::create('/'); $arabic->setLocale('ar'); $stack->push($arabic);
+$reasons=array_map(fn($x)=>(new App\Language($stack))->label($x['message']),array_filter($mismatch['results'],fn($x)=>!$x['ok']));
+same($reasons!==[] && !array_filter($reasons,fn($t)=>preg_match('/[A-Za-z]{4,}/',preg_replace('/\d[\d,.]* [A-Z]{3}/','',$t))),true);
+pass('a statement whose lines do not add up to its balances is rejected, with the reason in Arabic');
 
 $m->undo($history['batch']);
 $balanceOnly=$m->load([['Statement.csv',$statement]],true,'customer','balance');

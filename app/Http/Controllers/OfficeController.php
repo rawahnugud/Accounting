@@ -516,7 +516,9 @@ final class OfficeController extends AbstractController
                 try {
                     $newId=(new Corrections($this->db,$branch,(int)$u['id']))->save((int)$f['amend'],$f,$mode==='void');
                     $this->addFlash('message',$mode==='void'?'Entry deleted.':'Correction recorded.');
-                    if ($back!=='') { return $this->redirect($r->getBasePath().$back); }
+                    // An edit replaces the document, so going back to the old document's page would show it as deleted.
+                    $replaced=$mode!=='void' && preg_match('#^/d/'.(int)$f['amend'].'(\?|$)#',$back);
+                    if ($back!=='' && !$replaced) { return $this->redirect($r->getBasePath().$back); }
                     return $this->redirectToRoute('office',['branch'=>$link,'section'=>'d','doc'=>$newId]);
                 } catch (DomainException $e) {
                     $this->addFlash('error',$e->getMessage());
@@ -586,7 +588,7 @@ final class OfficeController extends AbstractController
             foreach ($names as $key=>$label) {
                 if (str_contains($key,':')) { continue; }
                 foreach (array_unique([$info['base'],...($glCurrencies[$key] ?? [])]) as $c) {
-                    $accounts[$c===$info['base']?$key:"$key@$c"]=['group'=>'General ledger','name'=>$c===$info['base']?$label:"$label · $c",'currency'=>$c];
+                    $accounts[$c===$info['base']?$key:"$key@$c"]=['group'=>'General ledger','name'=>$label,'currency'=>$c];
                 }
             }
             $groups=[];

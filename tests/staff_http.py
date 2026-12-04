@@ -291,10 +291,12 @@ with tempfile.TemporaryDirectory() as temp:
         change=dict(_token=token,amend=fee,mode="save",day="2026-01-01",reason="Test typo",cash=1,amount="2")
         call(endpoint,{**change,"amount":"invalid"})
         assert not conn.execute("SELECT id FROM documents WHERE reversal_of=?",(fee,)).fetchone()
-        call(endpoint,change)
+        # Edit from the document page: Save lands on the replacement, not on the old document now marked deleted.
+        with client.open(origin+endpoint,parse.urlencode({**change,"back":f"/d/{fee}"}).encode()) as landed: landed=landed.url
         call(endpoint,change)
         assert conn.execute("SELECT count(*) FROM audit_events WHERE action='Amend document'").fetchone()==(1,)
         amended=conn.execute("SELECT max(id) FROM documents WHERE kind='fee'").fetchone()[0]
+        assert landed==origin+f"/d/{amended}", landed
         call(endpoint,dict(_token=token,amend=amended,mode="void",reason="Duplicate fee"))
         assert conn.execute("SELECT sum(base_minor) FROM ledger WHERE account='expense'").fetchone()==(0,)
         conn.execute("INSERT INTO documents(branch_id,user_id,kind,day,due,reference,details,request_key,fingerprint) VALUES(1,2,'legacy_ticket_cost','2026-01-02','2026-01-02','ARS','{}','import-1','test')")
@@ -324,6 +326,10 @@ with tempfile.TemporaryDirectory() as temp:
         assert "Discard" in call("/")
         call(endpoint,dict(_token=token,mode="discard",draft=stale_id))
         assert conn.execute("SELECT state FROM requests WHERE id=?",(stale_id,)).fetchone()==("discarded",)
+        # A general account in a second currency is named once in the statement picker, with its currency after it.
+        entry("sale",customer="1",amount="100000",currency="GBP",passenger="Picker test")
+        picker=call("/statement")
+        assert ">Sales revenue · GBP</option>" in picker and "· GBP · GBP" not in picker
         print("PASS amendments, failed correction rollback, repeat submission, legacy amount, void, directory deletion and audit")
         print("PASS administrator access, setup, posting preview, confirmation, report and CSV")
         print("PASS staff login, logout, branch isolation, viewer restrictions, cashier posting, CSRF, retry and revocation")
