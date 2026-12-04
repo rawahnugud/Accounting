@@ -74,6 +74,20 @@ final class Language extends AbstractExtension implements EventSubscriberInterfa
         if (preg_match('/^Use at most (\d) decimal places\.$/', $text, $m)) {
             return 'استخدم '.$m[1].' منازل عشرية كحد أقصى.';
         }
+        // Import check messages name a file, an account or an amount.
+        foreach ([
+            '/^The lines add up to (.+) but the statement closes at (.+)\.$/u' => 'مجموع الأسطر $1 لكن الكشف يُغلق عند $2.',
+            '/^The file shows a balance of (.+) but the lines add up to (.+)\.$/u' => 'يُظهر الملف رصيدًا قدره $1 لكن مجموع الأسطر $2.',
+            '/^Type must be one of: (.+)\.$/u' => 'يجب أن يكون النوع أحد القيم: $1.',
+            '/^(.+) already exists in ([A-Z]{3})\.$/u' => '$1 موجود بالفعل بعملة $2.',
+            '/^(.+) is not an accounts or transactions template or an account statement from the old system\.$/u' => 'الملف $1 ليس قالب حسابات أو قالب عمليات ولا كشف حساب من النظام القديم.',
+            '/^(.+) has no dated lines\.$/u' => 'الملف $1 لا يحتوي على أسطر مؤرخة.',
+            '/^(.+) has no statement date\.$/u' => 'الملف $1 لا يحتوي على تاريخ الكشف.',
+        ] as $pattern => $arabic) {
+            if (preg_match($pattern, $text)) {
+                return preg_replace($pattern, $arabic, $text);
+            }
+        }
         if (preg_match('/^Check (\w+)\.$/', $text, $m)) {
             return 'تحقق من الحقل: '.($this->arabic[ucfirst($m[1])] ?? $m[1]).'.';
         }

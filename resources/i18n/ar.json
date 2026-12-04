@@ -755,5 +755,7 @@
   "An administrator approves deletions before they take effect.": "يوافق المسؤول على الحذف قبل تنفيذه.",
   "Sent to an administrator for approval.": "أُرسل إلى المسؤول للموافقة.",
   "A change to this entry is already waiting for approval.": "يوجد تغيير على هذا القيد بانتظار الموافقة بالفعل.",
-  "Approved and saved.": "تمت الموافقة والحفظ."
+  "Approved and saved.": "تمت الموافقة والحفظ.",
+  "Check the amount and reference.": "تحقق من المبلغ والمرجع.",
+  "This import needs manual reconciliation.": "هذا الاستيراد يحتاج إلى مطابقة يدوية."
 }
