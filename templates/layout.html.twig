@@ -5,7 +5,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#85144b">
 <title>{{ title|ui }} · {{ 'Midnight Travel Accounting'|ui }}</title>
-<link rel="stylesheet" href="{{ app.request.basePath }}/assets/accounting.css?v=30">
+<link rel="stylesheet" href="{{ app.request.basePath }}/assets/accounting.css?v=31">
 <link rel="icon" href="{{ app.request.basePath }}/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="{{ app.request.basePath }}/assets/favicon.png"><link rel="apple-touch-icon" href="{{ app.request.basePath }}/assets/apple-touch-icon.png">
 <script>try{if(localStorage.getItem('theme')!=='dark')document.documentElement.dataset.theme='light'}catch(e){}</script>
 </head>
@@ -15,7 +15,7 @@
 {% if app.user and is_granted('ROLE_ADMIN') %}{% set areas=areas|merge({'control':'Admin control panel','activity':'Activity log'}) %}{% endif %}
 {% if app.user %}{% set navigation %}
 <nav class="primary" aria-label="{{ 'Main navigation'|ui }}">{% for route,label in areas %}
-<a href="{{ path(route) }}" {% if app.request.attributes.get('_route')==route %}aria-current="page"{% endif %}>{{ label|ui }}</a>
+<a href="{{ path(route) }}" {% if app.request.attributes.get('_route')==route or (route=='home' and section|default('')=='dashboard') %}aria-current="page"{% endif %}>{{ label|ui }}</a>
 {% endfor %}</nav>
 {% if (branch is defined and info is defined) or is_granted('ROLE_ADMIN') %}{% set nav_branch=info is defined ? branch : 0 %}
 <nav class="primary branch-nav" aria-label="{{ 'Branch navigation'|ui }}">

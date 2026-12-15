@@ -21,6 +21,20 @@ final class OfficeController extends AbstractController
 {
     public function __construct(private PDO $db, private Language $language) {}
 
+    private function saleBalance(int $branch,int $id): ?array
+    {
+        $sale=$this->rows("SELECT o.*,p.name,p.id AS customer,c.decimals,
+            EXISTS(SELECT 1 FROM matches m WHERE m.debit_doc=o.id AND m.account=o.account) AS matched
+            FROM open_items o JOIN parties p ON o.account='customer:'||p.id AND p.branch_id=o.branch_id
+            JOIN currencies c ON c.code=o.currency
+            WHERE o.branch_id=? AND o.id=? AND o.kind='sale'",[$branch,$id])[0] ?? null;
+        if (!$sale) { return null; }
+        $sale['payable']=$sale['outstanding_minor']>0 && !$sale['matched'];
+        $sale['amount']=Amounts::format((int)$sale['outstanding_minor'],(int)$sale['decimals']);
+        $sale['balance']=Amounts::display((int)$sale['outstanding_minor'],(int)$sale['decimals']);
+        return $sale;
+    }
+
     private function rows(string $sql,array $args=[]): array
     {
         $q=$this->db->prepare($sql);
@@ -450,6 +464,14 @@ final class OfficeController extends AbstractController
         if ($u['is_admin']) { $info['role']='admin'; }
         $books=new Books($this->db,$branch,(int)$u['id']);
         $f=[]; $preview=null; $duplicate=false;
+        $payment=null;
+        if ($section==='post' && $r->query->get('task')==='receipt' && $r->query->has('sale')) {
+            $payment=$this->saleBalance($branch,$r->query->getInt('sale'));
+            if (!$payment) { throw $this->createNotFoundException(); }
+            if ($r->isMethod('GET') && !$payment['payable']) {
+                return $this->redirectToRoute('office',['branch'=>$link,'section'=>'d','doc'=>$payment['id']]);
+            }
+        }
         // Where Edit, Delete and Cancel return to: a path on this site, such as the statement the person came from.
         $back=(string)($r->request->get('back') ?? $r->query->get('back') ?? '');
         if (!preg_match('#^/(?!/)[A-Za-z0-9/_-]*(\?[^\s<>"\'\\\\]*)?$#D',$back)) { $back=''; }
@@ -477,6 +499,15 @@ final class OfficeController extends AbstractController
             $this->csrf($r);
             $f=$r->request->all();
             if (array_filter($f,'is_array')) { throw new HttpException(422,'Invalid form fields.'); }
+            if ($payment) {
+                // The sale fixes the client and currency. Books rechecks the balance under its write lock.
+                $f=array_intersect_key($f,array_flip(['request_key','cash','day','reference','amount','note']));
+                $f+=['kind'=>'receipt','mode'=>'save','customer'=>(string)$payment['customer'],'related'=>(string)$payment['id']];
+                if (!$this->rows('SELECT id FROM cash_accounts WHERE branch_id=? AND currency=? AND id=?',
+                    [$branch,$payment['currency'],$f['cash'] ?? ''])) {
+                    $f['cash']='';
+                }
+            }
             $mode=$f['mode'] ?? '';
             if ($mode==='discard') {
                 $q=$this->db->prepare("UPDATE requests SET state='discarded',decision_by=? WHERE branch_id=? AND id=? AND state='pending' AND (requested_by=? OR CAST(? AS INTEGER)=1)");
@@ -543,6 +574,9 @@ final class OfficeController extends AbstractController
                     }
                     $this->addFlash('error',$e->getMessage());
                     $duplicate=str_starts_with($e->getMessage(),'Ticket ');
+                } catch (\PDOException $e) {
+                    error_log('Ledger write failed: '.$e->getCode());
+                    $this->addFlash('error','Save failed. Check the details and try again.');
                 }
             }
         }
@@ -867,11 +901,16 @@ final class OfficeController extends AbstractController
             $doc['cost']=$show(($doc['details']['cost'] ?? '') ?: '0',($doc['details']['cost_currency'] ?? '') ?: ($doc['details']['source'] ?? ''));
             $doc['profit']=Amounts::display(-array_sum(array_map(fn($t)=>in_array($t['account'],['sales','service_cost'],true) ? $inView($t['currency'],(int)$t['native'],(int)$t['base']) : 0,$totals)),$prec[$view]);
         }
+        $sale=null;
+        if ($doc && !$doc['voided'] && !$doc['reversal_of']) {
+            if ($doc['kind']==='sale') { $sale=$this->saleBalance($branch,(int)$doc['id']); }
+            if ($doc['kind']==='receipt' && $doc['related_id']) { $sale=$this->saleBalance($branch,(int)$doc['related_id']); }
+        }
         foreach ($preview ?? [] as $i=>$e) {
             $preview[$i]['native']=Amounts::display($e['native'],$prec[$e['currency']]);
             $preview[$i]['base']=Amounts::display($e['base'],$prec[$info['base']]);
         }
-        return $this->render('office.html.twig',['branch'=>$link]+compact('section','info','metrics','dual','banks','parties','cash','names','doc','lines','totals','prec','preview','f','aging','schedule','services','pending','back','duplicate')+[
+        return $this->render('office.html.twig',['branch'=>$link]+compact('sale','payment','section','info','metrics','dual','banks','parties','cash','names','doc','lines','totals','prec','preview','f','aging','schedule','services','pending','back','duplicate')+[
             'recentSales'=>$recentSales,'adminTypes'=>Books::ADMIN_TYPES,'truncated'=>$truncated,'expenseCategories'=>Books::EXPENSE_CATEGORIES,
             // Reissues and refunds pick from ticket sales, tagged with their customer so the list narrows to the chosen one.
             'recentDocs'=>$section==='post' ? $this->rows('SELECT id,reference,day,json_extract(details,\'$.passenger\') AS passenger,json_extract(details,\'$.ticket\') AS ticket,(SELECT substr(e.account,10) FROM entries e WHERE e.document_id=d.id AND e.account LIKE \'customer:%\' LIMIT 1) AS customer

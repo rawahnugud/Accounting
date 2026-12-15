@@ -22,23 +22,104 @@
 {% if drafts %}<section class="unfinished"><h2>{{ 'Unfinished entries'|ui }}</h2>
 {% for r in drafts %}<div class="actions"><a href="{{ path('office',{branch:branch,section:'new',draft:r.id}) }}">{{ (types[r.values.kind]|default(r.values.kind))|ui }} · {{ r.values.reference }} · {{ r.values.amount|default('') }} {{ r.values.currency|default('') }} — {{ 'Continue entry'|ui }}</a> <form method="post" action="{{ path('office',{branch:branch,section:'new'}) }}">{{ include('csrf.html.twig') }}<input type="hidden" name="draft" value="{{ r.id }}"><button class="secondary" name="mode" value="discard">{{ 'Discard'|ui }}</button></form></div>{% endfor %}</section>{% endif %}
 {% if info.role=='admin' and not cash %}<p class="setup-note">{{ 'To record money coming in or going out,'|ui }} <a href="{{ path('control',{setup:'cash',branch:branch}) }}#setup-cash">{{ 'add this branch’s first bank or safe'|ui }}</a>.</p>{% endif %}
-<h2>{{ 'Account balances'|ui }}</h2>
-<div class="grid metrics">{% for label in ['Cash','Receivables','Supplier payables','Sales this month','Gross profit this month'] %}<div class="card"><a href="{{ path('office',label ends with 'this month'?{branch:branch,section:'reports',from:today|slice(0,8)~'01'}:{branch:branch,section:'reports'}) }}">{{ (label)|ui }}</a>{% if dual[label] is defined %}{% for c,v in dual[label] %}<strong class="dual-amount"><bdi>{{ v }}</bdi> <small><bdi>{{ c }}</bdi></small></strong>{% endfor %}<small>{{ 'Total in'|ui }} <bdi>{{ info.view }}</bdi>: <bdi>{{ metrics[label] }}</bdi></small>{% else %}<strong><bdi>{{ metrics[label] }}</bdi> <small><bdi>{{ info.view }}</bdi></small></strong>{% endif %}</div>{% endfor %}</div>
-{% if banks %}<h2>{{ 'Bank and safe balances'|ui }}</h2>
-<div class="scroll"><table><thead><tr><th>{{ 'Bank or safe'|ui }}</th><th>{{ 'Balance'|ui }}</th><th>{{ 'Value in'|ui }} <bdi>{{ info.view }}</bdi></th></tr></thead>
-<tbody>{% for b in banks %}<tr><td><a href="{{ path('office',{branch:branch,section:'statement',account:'cash:'~b.id}) }}">{{ b.name }}</a></td><td><bdi>{{ b.balance }}</bdi> <bdi>{{ b.currency }}</bdi></td><td><bdi>{{ b.report }}</bdi></td></tr>{% endfor %}</tbody>
-<tfoot>{% for c,v in dual['Cash']|default({}) %}{% if banks|filter(b=>b.currency==c) %}<tr><th>{{ 'Total'|ui }} <bdi>{{ c }}</bdi></th><th><bdi>{{ v }}</bdi> <bdi>{{ c }}</bdi></th><th></th></tr>{% endif %}{% endfor %}
-<tr><th>{{ 'Total in'|ui }} <bdi>{{ info.view }}</bdi></th><th></th><th><bdi>{{ metrics['Cash'] }}</bdi></th></tr></tfoot></table></div>{% endif %}
+{% set monthly=path('office',{branch:branch,section:'reports',from:today|slice(0,8)~'01'}) %}
+<div class="office-overview">
+  <a class="month-sales" href="{{ monthly }}">
+    <svg viewBox="0 0 160 130" fill="none" aria-hidden="true">
+      <g stroke="currentColor" opacity=".25">
+        <circle cx="109" cy="99" r="75"/>
+        <ellipse cx="109" cy="99" rx="38" ry="75"/>
+        <path d="M34 99h150M44 62q65 18 130 0M109 24v150"/>
+      </g>
+      <path d="M6 116Q30 52 99 29" stroke="currentColor" stroke-dasharray="4 5" stroke-width="1.7"/>
+      <path fill="currentColor" d="M104 27l10-3-13-12 5-2 19 9 12-4q10-2 5 4l-14 7-9 20-5 1 4-18-12 3-6 8-3 1 2-11-8-7 4-1z"/>
+    </svg>
+    <span>{{ 'Sales this month'|ui }}</span>
+    <strong><bdi>{{ metrics['Sales this month'] }} {{ info.view }}</bdi></strong>
+    <span>{{ 'Gross profit this month'|ui }}</span>
+    <bdi>{{ metrics['Gross profit this month'] }} {{ info.view }}</bdi>
+  </a>
+  <section class="office-balances">
+    <h2>{{ 'Account balances'|ui }} · <bdi>{{ info.view }}</bdi></h2>
+    {% for label in ['Cash','Receivables','Supplier payables'] %}
+      <a href="{{ path('office',{branch:branch,section:'reports'}) }}">
+        <span>{{ label|ui }}</span><strong><bdi>{{ metrics[label] }}</bdi></strong>
+      </a>
+    {% endfor %}
+  </section>
+  <section class="office-currencies">
+    <h2>{{ 'Sales this month'|ui }} · {{ 'Currency'|ui }}</h2>
+    {% for currency,value in dual['Sales this month'] %}
+      <div><bdi>{{ currency }}</bdi><strong><bdi>{{ value }}</bdi></strong></div>
+    {% endfor %}
+  </section>
+</div>
+<details class="currency-breakdown">
+  <summary>{{ 'Account balances'|ui }} · {{ 'Currency'|ui }}</summary>
+  <div class="scroll"><table>
+    <thead><tr><th>{{ 'Currency'|ui }}</th>{% for label in ['Cash','Receivables','Supplier payables'] %}<th>{{ label|ui }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for currency,value in dual['Cash'] %}<tr><td>{{ currency }}</td>
+      {% for label in ['Cash','Receivables','Supplier payables'] %}<td><bdi>{{ dual[label][currency]|default('—') }}</bdi></td>{% endfor %}
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</details>
+<section class="office-list recent-sales">
 <h2>{{ 'Recent sales'|ui }}</h2>
 <div class="scroll"><table><thead><tr><th>{{ 'Document'|ui }}</th><th>{{ 'Customer'|ui }}</th><th>{{ 'Date'|ui }}</th><th>{{ 'Selling price'|ui }}</th><th>{{ 'Sales'|ui }} ({{ info.view }})</th><th>{{ 'Gross profit'|ui }} ({{ info.view }})</th>{% if info.role!='viewer' %}<th></th>{% endif %}</tr></thead>
 <tbody>{% for sale in recentSales %}<tr><td><a href="{{ path('office',{branch:branch,section:'d',doc:sale.id}) }}">D-{{ sale.id }}</a> · {{ sale.reference }}</td><td>{{ sale.customer }}</td><td><bdi>{{ sale.day }}</bdi></td><td><bdi>{{ sale.price }}</bdi></td><td><bdi>{{ sale.total }}</bdi></td><td><bdi>{{ sale.margin }}</bdi></td>{% if info.role!='viewer' %}<td><a href="{{ path('office',{branch:branch,section:'edit',doc:sale.id,back:here}) }}">{{ 'Edit'|ui }}</a> · <a href="{{ path('office',{branch:branch,section:'d',doc:sale.id,back:here}) }}#change">{{ 'Delete'|ui }}</a></td>{% endif %}</tr>{% else %}<tr><td colspan="7">{{ 'Saved sales will appear here.'|ui }}</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% if banks %}<section class="office-list"><h2>{{ 'Bank and safe balances'|ui }}</h2>
+<div class="scroll"><table><thead><tr><th>{{ 'Bank or safe'|ui }}</th><th>{{ 'Balance'|ui }}</th><th>{{ 'Value in'|ui }} <bdi>{{ info.view }}</bdi></th></tr></thead>
+<tbody>{% for b in banks %}<tr><td><a href="{{ path('office',{branch:branch,section:'statement',account:'cash:'~b.id}) }}">{{ b.name }}</a></td><td><bdi>{{ b.balance }}</bdi> <bdi>{{ b.currency }}</bdi></td><td><bdi>{{ b.report }}</bdi></td></tr>{% endfor %}</tbody>
+<tfoot>{% for c,v in dual['Cash']|default({}) %}{% if banks|filter(b=>b.currency==c) %}<tr><th>{{ 'Total'|ui }} <bdi>{{ c }}</bdi></th><th><bdi>{{ v }}</bdi> <bdi>{{ c }}</bdi></th><th></th></tr>{% endif %}{% endfor %}
+<tr><th>{{ 'Total in'|ui }} <bdi>{{ info.view }}</bdi></th><th></th><th><bdi>{{ metrics['Cash'] }}</bdi></th></tr></tfoot></table></div></section>{% endif %}
 {% elseif section=='post' %}
+{% if payment %}
+<form class="card task-form" method="post">
+  {{ include('csrf.html.twig') }}
+  <input type="hidden" name="request_key" value="{{ f.request_key|default(key) }}">
+  <h2>{{ payment.name }} · <bdi>D-{{ payment.id }}</bdi></h2>
+  <p>{{ 'Outstanding'|ui }} <strong><bdi>{{ payment.balance }} {{ payment.currency }}</bdi></strong></p>
+  {% if payment.payable %}
+  <div class="grid">
+    {{ include('account_field.html.twig',{field:'cash',kind:'receipt',travel:false,cash:cash|filter(a=>a.currency==payment.currency)}) }}
+    <label>{{ 'Amount'|ui }} <bdi>{{ payment.currency }}</bdi><input name="amount" inputmode="decimal" value="{{ f.amount ?? payment.amount }}" required></label>
+    <label>{{ 'Transaction date'|ui }}<input type="date" name="day" min="{{ payment.day }}" value="{{ f.day ?? max(today,payment.day) }}" required></label>
+    <label>{{ 'Reference'|ui }}<input name="reference" maxlength="160" value="{{ f.reference ?? payment.reference }}"></label>
+  </div>
+  <button name="mode" value="save">{{ 'Receive payment'|ui }}</button>
+  {% endif %}
+  <a href="{{ path('office',{branch:branch,section:'d',doc:payment.id}) }}">{{ 'View sale'|ui }}</a>
+</form>
+{% else %}
 {% include 'transaction.html.twig' %}
+{% endif %}
+<script>
+const postingForm=document.querySelector('main [name="request_key"]')?.form;
+if (postingForm) {
+    postingForm.addEventListener('submit', event => {
+        if (postingForm.getAttribute('aria-busy')==='true') event.preventDefault();
+        else postingForm.setAttribute('aria-busy','true');
+    });
+    window.addEventListener('pageshow', () => postingForm.removeAttribute('aria-busy'));
+}
+</script>
 {% else %}
 {% if doc %}{% set changeable=info.role!='viewer' and not doc.voided and not doc.reversal_of and doc.kind not in ['allocation_fx','revaluation'] %}
+{% if sale %}
+<div class="card actions no-print sale-actions">
+  <strong>{{ 'Outstanding'|ui }} <bdi>{{ sale.balance }} {{ sale.currency }}</bdi></strong>
+  {% if sale.payable and info.role!='viewer' %}
+    <a class="button" href="{{ path('task',{branch:branch,task:'receipt',sale:sale.id}) }}">{{ 'Receive payment'|ui }}</a>
+  {% endif %}
+  <a href="{{ path('office',{branch:branch,section:'d',doc:sale.id}) }}#sale-details">{{ 'View sale'|ui }} <bdi>D-{{ sale.id }}</bdi></a>
+  <a href="{{ path('office',{branch:branch,section:'statement',account:sale.account,from:sale.day,to:max(today,doc.day)}) }}">{{ 'Client statement'|ui }}</a>
+  {% if info.role!='viewer' %}<a href="{{ path('task',{branch:branch,task:'sale'}) }}">{{ 'Record another sale'|ui }}</a>{% endif %}
+</div>
+{% endif %}
 <div class="doc-toolbar no-print">{% if back %}<a class="doc-back" href="{{ app.request.basePath ~ back }}">{{ '← Back'|ui }}</a>{% endif %}{% if changeable %}{% if doc.import_amount is defined %}<button type="button" data-open="edit-dialog">{{ 'Edit'|ui }}</button>{% elseif doc.kind in types|keys %}<a class="button" href="{{ path('office',{branch:branch,section:'edit',doc:doc.id,back:back ?: here}) }}">{{ 'Edit'|ui }}</a>{% endif %}{% endif %}
-<button type="button" class="secondary" onclick="window.print()">{{ 'Print / save PDF'|ui }}</button><details class="doc-menu"><summary>{{ 'Export'|ui }}</summary><div><a href="{{ path('office',app.request.query.all|merge({branch:branch,section:'export',back:null})) }}">{{ 'Download CSV'|ui }}</a><a href="{{ path('office',app.request.query.all|merge({branch:branch,section:'workbook',back:null})) }}">{{ 'Excel workbook'|ui }}</a></div></details>{% if info.role!='viewer' and tasks[doc.kind] is defined and doc.kind!='reverse' %}<a class="button secondary" href="{{ path('task',{branch:branch,task:doc.kind|replace({'_':'-'})}) }}">+ {{ tasks[doc.kind]|ui }}</a>{% endif %}{% if changeable %}<button type="button" class="secondary doc-delete" data-open="change">{{ 'Delete'|ui }}</button>{% endif %}</div>
-<section class="card doc-card"><div class="doc-head"><p><bdi>{{ doc.day }}</bdi> · {{ 'Recorded by'|ui }} {{ doc.staff }}</p><span class="role{{ doc.voided ? ' deleted' }}">{{ (doc.voided ? 'Deleted' : 'Saved')|ui }}</span></div>
+<button type="button" class="secondary" onclick="window.print()">{{ 'Print / save PDF'|ui }}</button><details class="doc-menu"><summary>{{ 'Export'|ui }}</summary><div><a href="{{ path('office',app.request.query.all|merge({branch:branch,section:'export',back:null})) }}">{{ 'Download CSV'|ui }}</a><a href="{{ path('office',app.request.query.all|merge({branch:branch,section:'workbook',back:null})) }}">{{ 'Excel workbook'|ui }}</a></div></details>{% if info.role!='viewer' and tasks[doc.kind] is defined and doc.kind!='reverse' and not (sale and doc.kind=='sale') %}<a class="button secondary" href="{{ path('task',{branch:branch,task:doc.kind|replace({'_':'-'})}) }}">+ {{ tasks[doc.kind]|ui }}</a>{% endif %}{% if changeable %}<button type="button" class="secondary doc-delete" data-open="change">{{ 'Delete'|ui }}</button>{% endif %}</div>
+<section class="card doc-card" id="sale-details"><div class="doc-head"><p><bdi>{{ doc.day }}</bdi> · {{ 'Recorded by'|ui }} {{ doc.staff }}</p><span class="role{{ doc.voided ? ' deleted' }}">{{ (doc.voided ? 'Deleted' : 'Saved')|ui }}</span></div>
 <dl class="doc-details">{% for t in totals %}{% set k=t.account|split(':')|first %}{% if k in ['customer','supplier','cash'] %}<div><dt>{{ ({customer:'Customer',supplier:'Supplier',cash:'Bank or safe'}[k])|ui }}</dt><dd>{{ names[t.account]|default(t.account)|replace({(' ('~(k|ui)~')'):''}) }}</dd></div>{% endif %}{% endfor %}{% if doc.reference %}<div><dt>{{ 'Reference'|ui }}</dt><dd><bdi>{{ doc.reference }}</bdi></dd></div>{% endif %}
 {% for k,v in doc.details %}{% if v is not empty and (doc.kind not in ['sale','reissue','refund'] or k not in ['amount','source','cost','cost_currency']) and (k!='cost_currency' or doc.details.cost|default('') is not empty) and k not in ['override_by','override'] and (k not in ['source_rate','cost_rate'] or v!='1') %}<div><dt>{{ (k|replace({'_':' '})|capitalize)|ui }}</dt><dd><bdi>{{ k in ['from','to'] ? names[v]|default(v) : v }}</bdi></dd></div>{% endif %}{% endfor %}</dl>
 {% if doc.kind in ['sale','reissue','refund'] %}<div class="sale-summary"><div>{{ 'Selling price'|ui }}<strong><bdi>{{ doc.price }} {{ doc.details.source }}</bdi></strong></div><div>{{ 'Supplier cost'|ui }}<strong><bdi>{{ doc.cost }} {{ doc.details.cost_currency ?: doc.details.source }}</bdi></strong></div><div>{{ 'Profit'|ui }}<strong><bdi>{{ doc.profit }} {{ info.view }}</bdi></strong></div></div>{% endif %}
