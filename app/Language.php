@@ -11,6 +11,7 @@ use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFilter;
+use Twig\TwigFunction;
 
 final class Language extends AbstractExtension implements EventSubscriberInterface
 {
@@ -45,6 +46,12 @@ final class Language extends AbstractExtension implements EventSubscriberInterfa
     public function getFilters(): array
     {
         return [new TwigFilter('ui', [$this,'label'])];
+    }
+
+    /** asset_version('accounting.css') changes whenever the file does, so browsers can keep it a year and still get every update. */
+    public function getFunctions(): array
+    {
+        return [new TwigFunction('asset_version', static fn(string $file): int => (int)@filemtime(dirname(__DIR__).'/public/assets/'.$file))];
     }
 
     public function label(mixed $value): string
