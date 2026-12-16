@@ -1,4 +1,8 @@
 {
+  "Receive payment": "استلام دفعة",
+  "View sale": "عرض عملية البيع",
+  "Client statement": "كشف حساب العميل",
+  "Save failed. Check the details and try again.": "تعذر الحفظ. راجع البيانات وحاول مرة أخرى.",
   "Manage account": "إدارة الحساب",
   "Edit account": "تعديل الحساب",
   "Delete unused account": "حذف الحساب غير المستخدم",

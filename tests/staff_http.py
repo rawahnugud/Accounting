@@ -352,6 +352,28 @@ with tempfile.TemporaryDirectory() as temp:
         assert re.search(r"Ticket 071-555 is already on sale D-\d+\.",again) and 'name="duplicate_ok"' in again
         assert "Saved to the ledger." in call("/new",{**twin,"duplicate_ok":"1"})
         assert "Saved to the ledger." in call("/new",sale_form(call("/sale"),ticket="071-556"))
+        sale_id=conn.execute("SELECT max(id) FROM documents WHERE kind='sale'").fetchone()[0]
+        sale_path=f"/d/{sale_id}"
+        pay_path=f"/receipt?sale={sale_id}"
+        saved=call(sale_path)
+        assert pay_path in saved and "Client statement" in saved and "Record another sale" in saved
+        payment=call(pay_path)
+        assert field(payment,"amount")=="20.00" and field(payment,"reference")=="Dup"
+        payload=dict(_token=field(payment,"_token"),request_key=field(payment,"request_key"),
+                     day="2026-01-02",reference="Dup",cash="1",amount="21")
+        failed=call(pay_path,payload)
+        assert "Allocation exceeds" in failed and field(failed,"amount")=="21"
+        payload["amount"]="8"
+        assert "12.00 USD" in call(pay_path,payload)
+        call(pay_path,payload)
+        assert conn.execute("SELECT count(*),sum(native_minor) FROM entries e JOIN documents d ON d.id=e.document_id WHERE d.related_id=? AND e.account='cash:1'",(sale_id,)).fetchone()==(1,800)
+        rest=call(pay_path)
+        assert field(rest,"amount")=="12.00"
+        payload.update(request_key=field(rest,"request_key"),amount="12")
+        assert "0.00 USD" in call(pay_path,payload)
+        assert pay_path not in call(sale_path)
+        assert conn.execute("SELECT outstanding_minor FROM open_items WHERE id=? AND account='customer:1'",(sale_id,)).fetchone()==(0,)
+        print("PASS linked partial receipt, retry, overpayment, final settlement")
         call("/settings",dict(_token=token,action="approval limit",company=1,amount="100"))
         assert conn.execute("SELECT limit_minor FROM approval_limits WHERE company_id=1").fetchone()==(10000,)
         conn.execute("INSERT INTO users(id,name,email,password) VALUES (50,'Seller','seller@example.test',?)",(hashed,))
