@@ -783,8 +783,8 @@ input:not([type]),input[type=text],input[type=search],textarea{unicode-bidi:plai
   .office-list table { font-variant-numeric:tabular-nums }
   .office-list table:not(.stack) tr > :nth-child(n+2),.currency-breakdown table:not(.stack) tr > :nth-child(n+2) { text-align:end }
   /* Customer, status and date read from the start; document numbers and dates keep normal-width hyphens. */
-  main section.recent-sales.office-list div table:not(.stack) tr > :is(th,td):is(:nth-child(2),:nth-child(3),:nth-child(4)) { text-align:start }
-  .recent-sales td:is(:first-child,:nth-child(4)) { font-variant-numeric:normal }
+  main section.recent-sales.office-list div table:not(.stack) tr > :is(th,td):is(:nth-child(2),:nth-child(3)) { text-align:start }
+  .recent-sales td:is(:first-child,:nth-child(3)) { font-variant-numeric:normal }
   .office-list tbody tr:last-child td { border-bottom:0 }
 }
 @media screen and (min-width:1150px) {
