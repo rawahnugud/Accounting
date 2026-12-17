@@ -899,6 +899,20 @@ final class OfficeController extends AbstractController
         // Open items are costly to work out, so only the dashboard and operation forms read them.
         $board=$section==='dashboard';
         $aging=$board || $section==='post' ? $this->rows('SELECT * FROM open_items WHERE branch_id=? AND outstanding_minor<>0 ORDER BY due,id',[$branch]) : [];
+        if ($board) {
+            // Customers and suppliers pay on account, so the dashboard applies every payment and credit to the oldest unpaid items first.
+            $net=[]; $credit=[];
+            foreach ($aging as $o) { $net[$o['account'].'|'.$o['currency']]=($net[$o['account'].'|'.$o['currency']] ?? 0)+(int)$o['outstanding_minor']; }
+            foreach ($aging as $o) { $key=$o['account'].'|'.$o['currency']; if ((int)$o['outstanding_minor']*($net[$key]<=>0)<0) { $credit[$key]=($credit[$key] ?? 0)+abs((int)$o['outstanding_minor']); } }
+            $unpaid=[];
+            foreach ($aging as $o) {
+                $key=$o['account'].'|'.$o['currency']; $sign=$net[$key]<=>0; $n=(int)$o['outstanding_minor']*$sign;
+                if ($n<=0) { continue; }
+                $used=min($n,$credit[$key] ?? 0); $credit[$key]=($credit[$key] ?? 0)-$used;
+                if ($n>$used) { $unpaid[]=['outstanding_minor'=>($n-$used)*$sign]+$o; }
+            }
+            $aging=$unpaid;
+        }
         foreach ($aging as &$item) { $item['amount']=Amounts::display($item['outstanding_minor'],$prec[$item['currency']]); } unset($item);
         $trend=[]; $owe=[]; $buckets=[];
         if ($board) {
@@ -921,16 +935,7 @@ final class OfficeController extends AbstractController
             } unset($t);
             // Who owes the most and whom we owe the most, with the oldest unpaid due date.
             $partyNames=[]; foreach ($parties as $p) { $partyNames[$p['kind'].':'.$p['id']]=$p['name']; }
-            // Unmatched payments and credits settle the oldest items first, so the oldest due date is the first item they leave unpaid.
-            $side=[]; $oldest=[];
-            foreach ($aging as $o) {
-                $n=(str_starts_with($o['account'],'supplier:') ? -1 : 1)*(int)$o['outstanding_minor'];
-                if ($n>0) { $side[$o['account']]['items'][]=[$o['due'],$n]; } else { $side[$o['account']]['credit']=($side[$o['account']]['credit'] ?? 0)-$n; }
-            }
-            foreach ($side as $account=>$s) {
-                $credit=$s['credit'] ?? 0;
-                foreach ($s['items'] ?? [] as [$due,$n]) { if ($n>$credit) { $oldest[$account]=$due; break; } $credit-=$n; }
-            }
+            $oldest=[]; foreach ($aging as $o) { $oldest[$o['account']] ??= $o['due']; }
             $rate=[]; $owe=['customer'=>[],'supplier'=>[]];
             foreach ($totals as $t) {
                 $code=explode(':',$t['account'])[0];
@@ -984,7 +989,7 @@ final class OfficeController extends AbstractController
             $revenue=-($saleValue[$sale['id']]['sales'] ?? 0); $cost=$saleValue[$sale['id']]['service_cost'] ?? 0;
             $sale['margin']=Amounts::display($revenue-$cost,$prec[$view]);
             $sale['total']=Amounts::display($revenue,$prec[$view]);
-            // Paid, part paid or unpaid, from the customer's open item for this sale.
+            // Paid, part paid or unpaid, after the customer's payments settle their oldest sales first.
             $open=array_values(array_filter($aging,fn($o)=>(int)$o['id']===(int)$sale['id'] && str_starts_with($o['account'],'customer:')))[0] ?? null;
             $sale['status']=$sale['kind']==='refund' ? null : (!$open ? 'Paid' : ((int)$open['outstanding_minor']===(int)$open['original_minor'] ? 'Unpaid' : 'Part paid'));
             $meta=json_decode($sale['details'],true) ?: [];

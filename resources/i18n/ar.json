@@ -820,5 +820,9 @@
   "Sep": "سبتمبر",
   "Oct": "أكتوبر",
   "Nov": "نوفمبر",
-  "Dec": "ديسمبر"
+  "Dec": "ديسمبر",
+  "customers owe us": "عملاء عليهم مبالغ",
+  "unpaid over 30 days": "غير مسدد منذ أكثر من 30 يومًا",
+  "Unpaid sales and bills": "المبيعات والفواتير غير المسددة",
+  "payments applied to the oldest first": "تُخصم الدفعات من الأقدم أولًا"
 }
