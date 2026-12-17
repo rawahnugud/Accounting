@@ -277,7 +277,7 @@ with tempfile.TemporaryDirectory() as temp:
         assert "Recent sales" in call("/login",{"email":"viewer@example.test","password":"new-password-123","_token":field(login,"_token")})
         client=signed_in
         assert "doc-back" not in call("/d/1?back=//evil.example") and "← Back" in call("/d/1?back=/dashboard")
-        assert "Delete this entry?" in call("/d/1") and ">Edit</a>" in call("/ledger")
+        assert "Delete this entry?" in call("/d/1") and 'aria-label="Edit D-' in call("/ledger")
         assert "Accounting details" in call("/d/1") and "Net debit" not in call("/d/1") and "Journal entries" not in call("/d/1")
         assert "Due date" not in call("/transfer") and "Due date" not in call("/sale")
         print("PASS allocations, cancellations, management report, recovered sale, registrations, workbook and document numbering")

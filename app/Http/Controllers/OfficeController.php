@@ -822,13 +822,22 @@ final class OfficeController extends AbstractController
         } unset($t);
         $metrics['Gross profit']=$metrics['Sales']-$metrics['Supplier costs'];
         $metrics['Cash after obligations']=$metrics['Cash']-$metrics['Supplier payables']-$metrics['Other obligations'];
-        $dual=[]; $banks=[];
+        $dual=[]; $banks=[]; $pulse=[];
         if ($section==='dashboard') {
             $month=$this->rows("SELECT account,currency,SUM(native_minor) AS native,SUM(base_minor) AS base FROM ledger WHERE branch_id=? AND day BETWEEN ? AND ?
                 AND account IN ('sales','service_cost') GROUP BY account,currency",[$branch,date('Y-m-01'),date('Y-m-d')]);
             foreach ($month as &$m) { $m['base']=$inView($m['currency'],(int)$m['native'],(int)$m['base']); } unset($m);
             $metrics['Sales this month']=-array_sum(array_column(array_filter($month,fn($r)=>$r['account']==='sales'),'base'));
             $metrics['Gross profit this month']=$metrics['Sales this month']-array_sum(array_column(array_filter($month,fn($r)=>$r['account']==='service_cost'),'base'));
+            // Dashboard cards: change against the same days of last month, sales count and margin.
+            $lastStart=date('Y-m-01',strtotime('first day of last month'));
+            $lastEnd=min(date('Y-m-t',strtotime($lastStart)),substr($lastStart,0,8).date('d'));
+            $prior=-array_sum(array_map(fn($r)=>$inView($r['currency'],(int)$r['native'],(int)$r['base']),$this->rows("SELECT currency,SUM(native_minor) AS native,SUM(base_minor) AS base
+                FROM ledger WHERE branch_id=? AND day BETWEEN ? AND ? AND account='sales' GROUP BY currency",[$branch,$lastStart,$lastEnd])));
+            $pulse=['change'=>$prior>0 ? (int)round(($metrics['Sales this month']-$prior)*100/$prior) : null,
+                'margin'=>$metrics['Sales this month']>0 ? round($metrics['Gross profit this month']*100/$metrics['Sales this month'],1) : null,
+                'count'=>(int)$this->rows("SELECT COUNT(*) AS n FROM documents d WHERE branch_id=? AND kind='sale' AND day BETWEEN ? AND ?
+                    AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id)",[$branch,date('Y-m-01'),date('Y-m-d')])[0]['n']];
             // Each card also lists the real amount held or earned in every currency the branch uses.
             $used=array_values(array_unique([$view,...array_column($cash,'currency'),...array_column($parties,'currency')]));
             foreach (['Cash','Receivables','Supplier payables','Sales this month'] as $label) { $dual[$label]=array_fill_keys($used,0); }
@@ -842,6 +851,8 @@ final class OfficeController extends AbstractController
                 };
             }
             foreach ($month as $r) { if ($r['account']==='sales') { $dual['Sales this month'][$r['currency']]=($dual['Sales this month'][$r['currency']] ?? 0)-(int)$r['native']; } }
+            // The currency breakdown leaves out currencies with nothing in any column.
+            $pulse['currencies']=array_keys(array_filter($dual['Cash'],fn($v,$c)=>$v || ($dual['Receivables'][$c] ?? 0) || ($dual['Supplier payables'][$c] ?? 0) || ($dual['Sales this month'][$c] ?? 0),ARRAY_FILTER_USE_BOTH));
             foreach ($dual as &$byCurrency) { foreach ($byCurrency as $c=>&$v) { $v=Amounts::display($v,$prec[$c]); } unset($v); } unset($byCurrency);
             // One row per bank or safe, including ones with no movements yet.
             $byAccount=array_column($totals,null,'account');
@@ -866,7 +877,7 @@ final class OfficeController extends AbstractController
             if ($planned[$item['document_id']]<=($paid[$item['document_id']] ?? 0)) { unset($schedule[$i]); continue; }
             $item['amount']=Amounts::display($item['amount_minor'],$prec[$item['currency']]);
         } unset($item);
-        $recentSales=$section==='dashboard' ? $this->rows("SELECT d.id,d.day,d.reference,
+        $recentSales=$section==='dashboard' ? $this->rows("SELECT d.id,d.kind,d.day,d.reference,
             MAX(p.name) AS customer,d.details,
             -SUM(CASE WHEN e.account='sales' THEN e.base_minor ELSE 0 END) AS revenue,
             SUM(CASE WHEN e.account='service_cost' THEN e.base_minor ELSE 0 END) AS cost
@@ -886,6 +897,9 @@ final class OfficeController extends AbstractController
             $revenue=-($saleValue[$sale['id']]['sales'] ?? 0); $cost=$saleValue[$sale['id']]['service_cost'] ?? 0;
             $sale['margin']=Amounts::display($revenue-$cost,$prec[$view]);
             $sale['total']=Amounts::display($revenue,$prec[$view]);
+            // Paid, part paid or unpaid, from the customer's open item for this sale.
+            $open=array_values(array_filter($aging,fn($o)=>(int)$o['id']===(int)$sale['id'] && str_starts_with($o['account'],'customer:')))[0] ?? null;
+            $sale['status']=$sale['kind']==='refund' ? null : (!$open ? 'Paid' : ((int)$open['outstanding_minor']===(int)$open['original_minor'] ? 'Unpaid' : 'Part paid'));
             $meta=json_decode($sale['details'],true) ?: [];
             try { $sale['price']=Amounts::display(Amounts::parse((string)($meta['amount'] ?? ''),$prec[$meta['source'] ?? $info['base']] ?? 2),$prec[$meta['source'] ?? $info['base']] ?? 2).' '.($meta['source'] ?? ''); }
             catch (DomainException) { $sale['price']=trim(($meta['amount'] ?? '').' '.($meta['source'] ?? '')); }
@@ -916,7 +930,7 @@ final class OfficeController extends AbstractController
             $preview[$i]['base']=Amounts::display($e['base'],$prec[$info['base']]);
         }
         return $this->render('office.html.twig',['branch'=>$link]+compact('sale','payment','section','info','metrics','dual','banks','parties','cash','names','doc','lines','totals','prec','preview','f','aging','schedule','services','pending','back','duplicate')+[
-            'recentSales'=>$recentSales,'adminTypes'=>Books::ADMIN_TYPES,'truncated'=>$truncated,'expenseCategories'=>Books::EXPENSE_CATEGORIES,
+            'recentSales'=>$recentSales,'pulse'=>$pulse,'adminTypes'=>Books::ADMIN_TYPES,'truncated'=>$truncated,'expenseCategories'=>Books::EXPENSE_CATEGORIES,
             // Reissues and refunds pick from ticket sales, tagged with their customer so the list narrows to the chosen one.
             'recentDocs'=>$section==='post' ? $this->rows('SELECT id,reference,day,json_extract(details,\'$.passenger\') AS passenger,json_extract(details,\'$.ticket\') AS ticket,(SELECT substr(e.account,10) FROM entries e WHERE e.document_id=d.id AND e.account LIKE \'customer:%\' LIMIT 1) AS customer
                 FROM documents d WHERE branch_id=? AND reversal_of IS NULL AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id)'

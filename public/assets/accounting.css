@@ -521,6 +521,50 @@ main nav.tabs a[aria-current]{background:var(--wine);color:#fff;box-shadow:0 1px
   .statement-figures>div:last-child strong{font-size:1.5rem;color:var(--wine)}
   .statement-table .num,.metrics strong{font-variant-numeric:tabular-nums}
 }
+/* Transaction forms: numbered sections, amount and currency in one box, required marks, and a summary with the save buttons. */
+@media screen{
+  .task-form.with-summary{display:grid;grid-template-columns:minmax(0,1fr) 17rem;gap:1.25rem;align-items:start;padding:0;background:none;border:0;box-shadow:none}
+  .form-main{min-width:0;padding:1.25rem;background:var(--paper);border:1px solid rgba(18,20,27,.1);border-radius:var(--radius);box-shadow:var(--shadow)}
+  .form-main>h2{margin-top:0}
+  .form-section+.form-section{margin-top:1.25rem;padding-top:1.25rem;border-top:1px solid var(--line)}
+  .form-section>h2{display:flex;align-items:center;gap:.6rem;margin:0 0 .9rem;font-size:.98rem;color:var(--ink)}
+  .form-section>h2>span{display:grid;place-items:center;flex:none;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--rose);color:var(--wine);font-size:.8rem}
+  .form-section>h2>small{font-size:.8rem;font-weight:500;color:var(--muted)}
+  .form-section>.grid+.grid{margin-top:1.1rem}
+  .form-section>textarea,.form-section>input{margin-top:0}
+  .form-section>label{margin-top:1rem}
+  /* Label text, then a red star when the field is required, then the field on its own line. */
+  .task-form label:not(.check){display:flex;flex-wrap:wrap;align-items:baseline;column-gap:.3rem}
+  .task-form label:not(.check)>:is(input,select,textarea,small,.joined){flex:1 0 100%;order:2}
+  .task-form label:not(.check):has(>:required,>.joined>:required)::after{content:"*";order:1;color:#c0392b;font-weight:700}
+  .task-form label[hidden]{display:none}
+  .joined{display:flex;margin-top:.25rem}
+  .task-form .joined>input{flex:1;min-width:0;margin:0;border-start-end-radius:0;border-end-end-radius:0}
+  .task-form .joined>select{flex:none;width:6.2rem;margin:0;padding-inline:.6rem;border-inline-start:0;border-start-start-radius:0;border-end-start-radius:0;background-color:var(--thead);font-weight:600}
+  .form-summary{position:sticky;top:calc(var(--top) + 1rem);padding:1.25rem;background:var(--paper);border:1px solid rgba(18,20,27,.1);border-radius:var(--radius);box-shadow:var(--shadow)}
+  .form-summary h2{margin:0 0 .8rem;font-size:.8rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+  html[dir=rtl] .form-summary h2{letter-spacing:0;font-size:.9rem}
+  .form-summary dl{margin:0 0 1rem;font-variant-numeric:tabular-nums}
+  .form-summary dl>div{display:flex;justify-content:space-between;gap:.75rem;padding:.3rem 0}
+  .form-summary dt{color:var(--muted)}
+  .form-summary dd{margin:0;font-weight:600;color:var(--ink);text-align:end}
+  .form-summary .total{margin-top:.35rem;padding-top:.6rem;border-top:1px dashed var(--line-2);font-size:1.05rem}
+  .form-summary .total dd{color:#0a8a78}
+  .form-summary .total dd.negative{color:#c0392b}
+  .form-summary .actions{flex-direction:column;align-items:stretch;gap:.5rem;margin:0}
+  .form-summary .actions a{text-align:center;padding:.3rem}
+}
+@media screen and (max-width:900px){
+  .task-form.with-summary{grid-template-columns:minmax(0,1fr);padding-bottom:7.5rem}
+  /* On phones and tablets the summary becomes a bar fixed to the bottom, so saving is always in reach. */
+  .form-summary{position:fixed;inset:auto 0 0 0;z-index:4;padding:.7rem 1rem calc(.7rem + env(safe-area-inset-bottom));border-radius:14px 14px 0 0;box-shadow:0 -6px 18px rgba(0,0,0,.12)}
+  .form-summary h2,.form-summary dl>div:not(.total){display:none}
+  .form-summary dl{margin:0 0 .5rem}
+  .form-summary .total{margin:0;padding:0;border:0}
+  .form-summary .actions{flex-direction:row;flex-wrap:nowrap}
+  .form-summary .actions button{flex:1;padding-inline:.6rem}
+  .form-summary .actions a{flex:none;align-self:center}
+}
 /* index.css: respect reduced motion */
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
@@ -622,71 +666,48 @@ input:not([type]),input[type=text],input[type=search],textarea{unicode-bidi:plai
   .sale-actions strong { margin-inline-end:auto }
   #sale-details { scroll-margin-top:6rem }
   form[aria-busy=true] button { opacity:.65; cursor:wait }
-  .office-overview {
-    display:grid;
-    grid-template-columns: minmax(0,1.15fr) minmax(0,1.4fr) minmax(0,1fr);
-    gap:1rem;
-    margin-bottom:1rem;
-    font-variant-numeric:tabular-nums;
-  }
-  .office-overview > *, .office-list {
-    background:white;
-    border:1px solid var(--line);
-    border-radius:12px;
-    box-shadow:var(--shadow);
-    overflow-wrap:anywhere;
-    padding:1.2rem;
-  }
-  .office-overview h2,.office-list h2 { font-size:1rem; margin:0 0 .8rem }
-  .office-overview a { text-decoration:none }
-  .month-sales {
-    position:relative;
-    isolation:isolate;
-    overflow:hidden;
-    display:flex;
-    flex-direction:column;
-    justify-content:center;
-    gap:.25rem;
-    background:var(--wine);
-    color:white;
-    font-weight:600;
-  }
-  .month-sales > bdi { align-self:flex-start }
-  .month-sales:hover { background:var(--deep); color:white }
-  .month-sales svg { position:absolute; inset-inline-end:0; bottom:0; width:47%; z-index:-1; opacity:.58 }
+  .kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1rem; margin-bottom:1rem; font-variant-numeric:tabular-nums }
+  .kpi, .office-list { background:white; border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow); overflow-wrap:anywhere }
+  .kpi { position:relative; isolation:isolate; overflow:hidden; display:flex; flex-direction:column; gap:.3rem; padding:1.1rem 1.2rem; color:var(--body); text-decoration:none }
+  .kpi:hover { border-color:var(--wine); color:var(--body) }
+  .kpi > span { display:flex; align-items:center; gap:.5rem; font-size:.85rem; font-weight:600; color:var(--muted) }
+  .kpi > span::before { content:""; flex:none; width:.6rem; height:.6rem; border-radius:50%; background:#159875 }
+  .kpi.receivables > span::before { background:#eba51a }
+  .kpi.cash > span::before { background:var(--wine) }
+  .kpi strong { font-size:clamp(1.3rem,1.9vw,1.7rem); font-weight:700; color:var(--ink); line-height:1.25 }
+  .kpi small { font-size:.8rem; color:var(--muted) }
+  .kpi small b { color:#0a8a78 }
+  .kpi small b.down { color:#c0392b }
+  .kpi .meter { display:block; height:6px; margin-top:.35rem; border-radius:9px; background:var(--rose-2); overflow:hidden }
+  .kpi .meter i { display:block; height:100%; border-radius:9px; background:#159875 }
+  .month-sales, .month-sales:hover { background:var(--wine); border-color:var(--wine); color:white }
+  .month-sales:hover { background:var(--deep) }
+  .month-sales > span, .month-sales small { color:rgba(255,255,255,.8) }
+  .month-sales > span::before { background:white }
+  .month-sales strong { color:white }
+  .month-sales small b, .month-sales small b.down { color:white }
+  .month-sales svg { position:absolute; inset-inline-end:0; bottom:0; height:100%; max-width:45%; z-index:-1; opacity:.45 }
   [dir=rtl] .month-sales svg { transform:scaleX(-1) }
-  .month-sales strong { font-size:clamp(1.35rem,2vw,2rem); margin-bottom:.6rem; line-height:1.3 }
-  .month-sales span { font-size:.88rem; font-weight:500 }
-  .office-balances a,.office-currencies div {
-    display:flex;
-    align-items:center;
-    flex-wrap:wrap;
-    justify-content:space-between;
-    gap:.3rem .6rem;
-    padding:.42rem 0;
-    color:var(--body);
-  }
-  .office-balances a:hover { color:var(--wine) }
-  .office-balances span::before {
-    content:"";
-    display:inline-block;
-    width:.6rem;
-    height:.6rem;
-    margin-inline-end:.5rem;
-    border-radius:50%;
-    background:#159875;
-  }
-  .office-balances a:nth-of-type(2) span::before { background:#eba51a }
-  .office-balances a:nth-of-type(3) span::before { background:#d74c5b }
-  .office-currencies div + div { border-top:1px solid var(--line) }
-  .office-currencies div > bdi { background:#f3f5f9; padding:.15rem .45rem; font-size:.8rem; font-weight:600; border-radius:5px }
+  .negative, .kpi strong.negative { color:#c0392b }
+  .status { display:inline-block; padding:.1rem .55rem; border-radius:99px; font-size:.75rem; font-weight:600; white-space:nowrap }
+  .status.paid { background:var(--ok-bg); color:#087f6f }
+  .status.part-paid { background:var(--warn-bg); color:var(--warn) }
+  .status.unpaid { background:var(--rose); color:var(--wine) }
+  .row-actions { display:inline-flex; gap:.35rem }
+  .icon-button { display:inline-grid; place-items:center; width:2rem; height:2rem; border:1px solid var(--line-2); border-radius:var(--radius-sm); color:var(--muted); background:white }
+  .icon-button:hover { border-color:var(--wine); color:var(--wine) }
+  .icon-button.danger { color:#c0392b }
+  .icon-button.danger:hover { border-color:#c0392b; background:#fdf1f0 }
+  .icon-button svg { width:1rem; height:1rem; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
   .currency-breakdown > summary { padding:.8rem 1.2rem; font-size:.91rem }
   .office-list { padding:0; margin-bottom:1.25rem }
   .office-list h2 { margin:0; padding:1.1rem 1.2rem }
   .office-list .scroll { margin:0; border:0; border-radius:0 0 12px 12px; box-shadow:none }
   .office-list table { font-variant-numeric:tabular-nums }
   .office-list table:not(.stack) tr > :nth-child(n+2),.currency-breakdown table:not(.stack) tr > :nth-child(n+2) { text-align:end }
-  .recent-sales table:not(.stack) tr > :is(:nth-child(2),:nth-child(3)) { text-align:start }
+  /* Customer, status and date read from the start; document numbers and dates keep normal-width hyphens. */
+  main section.recent-sales.office-list div table:not(.stack) tr > :is(th,td):is(:nth-child(2),:nth-child(3),:nth-child(4)) { text-align:start }
+  .recent-sales td:is(:first-child,:nth-child(4)) { font-variant-numeric:normal }
   .office-list tbody tr:last-child td { border-bottom:0 }
 }
 @media screen and (min-width:1150px) {
@@ -694,17 +715,15 @@ input:not([type]),input[type=text],input[type=search],textarea{unicode-bidi:plai
   .staff .daily a:only-child { grid-column:span 2 }
 }
 @media screen and (max-width:1100px) {
-  .office-overview { grid-template-columns:repeat(2,minmax(0,1fr)) }
-  .office-currencies { grid-column:1/-1; display:flex; align-items:center; flex-wrap:wrap; gap:.6rem 1.2rem }
-  .office-currencies h2 { margin:0 }
-  .office-currencies div + div { border:0 }
+  .kpis { grid-template-columns:repeat(2,minmax(0,1fr)) }
 }
 @media screen and (max-width:620px) {
-  .office-overview { grid-template-columns:minmax(0,1fr); gap:.75rem }
+  .kpis { gap:.75rem }
+  .kpi { padding:.9rem }
+  .kpi:is(.month-sales,.cash) { grid-column:1/-1 }
   .staff .daily { grid-template-columns:repeat(2,minmax(0,1fr)) }
   .staff .daily a { padding:.75rem; min-height:44px; justify-content:center; text-align:center }
   .staff .daily a::after { display:none }
   .staff .daily a:first-child { grid-column:1/-1 }
-  .office-currencies h2 { width:100% }
   .sale-actions strong { width:100% }
 }
