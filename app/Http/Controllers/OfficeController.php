@@ -990,9 +990,6 @@ final class OfficeController extends AbstractController
             $revenue=-($saleValue[$sale['id']]['sales'] ?? 0); $cost=$saleValue[$sale['id']]['service_cost'] ?? 0;
             $sale['margin']=Amounts::display($revenue-$cost,$prec[$view]);
             $sale['total']=Amounts::display($revenue,$prec[$view]);
-            // Paid, part paid or unpaid, after the customer's payments settle their oldest sales first.
-            $open=array_values(array_filter($aging,fn($o)=>(int)$o['id']===(int)$sale['id'] && str_starts_with($o['account'],'customer:')))[0] ?? null;
-            $sale['status']=$sale['kind']==='refund' ? null : (!$open ? 'Paid' : ((int)$open['outstanding_minor']===(int)$open['original_minor'] ? 'Unpaid' : 'Part paid'));
             $meta=json_decode($sale['details'],true) ?: [];
             try { $sale['price']=Amounts::display(Amounts::parse((string)($meta['amount'] ?? ''),$prec[$meta['source'] ?? $info['base']] ?? 2),$prec[$meta['source'] ?? $info['base']] ?? 2).' '.($meta['source'] ?? ''); }
             catch (DomainException) { $sale['price']=trim(($meta['amount'] ?? '').' '.($meta['source'] ?? '')); }
