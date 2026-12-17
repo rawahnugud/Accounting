@@ -222,3 +222,21 @@ same($moved($usd),['creditor:4:1200:1200','creditor:21:-5000000:-1200']);
 same($db->query("SELECT rate FROM entries WHERE document_id=$usd AND account='creditor:21'")->fetchColumn(),'4166.666667');
 same((int)$db->query('SELECT COUNT(*) FROM (SELECT document_id FROM entries GROUP BY document_id HAVING SUM(base_minor)<>0)')->fetchColumn(),0);
 echo "PASS agreed reporting-currency To amount keeps native and reporting values equal\n";
+// The supplier credit limit reads the supplier's own line, wherever it sits in the entry.
+$db->exec("INSERT INTO parties VALUES (900,1,'customer','Limit C','USD',''),(901,1,'supplier','Limit S','USD','');
+INSERT INTO credit_limits VALUES (901,50000)");
+$limited=fn($cost)=>form('sale',['customer'=>900,'supplier'=>901,'amount'=>'700','cost'=>$cost,'cost_currency'=>'USD','day'=>'2027-03-01']);
+$book->transact($limited('500'),true);
+denied(fn()=>$book->transact($limited('500.01'),true));
+echo "PASS supplier credit limit checks the supplier line\n";
+// A payment that would take a bank or safe below zero on its date is flagged; deposits never are.
+$db->exec("INSERT INTO cash_accounts VALUES (900,1,1,'Limit safe','safe','USD')");
+$post('opening',['cash'=>900,'amount'=>'100','day'=>'2027-03-01']);
+$pay=fn($amount,$day='2027-03-02')=>$book->transact(form('supplier_payment',['cash'=>900,'supplier'=>901,'amount'=>$amount,'day'=>$day]),true)['lines'];
+same($book->overdraws($pay('100'),'2027-03-02'),false);
+same($book->overdraws($pay('100.01'),'2027-03-02'),true);
+same($book->overdraws($pay('50','2027-02-28'),'2027-02-28'),true);
+$paid=$book->transact(form('supplier_payment',['cash'=>900,'supplier'=>901,'amount'=>'100','day'=>'2027-03-02']))['lines'];
+same($book->overdraws($paid,'2027-03-02',true),false);
+same($book->overdraws($book->transact(form('deposit',['cash'=>900,'amount'=>'5','day'=>'2027-02-28']),true)['lines'],'2027-02-28'),false);
+echo "PASS overdraft check flags payments that leave a bank or safe below zero\n";

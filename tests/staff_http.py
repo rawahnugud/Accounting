@@ -402,7 +402,7 @@ with tempfile.TemporaryDirectory() as temp:
         pending = [r[0] for r in conn.execute("SELECT id FROM requests WHERE state='pending' AND requested_by=50 ORDER BY id")]
         assert len(pending)==2
         call("/new",dict(_token=field(board,"_token"),mode="approve",draft=pending[0]),403)
-        client = admin
+        seller, client = client, admin
         board = call("/")
         assert "Waiting for your approval" in board and "Big sale" in board and "Wrong customer" in board
         for request_id in pending:
@@ -412,6 +412,20 @@ with tempfile.TemporaryDirectory() as temp:
         assert conn.execute("SELECT state,decision_by FROM requests WHERE requested_by=50").fetchall()==[("posted",2),("posted",2)]
         assert "Asked for approval" in call("/settings/activity?user=50") and "Approved" in call("/settings/activity?user=2")
         print("PASS duplicate tickets, approvals, and activity log")
+        # A payment that leaves a bank or safe below zero waits for approval from staff; an administrator saves it with a warning.
+        def fee(**values):
+            page = call("/sale")
+            return {"_token":field(page,"_token"),"request_key":field(page,"request_key"),"kind":"fee","cash":1,"currency":"USD","mode":"save",**values}
+        saved = call("/new",fee(day="2025-01-01",amount="5",reference="Owner overdraft"))
+        assert "Saved to the ledger." in saved and "below zero" in saved
+        assert "Saved to the ledger." in call("/new",fee(kind="deposit",day="2025-01-02",amount="2000",reference="Owner top-up"))
+        client = seller
+        assert "Sent to an administrator for approval." in call("/new",fee(day="2025-01-01",amount="5",reference="Staff overdraft"))
+        assert conn.execute("SELECT count(*) FROM documents WHERE reference='Staff overdraft'").fetchone()==(0,)
+        assert "Saved to the ledger." in call("/new",fee(day="2026-12-31",amount="1",reference="Staff covered"))
+        client = admin
+        assert "Overdraws bank or safe" in call("/")
+        print("PASS overdrafts need approval from staff and warn administrators")
         client = request.build_opener(request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         page = call("/login")
         for _ in range(8):

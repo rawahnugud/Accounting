@@ -64,6 +64,19 @@ final class Books
         return $this->convert($base,$this->viewRates[$currency.'|'.$day] ??= $this->rate($currency,$day),false);
     }
     /**
+     * True when a payment line leaves its bank or safe below zero on the day.
+     * $posted says the lines are already in the ledger, so they are not added again.
+     */
+    public function overdraws(array $lines,string $day,bool $posted=false): bool
+    {
+        foreach ($lines as $l) {
+            if (!str_starts_with($l['account'],'cash:') || $l['native']>=0) { continue; }
+            $held=(int)$this->rows('SELECT COALESCE(SUM(native_minor),0) AS n FROM ledger WHERE branch_id=? AND account=? AND day<=?',[$this->branch,$l['account'],$day])[0]['n'];
+            if ($held+($posted?0:$l['native'])<0) { return true; }
+        }
+        return false;
+    }
+    /**
      * Restate foreign-currency balances at the day's rate and post the difference to exchange differences.
      * The adjustment reverses the next day, so later settlements still book FX against historical carrying values.
      * Runs inside the caller's write transaction. Returns the new document ids, or none when nothing changes.
@@ -406,7 +419,8 @@ final class Books
         if (in_array($kind,['sale','reissue'],true) && isset($supplier)) {
             $limit=$this->rows('SELECT limit_minor FROM credit_limits WHERE party_id=?',[explode(':',$supplier[0])[1]]);
             $owed=$this->rows('SELECT -COALESCE(SUM(native_minor),0) AS owed FROM ledger WHERE branch_id=? AND account=?',[$this->branch,$supplier[0]])[0]['owed'];
-            if ($limit && $owed-$lines[3]['native']>$limit[0]['limit_minor']) { throw new DomainException('Supplier credit limit exceeded.'); }
+            $supplierLine=current(array_filter($lines,fn($l)=>$l['account']===$supplier[0]));
+            if ($limit && $owed-$supplierLine['native']>$limit[0]['limit_minor']) { throw new DomainException('Supplier credit limit exceeded.'); }
         }
         if ($kind==='recovery') {
             foreach ($lines as $entry) {

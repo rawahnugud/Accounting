@@ -240,7 +240,7 @@ final class OfficeController extends AbstractController
         return $this->render('migration.html.twig',['branches'=>$branches,'branch'=>$branch,'result'=>$result,'token'=>$token,
             'imports'=>$this->rows('SELECT i.*,u.name AS user,json_array_length(i.documents) AS count FROM imports i JOIN users u ON u.id=i.user_id WHERE i.branch_id=? ORDER BY i.id DESC LIMIT 50',[$branch])]);
     }
-    /** Why a sales staff save must wait for an administrator: Edit, Delete or Above limit. Empty when it can save now or will fail its own checks. */
+    /** Why a sales staff save must wait for an administrator: Edit, Delete, Overdraws bank or safe, or Above limit. Empty when it can save now or will fail its own checks. */
     private function approvalReason(Books $books,int $branch,array $f,string $mode): string
     {
         if (isset($f['amend'])) { return trim($f['reason'] ?? '')==='' ? '' : ($mode==='void' ? 'Delete' : 'Edit'); }
@@ -248,6 +248,7 @@ final class OfficeController extends AbstractController
         try { $lines=$books->transact($f,true)['lines']; } catch (DomainException) { return ''; }
         if (!$lines) { return ''; }
         if (($f['kind'] ?? '')==='reverse') { return 'Delete'; }
+        if ($books->overdraws($lines,$f['day'] ?? '')) { return 'Overdraws bank or safe'; }
         $limit=(int)($this->rows('SELECT l.limit_minor FROM approval_limits l JOIN branches b ON b.company_id=l.company_id WHERE b.id=?',[$branch])[0]['limit_minor'] ?? 0);
         // The largest line is the entry's size: a sale's price, a payment's amount.
         return $limit && max(array_map(fn($l)=>abs((int)$l['base']),$lines))>$limit ? 'Above limit' : '';
@@ -565,6 +566,10 @@ final class OfficeController extends AbstractController
                     $result=$books->transact($f,$isPreview);
                     if (!$isPreview || $result['id']) {
                         $this->addFlash('message','Saved to the ledger.');
+                        // Staff overdrafts wait for approval; an administrator saves and is warned.
+                        if (!$isPreview && $u['is_admin'] && $books->overdraws($result['lines'],$f['day'],true)) {
+                            $this->addFlash('error','This leaves a bank or safe below zero on that date.');
+                        }
                         return $this->redirectToRoute('office',['branch'=>$link,'section'=>'d','doc'=>$result['id']]);
                     }
                     $preview=$result['lines'];

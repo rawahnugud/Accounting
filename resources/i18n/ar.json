@@ -733,6 +733,8 @@
   "Search": "بحث",
   "Open document": "فتح المستند",
   "Above limit": "فوق الحد",
+  "Overdraws bank or safe": "يتجاوز رصيد البنك أو الخزنة",
+  "This leaves a bank or safe below zero on that date.": "هذه العملية تجعل رصيد البنك أو الخزنة أقل من صفر في ذلك التاريخ.",
   "Activity log": "سجل النشاط",
   "Approval limit": "حد الموافقة",
   "None": "لا يوجد",
