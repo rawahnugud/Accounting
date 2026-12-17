@@ -565,6 +565,83 @@ main nav.tabs a[aria-current]{background:var(--wine);color:#fff;box-shadow:0 1px
   .form-summary .actions button{flex:1;padding-inline:.6rem}
   .form-summary .actions a{flex:none;align-self:center}
 }
+/* Account statements list: a headline total per list, plain-language balances, zero balances folded away. */
+@media screen{
+  .statement-tools .grid{grid-template-columns:minmax(0,2fr) minmax(0,2fr) minmax(0,1.2fr) minmax(0,1.2fr);gap:1rem}
+  .statement-tools .actions{margin:.9rem 0 0}
+  .balance-list{padding:0;overflow:hidden}
+  .balance-head{display:flex;align-items:center;justify-content:space-between;padding:1rem 1.2rem .3rem}
+  .balance-head h2{margin:0}
+  .balance-head .count{padding:.05rem .5rem;border-radius:99px;background:var(--thead);font-size:.75rem;font-weight:600;color:var(--muted)}
+  .balance-total{margin:0;padding:0 1.2rem .9rem;font-size:.82rem;color:var(--muted)}
+  .balance-total strong{display:block;font-size:1.2rem;color:var(--ink);font-variant-numeric:tabular-nums}
+  .balance-row{display:flex;align-items:center;gap:.7rem;padding:.65rem 1.2rem;border-top:1px solid var(--line);color:var(--body);text-decoration:none}
+  .balance-row:hover{background:#fbf7f9;color:var(--body)}
+  .balance-row .initials{display:grid;place-items:center;flex:none;width:2rem;height:2rem;border-radius:50%;background:var(--rose);color:var(--wine);font-size:.72rem;font-weight:700}
+  .supplier .balance-row .initials{background:var(--ok-bg);color:#087f6f}
+  .cash .balance-row .initials{background:#eef3fb;color:#2a5ea8}
+  .balance-row .who{flex:1;min-width:0;font-weight:500;color:var(--ink)}
+  .balance-row small bdi{white-space:nowrap}
+  .balance-row small{display:block;font-size:.75rem;font-weight:500;color:var(--muted)}
+  .balance-row .how{text-align:end;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+  .customer .how.debit small,.supplier .how.credit small,.cash .how.credit small{color:var(--wine)}
+  .customer .how.credit small,.supplier .how.debit small{color:#087f6f}
+  .cash .how.credit{color:#c0392b}
+  .balance-list details.idle{margin:0;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none}
+  .balance-list details.idle>summary{padding:.6rem 1.2rem;font-size:.82rem;font-weight:500;color:var(--muted)}
+  .balance-list details.idle>.balance-row{margin:0}
+}
+@media screen and (max-width:900px){.statement-tools .grid{grid-template-columns:1fr 1fr}}
+@media screen and (max-width:520px){.statement-tools .grid{grid-template-columns:1fr}}
+/* General ledger: one header row per document, then its lines with separate debit and credit columns. */
+.journal tr.journal-doc>td{padding-top:.9rem;border-bottom:0;background:var(--paper)}
+.journal tr.journal-doc strong{color:var(--ink)}
+.journal tr.journal-doc span{color:var(--muted)}
+.journal tr.journal-line>td{padding-block:.3rem;border-bottom:0;font-size:.85rem}
+.journal tr.journal-line+tr.journal-doc>td{border-top:1px solid var(--line)}
+.journal tr>:nth-child(n+4):nth-child(-n+6){text-align:end;white-space:nowrap}
+.journal tr.journal-line:hover>td{background:transparent}
+@media screen{.account-totals .scroll{margin-bottom:1.25rem}}
+/* Filter forms on one row: fields share the width and the button sits at the end. */
+@media screen and (min-width:1100px){
+  .filter-bar{display:flex;align-items:end;gap:1rem}
+  .filter-bar>.grid{flex:1;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:1rem}
+  .filter-bar>button{margin:0;flex:none}
+}
+/* Activity log: filter tabs, a heading per day and a coloured badge for each kind of action. */
+.segmented{display:inline-flex;flex-wrap:wrap;margin:0 0 1rem;border:1px solid var(--line-2);border-radius:var(--radius-sm);background:var(--paper);overflow:hidden}
+.segmented a{padding:.5rem .95rem;font-size:.86rem;font-weight:500;color:var(--body);text-decoration:none;border-inline-start:1px solid var(--line)}
+.segmented a:first-child{border-inline-start:0}
+.segmented a:hover{background:var(--thead)}
+.segmented a[aria-current]{background:var(--rose);color:var(--wine);font-weight:600}
+.activity tr.day>th{background:var(--thead);font-size:.78rem;color:var(--muted);text-align:start}
+.activity td:first-child{white-space:nowrap;color:var(--muted)}
+.activity td:last-child{text-align:end}
+main div.scroll table.activity:not(.stack) tr>:is(td,th):nth-child(4){text-align:start}
+.status.saved{background:var(--ok-bg);color:#087f6f}
+.status.edited,.status.imports{background:var(--warn-bg);color:var(--warn)}
+.status.deleted{background:#fdecea;color:#c0392b}
+.status.approvals,.status.settings{background:#eef3fb;color:#2a5ea8}
+/* Management reports: dates and Run on one row, quick periods, options folded away, summary cards and section tabs. */
+@media screen{
+  .report-form .grid{grid-template-columns:repeat(3,minmax(0,1fr)) auto;align-items:end}
+  .report-form .grid>button{margin:0}
+  .report-periods{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.9rem}
+  .report-periods button{min-height:2.1rem;padding:.3rem .85rem;font-size:.85rem}
+  .report-more{margin:1rem 0 0;box-shadow:none;border:1px solid var(--line)}
+  .report-more .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))}
+  .report-tabs{position:sticky;top:calc(var(--top) + .5rem);z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:.25rem;margin:0 0 1rem;padding:.35rem;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+  .report-tabs a{padding:.45rem .85rem;border-radius:var(--radius-sm);font-size:.86rem;font-weight:500;color:var(--body);text-decoration:none}
+  .report-tabs a:hover{background:var(--rose);color:var(--wine)}
+  .report-tabs button{margin-inline-start:auto;min-height:2.1rem;padding:.3rem .85rem;font-size:.85rem}
+  .management-paper h2[id]{scroll-margin-top:9rem}
+}
+@media screen and (max-width:700px){.report-form .grid{grid-template-columns:1fr 1fr}.report-tabs{position:static}}
+/* Admin control panel: an icon on each shortcut and currencies as chips. */
+.control-shortcuts a>span{flex:1}
+.shortcut-icon{flex:none;width:2.2rem;height:2.2rem;padding:.5rem;border-radius:var(--radius-sm);background:var(--rose);fill:none;stroke:var(--wine);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.currency-chips{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;color:var(--muted)}
+.currency-chips .chip{padding:.15rem .6rem;border:1px solid var(--line-2);border-radius:99px;background:var(--paper);font-size:.8rem;font-weight:600;color:var(--ink)}
 /* index.css: respect reduced motion */
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}

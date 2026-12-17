@@ -208,7 +208,7 @@ with tempfile.TemporaryDirectory() as temp:
         assert 'href="/receipt?customer=1&amp;back=' in customer_copy
         assert ">Details<" in customer_copy and 'name="pnr"' in call("/sale")
         balances=call("/statement")
-        assert "Customers who owe us" in balances and re.search(r'href="/statement\?account=customer(?:%3A|:)1[^"]*">Client A</a>',balances)
+        assert "Net owed to us" in balances and re.search(r'href="/statement\?account=customer(?:%3A|:)1[^"]*"><span class="initials"[^>]*>[^<]*</span><span class="who">Client A',balances)
         receipt=call("/receipt?customer=1&back=/statement?account=customer:1")
         assert re.search(r'<option value="1"[^>]*selected>Client A',receipt) and 'name="back" value="/statement?account=customer:1"' in receipt
         call(statement_url,dict(_token=token,external="580",side="Dr"),403)
