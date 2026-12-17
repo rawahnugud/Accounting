@@ -156,19 +156,42 @@ final class OfficeController extends AbstractController
         if (!$this->identity()['is_admin']) { throw $this->createAccessDeniedException(); }
         $q=$r->query;
         $from=(string)$q->get('from',''); $to=(string)$q->get('to',''); $search=trim((string)$q->get('search',''));
+        // Filter tabs: each groups audit actions; Settings is every action not in another tab.
+        $tabs=['saved'=>['post'],'edited'=>['Amend document'],'deleted'=>['Delete document'],'approvals'=>['approval requested','approve','discard entry'],'imports'=>['import','cancel import']];
+        $kind=(string)$q->get('kind','');
+        $listed=array_merge(...array_values($tabs));
+        $only=$tabs[$kind] ?? ($kind==='settings' ? $listed : []);
+        $match=$only ? ' AND a.action '.($kind==='settings' ? 'NOT ' : '').'IN ('.implode(',',array_fill(0,count($only),'?')).')' : '';
         foreach ([$from,$to] as $day) { if ($day!=='' && !preg_match('/^\d{4}-\d{2}-\d{2}$/D',$day)) { throw $this->createNotFoundException(); } }
         $events=$this->rows("SELECT a.*,u.name FROM audit_events a JOIN users u ON u.id=a.user_id
             WHERE (CAST(? AS INTEGER)=0 OR a.user_id=?) AND (?='' OR substr(a.created_at,1,10)>=?) AND (?='' OR substr(a.created_at,1,10)<=?)
-            AND (?='' OR a.action LIKE '%'||?||'%' OR a.detail LIKE '%'||?||'%') AND (CAST(? AS INTEGER)=0 OR a.id<CAST(? AS INTEGER)) ORDER BY a.id DESC LIMIT 201",
-            [$q->getInt('user'),$q->getInt('user'),$from,$from,$to,$to,$search,$search,$search,$q->getInt('before'),$q->getInt('before')]);
+            AND (?='' OR a.action LIKE '%'||?||'%' OR a.detail LIKE '%'||?||'%') AND (CAST(? AS INTEGER)=0 OR a.id<CAST(? AS INTEGER))$match ORDER BY a.id DESC LIMIT 201",
+            [$q->getInt('user'),$q->getInt('user'),$from,$from,$to,$to,$search,$search,$search,$q->getInt('before'),$q->getInt('before'),...$only]);
         $more=count($events)>200;
         $events=array_slice($events,0,200);
         // The first D-number in an event links to that document in its branch.
         $ids=[];
         foreach ($events as &$e) { $e['doc']=preg_match('/\bD-(\d+)/',$e['detail'],$m) ? (int)$m[1] : 0; $ids[]=$e['doc']; } unset($e);
         $branches=array_column($this->rows('SELECT id,branch_id FROM documents WHERE id IN ('.implode(',',array_map('intval',$ids ?: [0])).')'),'branch_id','id');
-        foreach ($events as &$e) { $e['branch']=$branches[$e['doc']] ?? null; } unset($e);
+        // Saved entries show the task name, the customer or supplier and the amount instead of "D-12 supplier_payment".
+        $docIds=implode(',',array_map('intval',$ids ?: [0]));
+        $docs=array_column($this->rows("SELECT id,reference,details FROM documents WHERE id IN ($docIds)"),null,'id');
+        $names=array_column($this->rows("SELECT e.document_id,MIN(p.name) AS name FROM entries e JOIN parties p ON e.account=p.kind||':'||p.id WHERE e.document_id IN ($docIds) GROUP BY 1"),'name','document_id');
+        foreach ($events as &$e) {
+            $e['branch']=$branches[$e['doc']] ?? null;
+            $e['tab']=array_key_first(array_filter($tabs,fn($list)=>in_array($e['action'],$list,true))) ?? 'settings';
+            if ($e['action']==='post' && preg_match('/^D-\d+ (\w+)$/',$e['detail'],$m) && isset(Books::TYPES[$m[1]]) && isset($docs[$e['doc']])) {
+                $meta=json_decode($docs[$e['doc']]['details'],true) ?: [];
+                $e['type']=Books::TYPES[$m[1]];
+                $e['detail']=implode(' · ',array_filter([$names[$e['doc']] ?? '',trim($this->tidy((string)($meta['amount'] ?? '')).' '.($meta['source'] ?? '')),$docs[$e['doc']]['reference']]));
+            }
+        } unset($e);
         return $this->render('activity.html.twig',['events'=>$events,'more'=>$more,'users'=>$this->rows('SELECT id,name FROM users ORDER BY name')]);
+    }
+    /** An amount as typed on a form, shown with thousands separators when it parses. */
+    private function tidy(string $amount): string
+    {
+        try { return Amounts::display(Amounts::parse($amount,2),2); } catch (DomainException) { return $amount; }
     }
     /** Moving from the old system: check uploaded CSV files, then import or cancel them, cancel a past import, or download data and templates. */
     public function migration(Request $r): Response
@@ -646,13 +669,18 @@ final class OfficeController extends AbstractController
             $statement=null; $error=null; $account=$accounts[$selected] ?? null; $balances=[];
             if (!$account) {
                 // With no account chosen, list who owes us, whom we owe and every bank or safe, each linking to its statement.
-                $held=[];
-                foreach ($this->rows("SELECT account,SUM(native_minor) AS native FROM ledger WHERE branch_id=? AND (account LIKE 'customer:%' OR account LIKE 'supplier:%' OR account LIKE 'cash:%') GROUP BY account",[$branch]) as $row) { $held[$row['account']]=(int)$row['native']; }
+                $held=[]; $last=[]; $totals=[];
+                foreach ($this->rows("SELECT account,SUM(native_minor) AS native,MAX(day) AS last FROM ledger WHERE branch_id=? AND (account LIKE 'customer:%' OR account LIKE 'supplier:%' OR account LIKE 'cash:%') GROUP BY account",[$branch]) as $row) { $held[$row['account']]=(int)$row['native']; $last[$row['account']]=$row['last']; }
+                // Plain-language side of each balance, and each list's net total per currency (suppliers counted as what we owe).
+                $labels=['customer'=>['Owes us','In credit'],'supplier'=>['Paid ahead','We owe'],'cash'=>['','Overdrawn']];
                 foreach ($accounts as $key=>$item) {
                     $kind=explode(':',$key)[0]; $n=$held[$key] ?? 0;
                     if (!in_array($kind,['customer','supplier','cash'],true) || ($kind!=='cash' && $n===0)) { continue; }
-                    $balances[$kind][]=$item+['key'=>$key,'minor'=>$n,'amount'=>Amounts::display(abs($n),$prec[$item['currency']]),'side'=>$n>0?'Dr':($n<0?'Cr':'')];
+                    $balances[$kind][]=$item+['key'=>$key,'minor'=>$n,'amount'=>Amounts::display($kind==='cash' ? $n : abs($n),$prec[$item['currency']]),'side'=>$n>0?'debit':($n<0?'credit':''),
+                        'label'=>$n ? $labels[$kind][$n>0 ? 0 : 1] : '','last'=>$last[$key] ?? null];
+                    $totals[$kind][$item['currency']]=($totals[$kind][$item['currency']] ?? 0)+($kind==='supplier' ? -$n : $n);
                 }
+                foreach ($totals as &$byCurrency) { foreach ($byCurrency as $c=>&$v) { $v=Amounts::display($v,$prec[$c]); } unset($v); } unset($byCurrency);
                 foreach ($balances as &$list) { usort($list,static fn($a,$b)=>abs($b['minor'])<=>abs($a['minor'])); } unset($list);
             }
             try {
@@ -693,7 +721,7 @@ final class OfficeController extends AbstractController
                 $pdf->WriteHTML($this->renderView('account_statement_pdf.html.twig',compact('info','account','from','to','today','statement','profile','rtl')+['logo'=>$this->getParameter('kernel.project_dir').'/public/assets/midnight-travel.png']));
                 return new Response($pdf->Output('','S'),200,['Content-Type'=>'application/pdf','Content-Disposition'=>'attachment; filename="statement-'.$from.'-'.$to.'.pdf"']);
             }
-            return $this->render('account_statement.html.twig',['branch'=>$link]+compact('info','groups','account','selected','from','to','today','statement','profile','error','balances'));
+            return $this->render('account_statement.html.twig',['branch'=>$link]+compact('info','groups','account','selected','from','to','today','statement','profile','error','balances')+['totals'=>$totals ?? []]);
         }
         if ($section==='statements') {
             try {
@@ -731,6 +759,11 @@ final class OfficeController extends AbstractController
             foreach ($report['dual'] as &$labels) {
                 foreach ($labels as &$byCurrency) { foreach ($byCurrency as $c=>&$v) { $v=Amounts::display($v,$prec[$c]); } unset($v); } unset($byCurrency);
             } unset($labels);
+            // Summary cards above the report: sales, net profit and margin, receivables, cash and supplier payables.
+            $sales=$report['profit']['sales'] ?? 0; $net=array_sum($report['profit']);
+            $cards=['sales'=>$sales,'net'=>$net,'receivables'=>$report['sheet']['Receivables'] ?? 0,'cash'=>$report['sheet']['Cash'] ?? 0,'payables'=>$report['sheet']['Supplier payables'] ?? 0];
+            foreach ($cards as &$v) { $v=Amounts::display($v,$prec[$view]); } unset($v);
+            $cards['margin']=$sales>0 ? round($net*100/$sales,1) : null;
             foreach (['profit','sheet'] as $part) {
                 foreach ($report[$part] as &$v) { $v=Amounts::display($v,$prec[$view]); } unset($v);
             }
@@ -749,7 +782,7 @@ final class OfficeController extends AbstractController
                 $row['base']=Amounts::display($row['base'],$prec[$view]);
             } unset($row);
             $profile=$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [];
-            return $this->render('statements.html.twig',compact('report','profile','info','from','to','names','netProfit','currencies','allCurrencies','sections','shown','filter')+['branch'=>$link]);
+            return $this->render('statements.html.twig',compact('cards','report','profile','info','from','to','names','netProfit','currencies','allCurrencies','sections','shown','filter')+['branch'=>$link]);
         }
         $where=['branch_id=?']; $args=[$branch];
         foreach (['from'=>'day>=?','to'=>'day<=?','account'=>'account=?','user'=>'user_id=?','doc'=>"number='D-'||?",'number'=>'number=?'] as $key=>$clause) {
@@ -822,13 +855,22 @@ final class OfficeController extends AbstractController
         } unset($t);
         $metrics['Gross profit']=$metrics['Sales']-$metrics['Supplier costs'];
         $metrics['Cash after obligations']=$metrics['Cash']-$metrics['Supplier payables']-$metrics['Other obligations'];
-        $dual=[]; $banks=[];
+        $dual=[]; $banks=[]; $pulse=[];
         if ($section==='dashboard') {
             $month=$this->rows("SELECT account,currency,SUM(native_minor) AS native,SUM(base_minor) AS base FROM ledger WHERE branch_id=? AND day BETWEEN ? AND ?
                 AND account IN ('sales','service_cost') GROUP BY account,currency",[$branch,date('Y-m-01'),date('Y-m-d')]);
             foreach ($month as &$m) { $m['base']=$inView($m['currency'],(int)$m['native'],(int)$m['base']); } unset($m);
             $metrics['Sales this month']=-array_sum(array_column(array_filter($month,fn($r)=>$r['account']==='sales'),'base'));
             $metrics['Gross profit this month']=$metrics['Sales this month']-array_sum(array_column(array_filter($month,fn($r)=>$r['account']==='service_cost'),'base'));
+            // Dashboard cards: change against the same days of last month, sales count and margin.
+            $lastStart=date('Y-m-01',strtotime('first day of last month'));
+            $lastEnd=min(date('Y-m-t',strtotime($lastStart)),substr($lastStart,0,8).date('d'));
+            $prior=-array_sum(array_map(fn($r)=>$inView($r['currency'],(int)$r['native'],(int)$r['base']),$this->rows("SELECT currency,SUM(native_minor) AS native,SUM(base_minor) AS base
+                FROM ledger WHERE branch_id=? AND day BETWEEN ? AND ? AND account='sales' GROUP BY currency",[$branch,$lastStart,$lastEnd])));
+            $pulse=['change'=>$prior>0 ? (int)round(($metrics['Sales this month']-$prior)*100/$prior) : null,
+                'margin'=>$metrics['Sales this month']>0 ? round($metrics['Gross profit this month']*100/$metrics['Sales this month'],1) : null,
+                'count'=>(int)$this->rows("SELECT COUNT(*) AS n FROM documents d WHERE branch_id=? AND kind='sale' AND day BETWEEN ? AND ?
+                    AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id)",[$branch,date('Y-m-01'),date('Y-m-d')])[0]['n']];
             // Each card also lists the real amount held or earned in every currency the branch uses.
             $used=array_values(array_unique([$view,...array_column($cash,'currency'),...array_column($parties,'currency')]));
             foreach (['Cash','Receivables','Supplier payables','Sales this month'] as $label) { $dual[$label]=array_fill_keys($used,0); }
@@ -842,6 +884,8 @@ final class OfficeController extends AbstractController
                 };
             }
             foreach ($month as $r) { if ($r['account']==='sales') { $dual['Sales this month'][$r['currency']]=($dual['Sales this month'][$r['currency']] ?? 0)-(int)$r['native']; } }
+            // The currency breakdown leaves out currencies with nothing in any column.
+            $pulse['currencies']=array_values(array_filter(array_unique(array_merge(...array_values(array_map('array_keys',$dual)))),fn($c)=>array_filter(array_column($dual,$c))));
             foreach ($dual as &$byCurrency) { foreach ($byCurrency as $c=>&$v) { $v=Amounts::display($v,$prec[$c]); } unset($v); } unset($byCurrency);
             // One row per bank or safe, including ones with no movements yet.
             $byAccount=array_column($totals,null,'account');
@@ -866,7 +910,7 @@ final class OfficeController extends AbstractController
             if ($planned[$item['document_id']]<=($paid[$item['document_id']] ?? 0)) { unset($schedule[$i]); continue; }
             $item['amount']=Amounts::display($item['amount_minor'],$prec[$item['currency']]);
         } unset($item);
-        $recentSales=$section==='dashboard' ? $this->rows("SELECT d.id,d.day,d.reference,
+        $recentSales=$section==='dashboard' ? $this->rows("SELECT d.id,d.kind,d.day,d.reference,
             MAX(p.name) AS customer,d.details,
             -SUM(CASE WHEN e.account='sales' THEN e.base_minor ELSE 0 END) AS revenue,
             SUM(CASE WHEN e.account='service_cost' THEN e.base_minor ELSE 0 END) AS cost
@@ -886,6 +930,9 @@ final class OfficeController extends AbstractController
             $revenue=-($saleValue[$sale['id']]['sales'] ?? 0); $cost=$saleValue[$sale['id']]['service_cost'] ?? 0;
             $sale['margin']=Amounts::display($revenue-$cost,$prec[$view]);
             $sale['total']=Amounts::display($revenue,$prec[$view]);
+            // Paid, part paid or unpaid, from the customer's open item for this sale.
+            $open=array_values(array_filter($aging,fn($o)=>(int)$o['id']===(int)$sale['id'] && str_starts_with($o['account'],'customer:')))[0] ?? null;
+            $sale['status']=$sale['kind']==='refund' ? null : (!$open ? 'Paid' : ((int)$open['outstanding_minor']===(int)$open['original_minor'] ? 'Unpaid' : 'Part paid'));
             $meta=json_decode($sale['details'],true) ?: [];
             try { $sale['price']=Amounts::display(Amounts::parse((string)($meta['amount'] ?? ''),$prec[$meta['source'] ?? $info['base']] ?? 2),$prec[$meta['source'] ?? $info['base']] ?? 2).' '.($meta['source'] ?? ''); }
             catch (DomainException) { $sale['price']=trim(($meta['amount'] ?? '').' '.($meta['source'] ?? '')); }
@@ -916,7 +963,7 @@ final class OfficeController extends AbstractController
             $preview[$i]['base']=Amounts::display($e['base'],$prec[$info['base']]);
         }
         return $this->render('office.html.twig',['branch'=>$link]+compact('sale','payment','section','info','metrics','dual','banks','parties','cash','names','doc','lines','totals','prec','preview','f','aging','schedule','services','pending','back','duplicate')+[
-            'recentSales'=>$recentSales,'adminTypes'=>Books::ADMIN_TYPES,'truncated'=>$truncated,'expenseCategories'=>Books::EXPENSE_CATEGORIES,
+            'recentSales'=>$recentSales,'pulse'=>$pulse,'adminTypes'=>Books::ADMIN_TYPES,'truncated'=>$truncated,'expenseCategories'=>Books::EXPENSE_CATEGORIES,
             // Reissues and refunds pick from ticket sales, tagged with their customer so the list narrows to the chosen one.
             'recentDocs'=>$section==='post' ? $this->rows('SELECT id,reference,day,json_extract(details,\'$.passenger\') AS passenger,json_extract(details,\'$.ticket\') AS ticket,(SELECT substr(e.account,10) FROM entries e WHERE e.document_id=d.id AND e.account LIKE \'customer:%\' LIMIT 1) AS customer
                 FROM documents d WHERE branch_id=? AND reversal_of IS NULL AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id)'

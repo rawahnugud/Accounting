@@ -208,7 +208,7 @@ with tempfile.TemporaryDirectory() as temp:
         assert 'href="/receipt?customer=1&amp;back=' in customer_copy
         assert ">Details<" in customer_copy and 'name="pnr"' in call("/sale")
         balances=call("/statement")
-        assert "Customers who owe us" in balances and re.search(r'href="/statement\?account=customer(?:%3A|:)1[^"]*">Client A</a>',balances)
+        assert "Net owed to us" in balances and re.search(r'href="/statement\?account=customer(?:%3A|:)1[^"]*"><span class="initials"[^>]*>[^<]*</span><span class="who">Client A',balances)
         receipt=call("/receipt?customer=1&back=/statement?account=customer:1")
         assert re.search(r'<option value="1"[^>]*selected>Client A',receipt) and 'name="back" value="/statement?account=customer:1"' in receipt
         call(statement_url,dict(_token=token,external="580",side="Dr"),403)
@@ -277,7 +277,7 @@ with tempfile.TemporaryDirectory() as temp:
         assert "Recent sales" in call("/login",{"email":"viewer@example.test","password":"new-password-123","_token":field(login,"_token")})
         client=signed_in
         assert "doc-back" not in call("/d/1?back=//evil.example") and "← Back" in call("/d/1?back=/dashboard")
-        assert "Delete this entry?" in call("/d/1") and ">Edit</a>" in call("/ledger")
+        assert "Delete this entry?" in call("/d/1") and 'aria-label="Edit D-' in call("/ledger")
         assert "Accounting details" in call("/d/1") and "Net debit" not in call("/d/1") and "Journal entries" not in call("/d/1")
         assert "Due date" not in call("/transfer") and "Due date" not in call("/sale")
         print("PASS allocations, cancellations, management report, recovered sale, registrations, workbook and document numbering")
