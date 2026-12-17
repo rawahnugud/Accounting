@@ -901,12 +901,13 @@ final class OfficeController extends AbstractController
         $aging=$board || $section==='post' ? $this->rows('SELECT * FROM open_items WHERE branch_id=? AND outstanding_minor<>0 ORDER BY due,id',[$branch]) : [];
         if ($board) {
             // Customers and suppliers pay on account, so the dashboard applies every payment and credit to the oldest unpaid items first.
-            $net=[]; $credit=[];
-            foreach ($aging as $o) { $net[$o['account'].'|'.$o['currency']]=($net[$o['account'].'|'.$o['currency']] ?? 0)+(int)$o['outstanding_minor']; }
-            foreach ($aging as $o) { $key=$o['account'].'|'.$o['currency']; if ((int)$o['outstanding_minor']*($net[$key]<=>0)<0) { $credit[$key]=($credit[$key] ?? 0)+abs((int)$o['outstanding_minor']); } }
+            // Customers owe us on the debit side; suppliers, lenders and staff are owed on the credit side. Excess payments are not unpaid items.
+            $side=fn(array $o):int=>str_starts_with($o['account'],'customer:') ? 1 : -1;
+            $credit=[];
+            foreach ($aging as $o) { $key=$o['account'].'|'.$o['currency']; if ((int)$o['outstanding_minor']*$side($o)<0) { $credit[$key]=($credit[$key] ?? 0)+abs((int)$o['outstanding_minor']); } }
             $unpaid=[];
             foreach ($aging as $o) {
-                $key=$o['account'].'|'.$o['currency']; $sign=$net[$key]<=>0; $n=(int)$o['outstanding_minor']*$sign;
+                $key=$o['account'].'|'.$o['currency']; $sign=$side($o); $n=(int)$o['outstanding_minor']*$sign;
                 if ($n<=0) { continue; }
                 $used=min($n,$credit[$key] ?? 0); $credit[$key]=($credit[$key] ?? 0)-$used;
                 if ($n>$used) { $unpaid[]=['outstanding_minor'=>($n-$used)*$sign]+$o; }
