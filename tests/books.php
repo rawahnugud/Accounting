@@ -240,3 +240,8 @@ $paid=$book->transact(form('supplier_payment',['cash'=>900,'supplier'=>901,'amou
 same($book->overdraws($paid,'2027-03-02',true),false);
 same($book->overdraws($book->transact(form('deposit',['cash'=>900,'amount'=>'5','day'=>'2027-02-28']),true)['lines'],'2027-02-28'),false);
 echo "PASS overdraft check flags payments that leave a bank or safe below zero\n";
+// Under the write lock, a guarded save is refused once an earlier save has used up the balance.
+$post('deposit',['cash'=>900,'amount'=>'5','day'=>'2027-03-03']);
+$book->transact(form('supplier_payment',['cash'=>900,'supplier'=>901,'amount'=>'5','day'=>'2027-03-03']),false,true);
+denied(fn()=>$book->transact(form('supplier_payment',['cash'=>900,'supplier'=>901,'amount'=>'0.01','day'=>'2027-03-03']),false,true));
+echo "PASS a guarded save rechecks the balance when it posts\n";

@@ -563,7 +563,7 @@ final class OfficeController extends AbstractController
                 $isPreview=($f['mode'] ?? '')==='preview';
                 try {
                     if (($f['kind'] ?? '')==='reverse' && trim($f['note'] ?? '')==='') { throw new DomainException('Enter a correction reason (maximum 500 bytes).'); }
-                    $result=$books->transact($f,$isPreview);
+                    $result=$books->transact($f,$isPreview,!$u['is_admin']);
                     if (!$isPreview || $result['id']) {
                         $this->addFlash('message','Saved to the ledger.');
                         // Staff overdrafts wait for approval; an administrator saves and is warned.

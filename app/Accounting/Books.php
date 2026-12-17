@@ -110,11 +110,12 @@ final class Books
         }
         return $ids;
     }
-    public function transact(array $f, bool $preview=false): array
+    /** $guard refuses an entry that overdraws a bank or safe, checked under the write lock so two saves cannot both pass. */
+    public function transact(array $f, bool $preview=false, bool $guard=false): array
     {
         $this->db->exec('BEGIN IMMEDIATE');
         try {
-            $result=$this->build($f,$preview);
+            $result=$this->build($f,$preview,$guard);
             $this->db->exec($preview ? 'ROLLBACK' : 'COMMIT');
             return $result;
         } catch (\Throwable $e) {
@@ -127,7 +128,7 @@ final class Books
     {
         return $this->build($form,false);
     }
-    private function build(array $f,bool $preview): array
+    private function build(array $f,bool $preview,bool $guard=false): array
     {
         $access=$this->one("SELECT u.is_admin, s.role FROM users u LEFT JOIN branch_staff s ON s.user_id=u.id AND s.branch_id=? WHERE u.id=?",[$this->branch,$this->actor]);
         $admin=(bool)$access['is_admin'];
@@ -449,6 +450,7 @@ final class Books
         if ($this->overrides && $override!=='') { $meta['override']=Amounts::clean($override); }
         if (!$lines || array_sum(array_column($lines,'base'))!==0) { throw new DomainException('Unbalanced document.'); }
         if ($preview) { return ['id'=>null,'lines'=>$lines]; }
+        if ($guard && $this->overdraws($lines,$day)) { throw new DomainException('This now leaves the bank or safe below zero. Save it again to send it for approval.'); }
         $this->db->prepare('INSERT INTO documents(branch_id,user_id,kind,day,due,reference,details,related_id,reversal_of,request_key,fingerprint) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
             ->execute([$this->branch,$this->actor,$kind,$day,$due,$ref,json_encode($meta,JSON_THROW_ON_ERROR),$related?:null,$kind==='reverse'?$related:null,$key,$fingerprint]);
         $id=(int)$this->db->lastInsertId();
