@@ -853,3 +853,11 @@ input:not([type]),input[type=text],input[type=search],textarea{unicode-bidi:plai
   .bars { gap:.5rem; height:11rem; padding:0 .8rem }
 }
 @media screen { .banks .tiles strong.negative { color:#c0392b } }
+/* Back links: one pill style with an arrow that follows the reading direction. */
+@media screen {
+  a.back-link { display:inline-flex; align-items:center; gap:.45rem; width:fit-content; margin-bottom:1rem; padding:.4rem .9rem .4rem .7rem; border:1px solid var(--line-2); border-radius:99px; background:white; color:var(--body); font-size:.85rem; font-weight:600; line-height:1.2; text-decoration:none; box-shadow:var(--shadow) }
+  a.back-link::before { content:"←"; color:var(--wine); font-weight:700 }
+  [dir=rtl] a.back-link::before { content:"→" }
+  .doc-toolbar a.back-link { margin:0 }
+  a.back-link:hover { border-color:var(--wine); background:var(--rose); color:var(--wine) }
+}

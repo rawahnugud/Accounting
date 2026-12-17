@@ -1,7 +1,7 @@
 {% extends 'layout.html.twig' %}
 {% set title='Import and export' %}
 {% block content %}
-<a href="{{ path('control') }}">← {{ 'Admin control panel'|ui }}</a>
+<a class="back-link" href="{{ path('control') }}">{{ 'Admin control panel'|ui }}</a>
 <p class="setup-note">{{ 'Move accounts, opening balances and past entries from the old system. Every file is checked first and nothing is saved until you press Import.'|ui }}</p>
 {% if branches|length>1 %}<form method="get" class="actions"><label>{{ 'Branch'|ui }}<select name="branch">{% for b in branches %}<option value="{{ b.id }}" {{ b.id==branch?'selected' }}>{{ b.company }} · {{ b.name }}</option>{% endfor %}</select></label><button class="secondary">{{ 'Show'|ui }}</button></form>{% endif %}
 <div class="grid">

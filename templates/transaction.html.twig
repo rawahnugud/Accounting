@@ -21,7 +21,7 @@
 {% set travel=kind in ['sale','reissue','refund'] %}
 {% set linked=kind in ['reissue','refund','receipt','customer_refund','supplier_payment','supplier_refund','repayment','salary_payment','reverse'] %}
 {% set cancel=f.back|default('') ? app.request.basePath~f.back : (f.amend|default(0) ? path('office',{branch:branch,section:'d',doc:f.amend}) : '') %}
-{% if cancel %}<a href="{{ cancel }}">{{ '← Back'|ui }}</a>{% else %}<a href="{{ path('office',{branch:branch,section:'new'}) }}">{{ '← Choose a different task'|ui }}</a>{% endif %}
+{% if cancel %}<a class="back-link" href="{{ cancel }}">{{ 'Back'|ui }}</a>{% else %}<a class="back-link" href="{{ path('office',{branch:branch,section:'new'}) }}">{{ 'Choose a different task'|ui }}</a>{% endif %}
 <form class="card task-form with-summary" method="post">{{ include('csrf.html.twig') }}
 <div class="form-main">
 {% if f.amend|default(0) %}<h2>{{ 'Amend document'|ui }} D-{{ f.amend }}</h2><input type="hidden" name="amend" value="{{ f.amend }}">{% endif %}{% if f.back|default('') %}<input type="hidden" name="back" value="{{ f.back }}">{% endif %}
