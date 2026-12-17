@@ -64,6 +64,19 @@ final class Books
         return $this->convert($base,$this->viewRates[$currency.'|'.$day] ??= $this->rate($currency,$day),false);
     }
     /**
+     * True when a payment line leaves its bank or safe below zero on the day.
+     * $posted says the lines are already in the ledger, so they are not added again.
+     */
+    public function overdraws(array $lines,string $day,bool $posted=false): bool
+    {
+        foreach ($lines as $l) {
+            if (!str_starts_with($l['account'],'cash:') || $l['native']>=0) { continue; }
+            $held=(int)$this->rows('SELECT COALESCE(SUM(native_minor),0) AS n FROM ledger WHERE branch_id=? AND account=? AND day<=?',[$this->branch,$l['account'],$day])[0]['n'];
+            if ($held+($posted?0:$l['native'])<0) { return true; }
+        }
+        return false;
+    }
+    /**
      * Restate foreign-currency balances at the day's rate and post the difference to exchange differences.
      * The adjustment reverses the next day, so later settlements still book FX against historical carrying values.
      * Runs inside the caller's write transaction. Returns the new document ids, or none when nothing changes.
@@ -97,11 +110,12 @@ final class Books
         }
         return $ids;
     }
-    public function transact(array $f, bool $preview=false): array
+    /** $guard refuses an entry that overdraws a bank or safe, checked under the write lock so two saves cannot both pass. */
+    public function transact(array $f, bool $preview=false, bool $guard=false): array
     {
         $this->db->exec('BEGIN IMMEDIATE');
         try {
-            $result=$this->build($f,$preview);
+            $result=$this->build($f,$preview,$guard);
             $this->db->exec($preview ? 'ROLLBACK' : 'COMMIT');
             return $result;
         } catch (\Throwable $e) {
@@ -114,7 +128,7 @@ final class Books
     {
         return $this->build($form,false);
     }
-    private function build(array $f,bool $preview): array
+    private function build(array $f,bool $preview,bool $guard=false): array
     {
         $access=$this->one("SELECT u.is_admin, s.role FROM users u LEFT JOIN branch_staff s ON s.user_id=u.id AND s.branch_id=? WHERE u.id=?",[$this->branch,$this->actor]);
         $admin=(bool)$access['is_admin'];
@@ -406,7 +420,8 @@ final class Books
         if (in_array($kind,['sale','reissue'],true) && isset($supplier)) {
             $limit=$this->rows('SELECT limit_minor FROM credit_limits WHERE party_id=?',[explode(':',$supplier[0])[1]]);
             $owed=$this->rows('SELECT -COALESCE(SUM(native_minor),0) AS owed FROM ledger WHERE branch_id=? AND account=?',[$this->branch,$supplier[0]])[0]['owed'];
-            if ($limit && $owed-$lines[3]['native']>$limit[0]['limit_minor']) { throw new DomainException('Supplier credit limit exceeded.'); }
+            $supplierLine=current(array_filter($lines,fn($l)=>$l['account']===$supplier[0]));
+            if ($limit && $owed-$supplierLine['native']>$limit[0]['limit_minor']) { throw new DomainException('Supplier credit limit exceeded.'); }
         }
         if ($kind==='recovery') {
             foreach ($lines as $entry) {
@@ -435,6 +450,7 @@ final class Books
         if ($this->overrides && $override!=='') { $meta['override']=Amounts::clean($override); }
         if (!$lines || array_sum(array_column($lines,'base'))!==0) { throw new DomainException('Unbalanced document.'); }
         if ($preview) { return ['id'=>null,'lines'=>$lines]; }
+        if ($guard && $this->overdraws($lines,$day)) { throw new DomainException('This now leaves the bank or safe below zero. Save it again to send it for approval.'); }
         $this->db->prepare('INSERT INTO documents(branch_id,user_id,kind,day,due,reference,details,related_id,reversal_of,request_key,fingerprint) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
             ->execute([$this->branch,$this->actor,$kind,$day,$due,$ref,json_encode($meta,JSON_THROW_ON_ERROR),$related?:null,$kind==='reverse'?$related:null,$key,$fingerprint]);
         $id=(int)$this->db->lastInsertId();

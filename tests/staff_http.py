@@ -84,6 +84,10 @@ with tempfile.TemporaryDirectory() as temp:
             else:
                 form["request_key"] = field(page,"request_key")
                 assert "Bank (bank)" in page
+                # Fund the bank with exactly the three transfers below (as transfer #1), so a fourth would overdraw it.
+                conn.execute("INSERT INTO cash_accounts VALUES (3,1,1,'Seed','bank','USD')")
+                conn.execute("INSERT INTO treasury_transfers(id,company_id,branch_id,currency,source_id,destination_id,amount_minor,request_key,actor) VALUES (1,1,1,'USD',3,1,105305,'seed','seed')")
+                conn.commit()
                 expired = call("/branches/1/transfers",{**form,"_token":"invalid"})
                 assert "This form expired." in expired and 'value="40.05"' in expired
                 assert "Choose two different accounts." in call("/branches/1/transfers",{**form,"destination":"1"})
@@ -91,10 +95,12 @@ with tempfile.TemporaryDirectory() as temp:
                 assert "Too many fractional" not in call("/branches/1/transfers?lang=ar",{**form,"amount":"1.234"})
                 call("/branches/1?lang=en")
                 for _ in range(2):
-                    assert "Transfer #1 recorded." in call("/branches/1/transfers",form)
-                assert "Transfer #2 recorded." in call("/branches/1/transfers",{**form,"amount":"1,000.50","request_key":field(page,"request_key")[:-4]+"beef"})
-                assert "Transfer #3 recorded." in call("/branches/1/transfers",{**form,"amount":"١٢٫٥","request_key":field(page,"request_key")[:-4]+"cafe"})
-                assert conn.execute("SELECT actor,amount_minor FROM treasury_transfers").fetchall() == [("staff:2",4005),("staff:2",100050),("staff:2",1250)]
+                    assert "Transfer #2 recorded." in call("/branches/1/transfers",form)
+                assert "Transfer #3 recorded." in call("/branches/1/transfers",{**form,"amount":"1,000.50","request_key":field(page,"request_key")[:-4]+"beef"})
+                assert "Transfer #4 recorded." in call("/branches/1/transfers",{**form,"amount":"١٢٫٥","request_key":field(page,"request_key")[:-4]+"cafe"})
+                assert "below zero" in call("/branches/1/transfers",{**form,"amount":"0.01","request_key":field(page,"request_key")[:-4]+"dead"})
+                assert "Transfer #2 recorded." in call("/branches/1/transfers",form)
+                assert conn.execute("SELECT actor,amount_minor FROM treasury_transfers WHERE actor<>'seed'").fetchall() == [("staff:2",4005),("staff:2",100050),("staff:2",1250)]
                 call("/ping",status=204)
                 conn.execute("DELETE FROM branch_staff WHERE user_id=2")
                 conn.commit()
@@ -402,7 +408,7 @@ with tempfile.TemporaryDirectory() as temp:
         pending = [r[0] for r in conn.execute("SELECT id FROM requests WHERE state='pending' AND requested_by=50 ORDER BY id")]
         assert len(pending)==2
         call("/new",dict(_token=field(board,"_token"),mode="approve",draft=pending[0]),403)
-        client = admin
+        seller, client = client, admin
         board = call("/")
         assert "Waiting for your approval" in board and "Big sale" in board and "Wrong customer" in board
         for request_id in pending:
@@ -412,6 +418,20 @@ with tempfile.TemporaryDirectory() as temp:
         assert conn.execute("SELECT state,decision_by FROM requests WHERE requested_by=50").fetchall()==[("posted",2),("posted",2)]
         assert "Asked for approval" in call("/settings/activity?user=50") and "Approved" in call("/settings/activity?user=2")
         print("PASS duplicate tickets, approvals, and activity log")
+        # A payment that leaves a bank or safe below zero waits for approval from staff; an administrator saves it with a warning.
+        def fee(**values):
+            page = call("/sale")
+            return {"_token":field(page,"_token"),"request_key":field(page,"request_key"),"kind":"fee","cash":1,"currency":"USD","mode":"save",**values}
+        saved = call("/new",fee(day="2025-01-01",amount="5",reference="Owner overdraft"))
+        assert "Saved to the ledger." in saved and "below zero" in saved
+        assert "Saved to the ledger." in call("/new",fee(kind="deposit",day="2025-01-02",amount="2000",reference="Owner top-up"))
+        client = seller
+        assert "Sent to an administrator for approval." in call("/new",fee(day="2025-01-01",amount="5",reference="Staff overdraft"))
+        assert conn.execute("SELECT count(*) FROM documents WHERE reference='Staff overdraft'").fetchone()==(0,)
+        assert "Saved to the ledger." in call("/new",fee(day="2026-12-31",amount="1",reference="Staff covered"))
+        client = admin
+        assert "Overdraws bank or safe" in call("/")
+        print("PASS overdrafts need approval from staff and warn administrators")
         client = request.build_opener(request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         page = call("/login")
         for _ in range(8):
