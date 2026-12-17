@@ -921,7 +921,16 @@ final class OfficeController extends AbstractController
             } unset($t);
             // Who owes the most and whom we owe the most, with the oldest unpaid due date.
             $partyNames=[]; foreach ($parties as $p) { $partyNames[$p['kind'].':'.$p['id']]=$p['name']; }
-            $oldest=[]; foreach ($aging as $o) { $oldest[$o['account']]=min($oldest[$o['account']] ?? $o['due'],$o['due']); }
+            // Unmatched payments and credits settle the oldest items first, so the oldest due date is the first item they leave unpaid.
+            $side=[]; $oldest=[];
+            foreach ($aging as $o) {
+                $n=(str_starts_with($o['account'],'supplier:') ? -1 : 1)*(int)$o['outstanding_minor'];
+                if ($n>0) { $side[$o['account']]['items'][]=[$o['due'],$n]; } else { $side[$o['account']]['credit']=($side[$o['account']]['credit'] ?? 0)-$n; }
+            }
+            foreach ($side as $account=>$s) {
+                $credit=$s['credit'] ?? 0;
+                foreach ($s['items'] ?? [] as [$due,$n]) { if ($n>$credit) { $oldest[$account]=$due; break; } $credit-=$n; }
+            }
             $rate=[]; $owe=['customer'=>[],'supplier'=>[]];
             foreach ($totals as $t) {
                 $code=explode(':',$t['account'])[0];
@@ -936,12 +945,11 @@ final class OfficeController extends AbstractController
                     'late'=>$due && $due<date('Y-m-d') ? (int)((strtotime(date('Y-m-d'))-strtotime($due))/86400) : 0];
             }
             foreach ($owe as &$list) { usort($list,fn($a,$b)=>$b['v']<=>$a['v']); $list=array_slice($list,0,5); } unset($list);
-            // Receivables by days past due, converted at each account's balance rate.
-            foreach (['Not yet due'=>0,'1–30 days'=>30,'31–60 days'=>60,'61–90 days'=>90,'Over 90 days'=>PHP_INT_MAX] as $label=>$limit) { $buckets[$label]=['limit'=>$limit,'v'=>0]; }
-            foreach ($aging as $o) {
-                if (!str_starts_with($o['account'],'customer:') || $o['outstanding_minor']<=0) { continue; }
-                $late=(int)((strtotime(date('Y-m-d'))-strtotime($o['due']))/86400);
-                foreach ($buckets as &$b) { if ($late<=$b['limit']) { $b['v']+=(int)round($o['outstanding_minor']*($rate[$o['account'].'|'.$o['currency']] ?? 0)); break; } } unset($b);
+            // Receivables by days past due, netted as in the aging report and converted at each account's balance rate.
+            foreach (['Not yet due','1–30 days','31–60 days','61–90 days','Over 90 days'] as $label) { $buckets[$label]=['v'=>0]; }
+            foreach ((new Reports($this->db))->aging($branch,date('Y-m-d')) as $row) {
+                if (!str_starts_with($row['account'],'customer:') || $row['total']<=0) { continue; }
+                foreach (array_keys($buckets) as $k=>$label) { $buckets[$label]['v']+=(int)round($row['buckets'][$k]*($rate[$row['account'].'|'.$row['currency']] ?? 0)); }
             }
             $sum=max(1,array_sum(array_column($buckets,'v')));
             foreach ($buckets as &$b) { $b+=['share'=>round($b['v']*100/$sum,1),'amount'=>Amounts::display($b['v'],$prec[$view])]; } unset($b);
