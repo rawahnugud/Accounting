@@ -84,6 +84,10 @@ with tempfile.TemporaryDirectory() as temp:
             else:
                 form["request_key"] = field(page,"request_key")
                 assert "Bank (bank)" in page
+                # Fund the bank with exactly the three transfers below (as transfer #1), so a fourth would overdraw it.
+                conn.execute("INSERT INTO cash_accounts VALUES (3,1,1,'Seed','bank','USD')")
+                conn.execute("INSERT INTO treasury_transfers(id,company_id,branch_id,currency,source_id,destination_id,amount_minor,request_key,actor) VALUES (1,1,1,'USD',3,1,105305,'seed','seed')")
+                conn.commit()
                 expired = call("/branches/1/transfers",{**form,"_token":"invalid"})
                 assert "This form expired." in expired and 'value="40.05"' in expired
                 assert "Choose two different accounts." in call("/branches/1/transfers",{**form,"destination":"1"})
@@ -91,10 +95,12 @@ with tempfile.TemporaryDirectory() as temp:
                 assert "Too many fractional" not in call("/branches/1/transfers?lang=ar",{**form,"amount":"1.234"})
                 call("/branches/1?lang=en")
                 for _ in range(2):
-                    assert "Transfer #1 recorded." in call("/branches/1/transfers",form)
-                assert "Transfer #2 recorded." in call("/branches/1/transfers",{**form,"amount":"1,000.50","request_key":field(page,"request_key")[:-4]+"beef"})
-                assert "Transfer #3 recorded." in call("/branches/1/transfers",{**form,"amount":"١٢٫٥","request_key":field(page,"request_key")[:-4]+"cafe"})
-                assert conn.execute("SELECT actor,amount_minor FROM treasury_transfers").fetchall() == [("staff:2",4005),("staff:2",100050),("staff:2",1250)]
+                    assert "Transfer #2 recorded." in call("/branches/1/transfers",form)
+                assert "Transfer #3 recorded." in call("/branches/1/transfers",{**form,"amount":"1,000.50","request_key":field(page,"request_key")[:-4]+"beef"})
+                assert "Transfer #4 recorded." in call("/branches/1/transfers",{**form,"amount":"١٢٫٥","request_key":field(page,"request_key")[:-4]+"cafe"})
+                assert "below zero" in call("/branches/1/transfers",{**form,"amount":"0.01","request_key":field(page,"request_key")[:-4]+"dead"})
+                assert "Transfer #2 recorded." in call("/branches/1/transfers",form)
+                assert conn.execute("SELECT actor,amount_minor FROM treasury_transfers WHERE actor<>'seed'").fetchall() == [("staff:2",4005),("staff:2",100050),("staff:2",1250)]
                 call("/ping",status=204)
                 conn.execute("DELETE FROM branch_staff WHERE user_id=2")
                 conn.commit()
