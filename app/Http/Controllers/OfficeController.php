@@ -900,6 +900,52 @@ final class OfficeController extends AbstractController
         $board=$section==='dashboard';
         $aging=$board || $section==='post' ? $this->rows('SELECT * FROM open_items WHERE branch_id=? AND outstanding_minor<>0 ORDER BY due,id',[$branch]) : [];
         foreach ($aging as &$item) { $item['amount']=Amounts::display($item['outstanding_minor'],$prec[$item['currency']]); } unset($item);
+        $trend=[]; $owe=[]; $buckets=[];
+        if ($board) {
+            // Six months of sales and gross profit for the trend chart.
+            for ($i=5;$i>=0;$i--) { $trend[date('Y-m',strtotime("first day of -$i month"))]=['sales'=>0,'profit'=>0]; }
+            foreach ($this->rows("SELECT substr(day,1,7) AS m,account,currency,SUM(native_minor) AS native,SUM(base_minor) AS base FROM ledger
+                WHERE branch_id=? AND day BETWEEN ? AND ? AND account IN ('sales','service_cost') GROUP BY 1,2,3",[$branch,array_key_first($trend).'-01',date('Y-m-d')]) as $r) {
+                $v=$inView($r['currency'],(int)$r['native'],(int)$r['base']);
+                if ($r['account']==='sales') { $trend[$r['m']]['sales']-=$v; }
+                $trend[$r['m']]['profit']-=$v;
+            }
+            $top=max(1,...array_column($trend,'sales'));
+            $short=function(int $minor) use ($prec,$view):string {
+                $n=$minor/10**$prec[$view];
+                return abs($n)>=1e6 ? round($n/1e6,1).'M' : (abs($n)>=1e3 ? round($n/1e3,1).'K' : (string)round($n));
+            };
+            foreach ($trend as $m=>&$t) {
+                $t+=['month'=>date('M',strtotime("$m-01")),'height'=>round(max(0,$t['sales'])*100/$top),'inner'=>round(max(0,min($t['sales'],$t['profit']))*100/$top),
+                    'label'=>$short($t['sales']),'amount'=>Amounts::display($t['sales'],$prec[$view]),'gain'=>Amounts::display($t['profit'],$prec[$view])];
+            } unset($t);
+            // Who owes the most and whom we owe the most, with the oldest unpaid due date.
+            $partyNames=[]; foreach ($parties as $p) { $partyNames[$p['kind'].':'.$p['id']]=$p['name']; }
+            $oldest=[]; foreach ($aging as $o) { $oldest[$o['account']]=min($oldest[$o['account']] ?? $o['due'],$o['due']); }
+            $rate=[]; $owe=['customer'=>[],'supplier'=>[]];
+            foreach ($totals as $t) {
+                $code=explode(':',$t['account'])[0];
+                if (!isset($owe[$code]) || !(int)$t['native']) { continue; }
+                $v=$inView($t['currency'],(int)$t['native'],(int)$t['base']);
+                $rate[$t['account'].'|'.$t['currency']]=$v/(int)$t['native'];
+                $v=$code==='supplier' ? -$v : $v;
+                if ($v<=0) { continue; }
+                $due=$oldest[$t['account']] ?? null;
+                $owe[$code][]=['account'=>$t['account'],'name'=>$partyNames[$t['account']] ?? $t['account'],'v'=>$v,'report'=>Amounts::display($v,$prec[$view]),
+                    'amount'=>Amounts::display(abs((int)$t['native']),$prec[$t['currency']]),'currency'=>$t['currency'],
+                    'late'=>$due && $due<date('Y-m-d') ? (int)((strtotime(date('Y-m-d'))-strtotime($due))/86400) : 0];
+            }
+            foreach ($owe as &$list) { usort($list,fn($a,$b)=>$b['v']<=>$a['v']); $list=array_slice($list,0,5); } unset($list);
+            // Receivables by days past due, converted at each account's balance rate.
+            foreach (['Not yet due'=>0,'1–30 days'=>30,'31–60 days'=>60,'61–90 days'=>90,'Over 90 days'=>PHP_INT_MAX] as $label=>$limit) { $buckets[$label]=['limit'=>$limit,'v'=>0]; }
+            foreach ($aging as $o) {
+                if (!str_starts_with($o['account'],'customer:') || $o['outstanding_minor']<=0) { continue; }
+                $late=(int)((strtotime(date('Y-m-d'))-strtotime($o['due']))/86400);
+                foreach ($buckets as &$b) { if ($late<=$b['limit']) { $b['v']+=(int)round($o['outstanding_minor']*($rate[$o['account'].'|'.$o['currency']] ?? 0)); break; } } unset($b);
+            }
+            $sum=max(1,array_sum(array_column($buckets,'v')));
+            foreach ($buckets as &$b) { $b+=['share'=>round($b['v']*100/$sum,1),'amount'=>Amounts::display($b['v'],$prec[$view])]; } unset($b);
+        }
         $schedule=!$board ? [] : $this->rows("SELECT s.*,p.name,p.currency FROM schedules s JOIN documents d ON d.id=s.document_id JOIN entries e ON e.document_id=d.id
             JOIN parties p ON e.account='creditor:'||p.id WHERE d.branch_id=? AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id) ORDER BY s.due",[$branch]);
         // Repayments settle installments in due order; only installments not yet covered stay on the list.
@@ -917,7 +963,7 @@ final class OfficeController extends AbstractController
             FROM documents d JOIN entries e ON e.document_id=d.id
             LEFT JOIN parties p ON p.branch_id=d.branch_id AND e.account='customer:'||p.id
             WHERE d.id IN (SELECT s.id FROM documents s WHERE s.branch_id=? AND s.kind IN ('sale','reissue','refund')
-            AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=s.id) ORDER BY s.id DESC LIMIT 10)
+            AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=s.id) ORDER BY s.id DESC LIMIT 6)
             GROUP BY d.id ORDER BY d.id DESC",[$branch]) : [];
         // Revenue and cost convert per booked currency, so a sale already in the total currency keeps its booked amount.
         $saleIds=array_map('intval',array_column($recentSales,'id')) ?: [0];
@@ -963,7 +1009,7 @@ final class OfficeController extends AbstractController
             $preview[$i]['base']=Amounts::display($e['base'],$prec[$info['base']]);
         }
         return $this->render('office.html.twig',['branch'=>$link]+compact('sale','payment','section','info','metrics','dual','banks','parties','cash','names','doc','lines','totals','prec','preview','f','aging','schedule','services','pending','back','duplicate')+[
-            'recentSales'=>$recentSales,'pulse'=>$pulse,'adminTypes'=>Books::ADMIN_TYPES,'truncated'=>$truncated,'expenseCategories'=>Books::EXPENSE_CATEGORIES,
+            'recentSales'=>$recentSales,'pulse'=>$pulse,'trend'=>$trend,'owe'=>$owe,'buckets'=>$buckets,'adminTypes'=>Books::ADMIN_TYPES,'truncated'=>$truncated,'expenseCategories'=>Books::EXPENSE_CATEGORIES,
             // Reissues and refunds pick from ticket sales, tagged with their customer so the list narrows to the chosen one.
             'recentDocs'=>$section==='post' ? $this->rows('SELECT id,reference,day,json_extract(details,\'$.passenger\') AS passenger,json_extract(details,\'$.ticket\') AS ticket,(SELECT substr(e.account,10) FROM entries e WHERE e.document_id=d.id AND e.account LIKE \'customer:%\' LIMIT 1) AS customer
                 FROM documents d WHERE branch_id=? AND reversal_of IS NULL AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id)'
