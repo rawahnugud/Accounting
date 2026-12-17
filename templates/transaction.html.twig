@@ -71,7 +71,7 @@
 </div>
 <aside class="form-summary">
 <h2>{{ 'Summary'|ui }}</h2>
-{% if kind!='reverse' %}<dl>{% if travel %}<div><dt>{{ (kind=='sale'?'Selling price':'Additional selling price')|ui }}</dt><dd data-sum="amount">—</dd></div><div><dt>{{ 'Supplier cost'|ui }}</dt><dd data-sum="cost">—</dd></div><div class="total"><dt>{{ 'Gross profit'|ui }}</dt><dd data-sum="profit">—</dd></div>
+{% if kind!='reverse' %}<dl>{% if travel %}<div><dt>{{ ({sale:'Selling price',reissue:'Additional selling price'}[kind]|default('Amount'))|ui }}</dt><dd data-sum="amount">—</dd></div><div><dt>{{ 'Supplier cost'|ui }}</dt><dd data-sum="cost">—</dd></div><div class="total"><dt>{{ 'Gross profit'|ui }}</dt><dd data-sum="profit">—</dd></div>
 {% else %}<div class="total"><dt>{{ 'Amount'|ui }}</dt><dd data-sum="amount">—</dd></div>{% endif %}</dl>{% endif %}
 <div class="actions"><button name="mode" value="save">{{ (f.amend|default(0)?'Save changes':(kind=='sale'?'Save sale':'Save transaction'))|ui }}</button><button class="secondary" name="mode" value="preview">{{ 'Check amounts before saving'|ui }}</button>{% if cancel %}<a href="{{ cancel }}">{{ 'Cancel'|ui }}</a>{% endif %}</div>
 </aside>
@@ -115,7 +115,8 @@ document.querySelectorAll('.task-form select[name=customer],.task-form select[na
     }); }
     // Live summary beside the form: amount, supplier cost and, in one currency, the gross profit.
     const prec={{ prec|json_encode|raw }};
-    const number=v=>{ v=(v||'').replace(/,/g,'').trim(); return v!=='' && isFinite(v) ? Number(v) : null; };
+    // Same clean-up as Amounts::clean on save: Arabic digits and separators, commas and spaces.
+    const number=v=>{ v=(v||'').trim().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g,'.').replace(/[٬,\s]/g,''); return /^\d+(\.\d+)?$/.test(v) ? Number(v) : null; };
     const money=(v,c)=>v.toLocaleString('en-US',{minimumFractionDigits:prec[c] ?? 2,maximumFractionDigits:prec[c] ?? 2})+(c ? ' '+c : '');
     const sum=(key,text,negative)=>{ const dd=form.querySelector('[data-sum='+key+']'); if (dd) { dd.textContent=text; dd.classList.toggle('negative',!!negative); } };
     function summarise() {
@@ -124,7 +125,7 @@ document.querySelectorAll('.task-form select[name=customer],.task-form select[na
         sum('amount',amount===null ? '—' : money(amount,currency));
         sum('cost',cost===null ? '—' : '− '+money(cost,costCurrency));
         if (amount===null) { sum('profit','—'); }
-        else if (cost===null || costCurrency===currency) { const profit=amount-(cost || 0); sum('profit',money(profit,currency),profit<0); }
+        else if (cost===null || costCurrency===currency) { const profit=({{ kind=='refund' ? -1 : 1 }})*(amount-(cost || 0)); sum('profit',money(profit,currency),profit<0); }
         else { sum('profit',{{ 'Converted when saved'|ui|json_encode|raw }}); }
     }
     form.addEventListener('change',refresh); form.addEventListener('input',refresh); refresh();

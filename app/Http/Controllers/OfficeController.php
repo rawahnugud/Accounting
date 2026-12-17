@@ -852,7 +852,7 @@ final class OfficeController extends AbstractController
             }
             foreach ($month as $r) { if ($r['account']==='sales') { $dual['Sales this month'][$r['currency']]=($dual['Sales this month'][$r['currency']] ?? 0)-(int)$r['native']; } }
             // The currency breakdown leaves out currencies with nothing in any column.
-            $pulse['currencies']=array_keys(array_filter($dual['Cash'],fn($v,$c)=>$v || ($dual['Receivables'][$c] ?? 0) || ($dual['Supplier payables'][$c] ?? 0) || ($dual['Sales this month'][$c] ?? 0),ARRAY_FILTER_USE_BOTH));
+            $pulse['currencies']=array_values(array_filter(array_unique(array_merge(...array_values(array_map('array_keys',$dual)))),fn($c)=>array_filter(array_column($dual,$c))));
             foreach ($dual as &$byCurrency) { foreach ($byCurrency as $c=>&$v) { $v=Amounts::display($v,$prec[$c]); } unset($v); } unset($byCurrency);
             // One row per bank or safe, including ones with no movements yet.
             $byAccount=array_column($totals,null,'account');
