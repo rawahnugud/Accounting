@@ -116,12 +116,40 @@ final class Books
         $this->db->exec('BEGIN IMMEDIATE');
         try {
             $result=$this->build($f,$preview,$guard);
+            // A booking with several passengers saves one sale per passenger, all under the first one's reference, so each ticket can be refunded on its own.
+            foreach ($this->morePassengers($f) as $more) {
+                $next=$this->build($more,$preview,$guard);
+                $result['lines']=[...$result['lines'],...$next['lines']];
+                $result['ids'][]=$next['id'];
+            }
             $this->db->exec($preview ? 'ROLLBACK' : 'COMMIT');
             return $result;
         } catch (\Throwable $e) {
             $this->db->exec('ROLLBACK');
             throw $e;
         }
+    }
+    /** The sale form's extra passenger rows (passenger2, ticket2, amount2, cost2, ...) as one sale form each; a blank price or cost repeats the first passenger's. */
+    private function morePassengers(array $f): array
+    {
+        if (($f['kind'] ?? '')!=='sale' || isset($f['amend'])) { return []; }
+        $shared=array_filter($f,fn($k)=>!preg_match('/^(passenger|ticket|amount|cost)\d+$/',(string)$k),ARRAY_FILTER_USE_KEY);
+        $shared['reference']=trim($f['reference'] ?? '') ?: 'MT-'.strtoupper(substr((string)($f['request_key'] ?? ''),0,8));
+        $forms=[];
+        for ($i=2; $i<=99; $i++) {
+            $name=trim((string)($f['passenger'.$i] ?? ''));
+            if ($name==='') { continue; }
+            $row=['passenger'=>$name,'ticket'=>$f['ticket'.$i] ?? '','request_key'=>Uuid::v5(Uuid::fromString((string)$f['request_key']),'passenger'.$i)->toRfc4122()]+$shared;
+            if (trim((string)($f['cost'.$i] ?? ''))!=='') { $row['cost']=$f['cost'.$i]; }
+            // An own price drops the first passenger's converted amount but keeps the rate it implied, saved by the first build.
+            if (trim((string)($f['amount'.$i] ?? ''))!=='') {
+                $row['amount']=$f['amount'.$i]; unset($row['converted']);
+                $source=($f['currency'] ?? '') ?: '';
+                if (trim($f['override'] ?? '')==='' && isset($this->overrides[$source])) { $row['override']=$this->overrides[$source]; }
+            }
+            $forms[]=$row;
+        }
+        return $forms;
     }
     /** Used when an allocation cancellation already owns the SQLite write transaction. */
     public function postWithinTransaction(array $form): array

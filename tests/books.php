@@ -266,3 +266,24 @@ $post('deposit',['cash'=>900,'amount'=>'5','day'=>'2027-03-03']);
 $book->transact(form('supplier_payment',['cash'=>900,'supplier'=>901,'amount'=>'5','day'=>'2027-03-03']),false,true);
 denied(fn()=>$book->transact(form('supplier_payment',['cash'=>900,'supplier'=>901,'amount'=>'0.01','day'=>'2027-03-03']),false,true));
 echo "PASS a guarded save rechecks the balance when it posts\n";
+
+// One booking with three passengers saves three sales under one reference; blank prices repeat the first passenger's.
+$group=form('sale',['customer'=>1,'amount'=>'100','reference'=>'','passenger'=>'A','ticket'=>'T-1','passenger2'=>'B','ticket2'=>'T-2','passenger3'=>'C','amount3'=>'80','passenger4'=>'','day'=>'2030-01-02']);
+$before=$balance('customer:1');
+same(count($book->transact($group,true)['lines']),6);
+same($balance('customer:1'),$before);
+$saved=$book->transact($group);
+same(count($saved['ids']),2);
+same($book->transact($group)['id'],$saved['id']);
+same($balance('customer:1')-$before,28000);
+$refs=$db->query('SELECT DISTINCT reference FROM documents WHERE id IN ('.implode(',',[$saved['id'],...$saved['ids']]).')')->fetchAll(PDO::FETCH_COLUMN);
+same(count($refs),1); same($refs[0],'MT-'.strtoupper(substr($group['request_key'],0,8)));
+denied(fn()=>$book->transact(form('sale',['customer'=>1,'amount'=>'1','ticket'=>'T-9','passenger2'=>'D','ticket2'=>'T-9','day'=>'2030-01-02'])));
+echo "PASS a booking with several passengers saves one sale each\n";
+// A converted amount sets the agreed rate for every passenger, whether a row changes only its cost or its price too.
+$fx=form('sale',['customer'=>1,'supplier'=>2,'amount'=>'3000','currency'=>'SDG','converted'=>'2','cost'=>'1','cost_currency'=>'USD','day'=>'2030-01-03',
+    'passenger2'=>'B','cost2'=>'0.5','passenger3'=>'C','amount3'=>'1500']);
+$before=$balance('customer:1');
+$book->transact($fx);
+same($balance('customer:1')-$before,500);
+echo "PASS extra passengers keep the agreed rate from a converted amount\n";

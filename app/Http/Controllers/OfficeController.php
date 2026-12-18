@@ -21,6 +21,34 @@ final class OfficeController extends AbstractController
 {
     public function __construct(private PDO $db, private Language $language) {}
 
+    /** A customer invoice as a PDF: every live sale saved under the same reference for the same customer, one line per passenger. */
+    private function invoice(int $branch,array $doc,array $info,array $prec,Request $r): Response
+    {
+        $customer=$this->rows("SELECT p.id,p.name,p.currency FROM entries e JOIN parties p ON e.account='customer:'||p.id WHERE e.document_id=? LIMIT 1",[$doc['id']])[0] ?? throw $this->createNotFoundException();
+        $lines=$this->rows("SELECT d.id,d.day,d.details FROM documents d WHERE d.branch_id=? AND d.kind='sale' AND d.reference=?
+            AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id) AND EXISTS(SELECT 1 FROM entries e WHERE e.document_id=d.id AND e.account=?) ORDER BY d.id",
+            [$branch,$doc['reference'],'customer:'.$customer['id']]);
+        $totals=[];
+        foreach ($lines as &$line) {
+            $line+=json_decode($line['details'],true) ?: [];
+            $places=$prec[$line['source']] ?? 2;
+            $minor=Amounts::parse((string)$line['amount'],$places);
+            $totals[$line['source']]=($totals[$line['source']] ?? 0)+$minor;
+            $line['price']=Amounts::display($minor,$places);
+        } unset($line);
+        foreach ($totals as $c=>&$v) { $v=Amounts::display($v,$prec[$c] ?? 2); } unset($v);
+        $profile=$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [];
+        $rtl=$r->getLocale()==='ar';
+        $pdf=new \Mpdf\Mpdf(['format'=>'A4','margin_left'=>14,'margin_right'=>14,'margin_top'=>14,'margin_bottom'=>16,'default_font'=>'dejavusanscondensed',
+            'autoScriptToLang'=>true,'autoLangToFont'=>true,'tempDir'=>$this->getParameter('kernel.cache_dir').'/mpdf']);
+        $pdf->SetDirectionality($rtl?'rtl':'ltr');
+        $number=$doc['label'] ?: 'D-'.$doc['id'];
+        $pdf->SetTitle($this->language->label('Invoice').' '.$number);
+        $pdf->WriteHTML($this->renderView('invoice_pdf.html.twig',compact('info','doc','customer','lines','totals','profile','rtl','number')+[
+            'logo'=>$this->getParameter('kernel.project_dir').'/public/assets/midnight-travel.png','today'=>date('Y-m-d')]));
+        return new Response($pdf->Output('','S'),200,['Content-Type'=>'application/pdf','Content-Disposition'=>'inline; filename="invoice-'.$number.'.pdf"']);
+    }
+
     private function saleBalance(int $branch,int $id): ?array
     {
         $sale=$this->rows("SELECT o.*,p.name,p.id AS customer,c.decimals,
@@ -32,6 +60,9 @@ final class OfficeController extends AbstractController
         $sale['payable']=$sale['outstanding_minor']>0 && !$sale['matched'];
         $sale['amount']=Amounts::format((int)$sale['outstanding_minor'],(int)$sale['decimals']);
         $sale['balance']=Amounts::display((int)$sale['outstanding_minor'],(int)$sale['decimals']);
+        // Customers pay on account, so the saved sale shows what the whole account owes rather than this one sale.
+        $sale['owed']=(int)$this->rows('SELECT COALESCE(SUM(native_minor),0) AS n FROM entries WHERE account=?',[$sale['account']])[0]['n'];
+        $sale['owed_display']=Amounts::display(abs($sale['owed']),(int)$sale['decimals']);
         return $sale;
     }
 
@@ -1034,6 +1065,7 @@ final class OfficeController extends AbstractController
             $doc['cost']=$show(($doc['details']['cost'] ?? '') ?: '0',($doc['details']['cost_currency'] ?? '') ?: ($doc['details']['source'] ?? ''));
             $doc['profit']=Amounts::display(-array_sum(array_map(fn($t)=>in_array($t['account'],['sales','service_cost'],true) ? $inView($t['currency'],(int)$t['native'],(int)$t['base']) : 0,$totals)),$prec[$view]);
         }
+        if ($doc && $doc['kind']==='sale' && !$doc['voided'] && $query->get('download')==='invoice') { return $this->invoice($branch,$doc,$info,$prec,$r); }
         $sale=null;
         if ($doc && !$doc['voided'] && !$doc['reversal_of']) {
             if ($doc['kind']==='sale') { $sale=$this->saleBalance($branch,(int)$doc['id']); }
