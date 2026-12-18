@@ -162,6 +162,15 @@ same($balance('customer:91')-$before,-App\Accounting\Amounts::parse('100',$place
 same((new App\Accounting\Corrections($db,1,1))->form($paid)['pair'],'163.5');
 same($db->query("SELECT rate FROM rates WHERE currency='SDG' ORDER BY effective DESC LIMIT 1")->fetchColumn(),'5000');
 denied(fn()=>$post('sale',['customer'=>1,'currency'=>'AED','amount'=>'10','pair'=>'163.5','day'=>'2027-01-12']));
+// A converted amount fixes the AED rate first, so a matching SDG cost carries the same USD value and leaves no false profit.
+$db->exec("INSERT INTO parties VALUES (92,1,'supplier','Pair SDG supplier','SDG','')");
+$fixed=$post('sale',['customer'=>90,'supplier'=>92,'currency'=>'AED','amount'=>'100','pair'=>'100','converted'=>'50','cost'=>'10000','cost_currency'=>'SDG','day'=>'2027-01-12']);
+same((int)$db->query("SELECT SUM(base_minor) FROM entries WHERE document_id=$fixed AND account IN ('sales','service_cost')")->fetchColumn(),0);
+// An explicit rate on the bank or safe side is kept; the account side is derived from it.
+$usd=fn($id)=>(int)$db->query("SELECT base_minor FROM entries WHERE document_id=$id AND account='cash:2'")->fetchColumn();
+$plain=$post('receipt',['cash'=>2,'customer'=>91,'amount'=>'1000','pair'=>'100','day'=>'2027-01-12']);
+$rated=$post('receipt',['cash'=>2,'customer'=>91,'amount'=>'1000','pair'=>'100','override'=>'2000','day'=>'2027-01-12']);
+same($usd($rated),50); same($usd($plain)!==$usd($rated),true);
 echo "PASS exchange-rate override on transfers and receipts, refunds keep ticket details, advances recovered at carrying value, dual-currency postings and report columns\n";
 $sdgCash=fn()=>$db->query("SELECT SUM(native_minor),SUM(base_minor) FROM ledger WHERE account='cash:2' AND day<='2027-01-31'")->fetch(PDO::FETCH_NUM);
 [$native]=$sdgCash();

@@ -247,7 +247,12 @@ final class Books
             }
             // Native amounts multiply by numerator/denominator, so both directions stay exact.
             $cross[$from][$to]=[$scaled,1000000]; $cross[$to][$from]=[1000000,$scaled];
-            $this->overrides[$to]=Amounts::format(Amounts::ratio(Amounts::parse($this->rate($from,$day)['rate'],6),$scaled,1000000),6);
+            // Keep a rate that is already fixed for this document (an explicit override or a converted amount) and derive the other side from it.
+            if (isset($this->overrides[$to]) && !isset($this->overrides[$from])) {
+                $this->overrides[$from]=Amounts::format(Amounts::ratio(Amounts::parse($this->overrides[$to],6),1000000,$scaled),6);
+            } else {
+                $this->overrides[$to]=Amounts::format(Amounts::ratio(Amounts::parse($this->rate($from,$day)['rate'],6),$scaled,1000000),6);
+            }
         };
         if (in_array($kind,['sale','reissue','refund'],true)) {
             // The rate covers whichever side is foreign: the price, the client account or the supplier account.
@@ -256,7 +261,6 @@ final class Books
                 $sides[]=$this->rows('SELECT currency FROM parties WHERE branch_id=? AND kind=? AND id=?',[$this->branch,$type,$f[$type] ?? 0])[0]['currency'] ?? $base;
             }
             $applyOverride(current(array_filter($sides,fn($c)=>$c!==$base)) ?: $base);
-            $applyPair($source,$sides[2]);
         }
         $converted=trim($f['converted'] ?? '');
         if ($converted!=='' && in_array($kind,['sale','reissue','refund'],true)) {
@@ -272,6 +276,8 @@ final class Books
                 throw new DomainException('Converted amount and exchange rate disagree.');
             }
         }
+        // The pair follows the converted amount, which can fix the price currency's rate.
+        if (in_array($kind,['sale','reissue','refund'],true)) { $applyPair($source,$this->rows('SELECT currency FROM parties WHERE branch_id=? AND kind=? AND id=?',[$this->branch,'customer',$f['customer'] ?? 0])[0]['currency'] ?? $base); }
         $meta=['override_by'=>$this->overrides?$this->actor:null];
 
         $category=trim($f['category'] ?? '');
