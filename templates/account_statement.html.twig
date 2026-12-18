@@ -97,8 +97,12 @@ document.querySelectorAll('.statement-table tbody.month').forEach((group,i,all)=
 // Column headings stick just under the top bar, whose height changes with the screen width.
 const stick=()=>{let top=0;document.querySelectorAll('.topbar,.sidebar').forEach(bar=>{if(getComputedStyle(bar).position==='sticky'&&bar.offsetWidth>innerWidth/2)top=Math.max(top,bar.offsetHeight);});document.querySelector('.statement-table').style.setProperty('--sticky-top',top+'px');};
 stick(); addEventListener('resize',stick);
-// A tap on a shortened description shows it in full.
-document.querySelectorAll('.statement-table td.details').forEach(cell=>cell.addEventListener('click',event=>{if(!event.target.closest('a'))cell.classList.toggle('open');}));
+// A tap, Enter or Space on a shortened description shows it in full.
+document.querySelectorAll('.statement-table td.details').forEach(cell=>{
+ cell.tabIndex=0;
+ cell.addEventListener('click',event=>{if(!event.target.closest('a'))cell.classList.toggle('open');});
+ cell.addEventListener('keydown',event=>{if(event.target===cell&&(event.key==='Enter'||event.key===' ')){event.preventDefault();cell.classList.toggle('open');}});
+});
 </script>
 {% endif %}
 {% endblock %}
