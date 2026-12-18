@@ -845,5 +845,7 @@
   "Remove": "إزالة",
   "Agreed rate": "السعر المتفق عليه",
   "For two foreign currencies: what one unit of the first is worth in the second. The account is charged at exactly this rate; the saved rates are not changed.": "لعملتين أجنبيتين: قيمة وحدة واحدة من الأولى بالثانية. يُحتسب الحساب بهذا السعر بالضبط، ولا تتغير الأسعار المحفوظة.",
-  "Enter a positive agreed rate between two different foreign currencies.": "أدخل سعراً متفقاً عليه موجباً بين عملتين أجنبيتين مختلفتين."
+  "Enter a positive agreed rate between two different foreign currencies.": "أدخل سعراً متفقاً عليه موجباً بين عملتين أجنبيتين مختلفتين.",
+  "Re-rate a client": "إعادة تسعير عميل",
+  "Re-rate this account": "إعادة تسعير هذا الحساب"
 }

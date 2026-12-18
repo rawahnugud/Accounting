@@ -199,6 +199,11 @@ with tempfile.TemporaryDirectory() as temp:
         assert conn.execute("SELECT -SUM(base_minor) FROM entries WHERE account IN ('sales','service_cost') AND document_id=?",(doc,)).fetchone()==(7600,)
         assert "76.00" in call("/")
         statement_url="/statement?account=customer:1&from=2026-11-01&to=2026-11-30"
+        # Admins reach the re-rate form from the control panel shortcuts and from a client's statement, with the client, currency and dates filled in.
+        assert "Re-rate a client" in call("/settings")
+        assert "Re-rate this account" not in call(statement_url)  # Client A is in the reporting currency
+        rerate_form=call("/settings?setup=rerate&branch=1&account=customer:1&currency=SDG&from=2026-11-01&to=2026-11-30")
+        assert '<option value="customer:1" selected>' in rerate_form and '<option selected>SDG</option>' in rerate_form and 'value="2026-11-01"' in rerate_form and 'value="2026-11-30"' in rerate_form
         customer_copy=call(statement_url)
         assert "Closing balance" in customer_copy and "586.25" in customer_copy and "/edit/" in customer_copy and "Void" not in customer_copy
         assert "Supplier One" not in customer_copy.split('<article class="statement-paper">',1)[1].split('</article>',1)[0]
