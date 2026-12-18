@@ -54,7 +54,7 @@
 {% if statement.lines|length>1 %}<label class="statement-find">{{ 'Find in this statement'|ui }}<input type="search" id="line-search" autocomplete="off" placeholder="{{ 'Passenger, PNR, ticket, reference or amount'|ui }}"></label>{% endif %}
 </div>
 <article class="statement-paper">
-<div class="document-brand"><img src="{{ app.request.basePath }}/assets/midnight-travel.png" alt="Midnight Travel"><div><strong>{{ info.company }}</strong>{% if profile.address|default('') %}<div>{{ profile.address }}</div>{% endif %}{% if profile.contact|default('') %}<div>{{ profile.contact }}</div>{% endif %}</div></div>
+<div class="document-brand"><img src="{{ app.request.basePath }}/assets/midnight-travel.png" alt="Midnight Travel"><div><strong><span lang="ar" dir="rtl">وكالة ميد نايت للسفر و السياحة</span></strong>{% if profile.address|default('') %}<div>{{ profile.address }}</div>{% endif %}{% if profile.contact|default('') %}<div>{{ profile.contact }}</div>{% endif %}</div></div>
 <h2>{{ 'Account statement'|ui }}</h2>
 <div class="statement-meta"><div><small>{{ account.group|ui }}</small><strong>{{ account.name }}</strong></div>
 <div><small>{{ 'Statement period'|ui }}</small><bdi>{{ from }}</bdi> – <bdi>{{ to }}</bdi></div>

@@ -1,21 +1,21 @@
 {# The customer invoice PDF for a sale and the other passengers saved with it, laid out like the Midnight Travel invoice app: maroon title and table header, From and Bill to, totals at the end, a centred thank-you footer. mPDF reads only simple CSS, so the layout uses tables. #}
 {% set start=rtl?'right':'left' %}{% set end=rtl?'left':'right' %}
 <html dir="{{ rtl?'rtl':'ltr' }}"><head><style>
-body{font-family:dejavusanscondensed;font-size:9pt;color:#1e293b;line-height:1.45}
-.label{color:#64748b;font-size:7pt;font-weight:bold;text-transform:uppercase;letter-spacing:.08em;margin-bottom:1.5mm}
+body{font-family:dejavusans;font-size:9pt;color:#334155;line-height:1.55}
+.label{color:#64748b;font-size:7pt;font-weight:bold;margin-bottom:1.5mm}
 .muted{color:#475569;font-size:8.5pt}
 .head{width:100%;border-bottom:.5pt solid #e2e8f0;margin-bottom:5mm}
 .head td{vertical-align:top;padding:0 0 4mm}
 .company{font-size:11pt;color:#85144b;margin-top:1.5mm}
-.title{color:#85144b;font-size:24pt;font-weight:bold;letter-spacing:.03em}
+.title{color:#85144b;font-size:20pt;font-weight:bold;letter-spacing:.03em}
 .meta td{padding:.4mm 0;font-size:8.5pt}
-.meta .k{color:#64748b;font-size:6.5pt;text-transform:uppercase;letter-spacing:.05em;padding-{{ end }}:4mm}
+.meta .k{color:#64748b;font-size:6.5pt;padding-{{ end }}:4mm}
 .meta .v{text-align:{{ end }};font-weight:bold;color:#1e293b}
 .parties{width:100%;margin-bottom:6mm}
 .parties td{vertical-align:top;padding:0}
 .who{font-size:10.5pt;font-weight:bold;color:#0f172a}
 .lines{width:100%;border-collapse:collapse}
-.lines th{background:#85144b;color:#ffffff;font-size:7pt;font-weight:bold;text-transform:uppercase;letter-spacing:.05em;text-align:{{ start }};padding:2mm 2.5mm}
+.lines th{background:#85144b;color:#ffffff;font-size:7pt;font-weight:bold;text-align:{{ start }};padding:2mm 2.5mm}
 .lines td{padding:2.2mm 2.5mm;font-size:9.5pt;border-bottom:.5pt solid #dce1e8;vertical-align:top;text-align:{{ start }}}
 .lines tr.last td{border-bottom:.5pt solid #e2e8f0}
 .lines .num{text-align:{{ end }};white-space:nowrap}
@@ -30,8 +30,8 @@ body{font-family:dejavusanscondensed;font-size:9pt;color:#1e293b;line-height:1.4
 .footer .co{font-weight:bold;color:#475569;font-size:8pt}
 </style></head><body>
 <table class="head"><tr>
-<td style="width:55%"><img src="{{ logo }}" style="width:40mm"><div class="company">{{ info.company }}</div></td>
-<td style="text-align:{{ end }}"><div class="title">{{ 'Invoice'|ui|upper }}</div>
+<td style="width:55%"><img src="{{ logo }}" style="width:40mm"><div class="company"><span lang="ar" dir="rtl">وكالة ميد نايت للسفر و السياحة</span></div></td>
+<td style="text-align:{{ end }}"><div class="title">{{ 'Invoice'|ui }}</div>
 <table class="meta" align="{{ end }}"><tr><td class="k">{{ 'Invoice number'|ui }}</td><td class="v"><bdi>{{ number }}</bdi></td></tr>
 <tr><td class="k">{{ 'Date'|ui }}</td><td class="v"><bdi>{{ doc.day }}</bdi></td></tr>
 {% if doc.reference %}<tr><td class="k">{{ 'Reference'|ui }}</td><td class="v"><bdi>{{ doc.reference }}</bdi></td></tr>{% endif %}
