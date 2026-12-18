@@ -1,33 +1,48 @@
-{# The customer invoice PDF for a sale and the other passengers saved with it. mPDF reads only simple CSS, so the layout uses tables, like the statement PDF. #}
+{# The customer invoice PDF for a sale and the other passengers saved with it, laid out like the Midnight Travel invoice app: maroon title and table header, From and Bill to, totals at the end, a centred thank-you footer. mPDF reads only simple CSS, so the layout uses tables. #}
 {% set start=rtl?'right':'left' %}{% set end=rtl?'left':'right' %}
 <html dir="{{ rtl?'rtl':'ltr' }}"><head><style>
-body{font-family:dejavusanscondensed;font-size:9pt;color:#26282a;line-height:1.45}
-.muted,.label{color:#6b6e72;font-size:7.5pt}
-.label{line-height:1.3;margin-bottom:1.2mm}
-.brand{width:100%;border-bottom:1pt solid #85144b;margin-bottom:5mm}
-.brand td{vertical-align:top;padding:0 0 4mm}
-.title{color:#85144b;font-size:19pt;font-weight:bold;text-align:{{ end }};padding-top:2mm}
-.company{font-size:10.5pt;font-weight:bold;margin-top:2mm}
-.meta{width:100%;margin-bottom:6mm;background:#f3f2ed}
-.meta td{vertical-align:top;padding:3mm 4mm}
-.meta strong{font-size:12pt}
+body{font-family:dejavusanscondensed;font-size:9pt;color:#1e293b;line-height:1.45}
+.label{color:#94a3b8;font-size:6.5pt;text-transform:uppercase;letter-spacing:.08em;margin-bottom:1mm}
+.muted{color:#475569;font-size:8.5pt}
+.head{width:100%;border-bottom:.5pt solid #e2e8f0;margin-bottom:5mm}
+.head td{vertical-align:top;padding:0 0 4mm}
+.company{font-size:11pt;font-weight:bold;color:#0f172a;margin-top:2mm}
+.title{color:#85144b;font-size:24pt;font-weight:bold;letter-spacing:.03em}
+.meta td{padding:.4mm 0;font-size:8.5pt}
+.meta .k{color:#94a3b8;font-size:6.5pt;text-transform:uppercase;letter-spacing:.05em;padding-{{ end }}:4mm}
+.meta .v{text-align:{{ end }};font-weight:bold;color:#1e293b}
+.parties{width:100%;margin-bottom:6mm}
+.parties td{vertical-align:top;padding:0}
+.who{font-size:10.5pt;font-weight:bold;color:#0f172a}
 .lines{width:100%;border-collapse:collapse}
-.lines th{background:#f3f2ed;font-size:8pt;font-weight:bold;text-align:{{ start }};padding:2.2mm 2mm;border-bottom:1pt solid #26282a}
-.lines td{padding:2mm;border-bottom:.5pt solid #e6e7e8;vertical-align:top;text-align:{{ start }}}
+.lines th{background:#85144b;color:#ffffff;font-size:7pt;font-weight:bold;text-transform:uppercase;letter-spacing:.05em;text-align:{{ start }};padding:2mm 2.5mm}
+.lines td{padding:2.5mm;border-bottom:.5pt solid #f1f5f9;vertical-align:top;text-align:{{ start }}}
+.lines tr.last td{border-bottom:.5pt solid #e2e8f0}
 .lines .num{text-align:{{ end }};white-space:nowrap}
-.lines .total td{background:#f3f2ed;font-weight:bold;font-size:11pt;border-top:1pt solid #26282a;border-bottom:0;color:#681339}
-.thanks{margin-top:8mm;font-size:10pt;color:#85144b;font-weight:bold}
-.issued{margin-top:8mm;padding-top:2.5mm;border-top:.5pt solid #d6d7d9;font-size:7.5pt;color:#6b6e72}
+.totals{margin-top:4mm}
+.totals td{padding:1.5mm 0;vertical-align:middle}
+.totals .k{color:#85144b;font-size:11pt;font-weight:bold;padding-{{ end }}:10mm}
+.totals .v{color:#85144b;font-size:13pt;font-weight:bold;text-align:{{ end }}}
+.totals tr.grand td{border-top:.5pt solid #e2e8f0;padding-top:3mm}
+.footer{margin-top:14mm;padding-top:3mm;border-top:.5pt solid #f1f5f9;text-align:center;color:#94a3b8;font-size:7.5pt}
+.thanks{font-style:italic;color:#475569;font-size:9pt;margin-bottom:1mm}
+.footer .co{font-weight:bold;color:#475569;font-size:8pt}
 </style></head><body>
-<table class="brand"><tr><td style="width:55%"><img src="{{ logo }}" style="width:38mm"><div class="company">{{ info.company }}</div>{% if profile.address|default('') %}<div class="muted">{{ profile.address }}</div>{% endif %}{% if profile.contact|default('') %}<div class="muted">{{ profile.contact }}</div>{% endif %}</td><td class="title">{{ 'Invoice'|ui }}</td></tr></table>
-<table class="meta"><tr>
-<td style="width:40%"><div class="label">{{ 'Bill to'|ui }}</div><strong>{{ customer.name }}</strong></td>
-<td style="width:30%"><div class="label">{{ 'Invoice number'|ui }}</div><bdi>{{ number }}</bdi><div class="label" style="margin-top:2mm">{{ 'Reference'|ui }}</div><bdi>{{ doc.reference }}</bdi></td>
-<td style="text-align:{{ end }}"><div class="label">{{ 'Date'|ui }}</div><bdi>{{ doc.day }}</bdi>{% if lines[0].pnr|default('') %}<div class="label" style="margin-top:2mm">{{ 'Booking reference (PNR)'|ui }}</div><bdi>{{ lines[0].pnr }}</bdi>{% endif %}</td></tr></table>
+<table class="head"><tr>
+<td style="width:55%"><img src="{{ logo }}" style="width:40mm"><div class="company">{{ info.company }}</div></td>
+<td style="text-align:{{ end }}"><div class="title">{{ 'Invoice'|ui|upper }}</div>
+<table class="meta" align="{{ end }}"><tr><td class="k">{{ 'Invoice number'|ui }}</td><td class="v"><bdi>{{ number }}</bdi></td></tr>
+<tr><td class="k">{{ 'Date'|ui }}</td><td class="v"><bdi>{{ doc.day }}</bdi></td></tr>
+{% if doc.reference %}<tr><td class="k">{{ 'Reference'|ui }}</td><td class="v"><bdi>{{ doc.reference }}</bdi></td></tr>{% endif %}
+{% if lines[0].pnr|default('') %}<tr><td class="k">{{ 'Booking reference (PNR)'|ui }}</td><td class="v"><bdi>{{ lines[0].pnr }}</bdi></td></tr>{% endif %}</table></td>
+</tr></table>
+<table class="parties"><tr>
+<td style="width:50%"><div class="label">{{ 'Issued by'|ui }}</div><div class="who">{{ info.company }}</div>{% if profile.address|default('') %}<div class="muted">{{ profile.address }}</div>{% endif %}{% if profile.contact|default('') %}<div class="muted">{{ profile.contact|replace({' · ':'<br>'})|raw }}</div>{% endif %}{% if profile.registration|default('') %}<div class="muted">{{ 'Registration / tax number'|ui }}: {{ profile.registration }}</div>{% endif %}</td>
+<td><div class="label">{{ 'Bill to'|ui }}</div><div class="who">{{ customer.name }}</div></td>
+</tr></table>
 <table class="lines"><thead><tr><th style="width:5%">#</th><th>{{ 'Passenger name'|ui }}</th><th>{{ 'Service'|ui }}</th><th>{{ 'Ticket number'|ui }}</th><th>{{ 'Airline'|ui }} / {{ 'Route'|ui }}</th><th class="num">{{ 'Amount'|ui }}</th></tr></thead><tbody>
-{% for line in lines %}<tr><td>{{ loop.index }}</td><td>{{ line.passenger }}</td><td>{{ (line.service ?: 'Ticket')|ui }}</td><td><bdi>{{ line.ticket }}</bdi></td><td>{{ [line.airline|default(''),line.route|default('')]|filter(v=>v)|join(' · ') }}</td><td class="num"><bdi>{{ line.price }} {{ line.source }}</bdi></td></tr>{% endfor %}
-{% for currency,total in totals %}<tr class="total"><td colspan="5">{{ 'Total'|ui }}</td><td class="num"><bdi>{{ total }} {{ currency }}</bdi></td></tr>{% endfor %}
+{% for line in lines %}<tr{{ loop.last ? ' class="last"' }}><td>{{ loop.index }}</td><td><b>{{ line.passenger }}</b></td><td>{{ (line.service ?: 'Ticket')|ui }}</td><td><bdi>{{ line.ticket }}</bdi></td><td>{{ [line.airline|default(''),line.route|default('')]|filter(v=>v)|join(' · ') }}</td><td class="num"><bdi>{{ line.price }} {{ line.source }}</bdi></td></tr>{% endfor %}
 </tbody></table>
-<div class="thanks">{{ 'Thank you for travelling with Midnight Travel.'|ui }}</div>
-<div class="issued">{{ 'Issued on'|ui }} <bdi>{{ today }}</bdi>{% if profile.registration|default('') %} · {{ 'Registration / tax number'|ui }} {{ profile.registration }}{% endif %}</div>
+<table class="totals" align="{{ end }}">{% for currency,total in totals %}<tr class="grand"><td class="k">{{ 'Total'|ui }}</td><td class="v"><bdi>{{ total }} {{ currency }}</bdi></td></tr>{% endfor %}</table>
+<div class="footer"><div class="thanks">{{ 'Thank you for travelling with Midnight Travel.'|ui }}</div><div class="co">{{ info.company }}</div>{% if profile.contact|default('') %}<div>{{ profile.contact }}</div>{% endif %}<div>{{ 'Issued on'|ui }} <bdi>{{ today }}</bdi></div></div>
 </body></html>

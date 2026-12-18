@@ -20,13 +20,14 @@ body{font-family:dejavusanscondensed;font-size:9pt;color:#26282a;line-height:1.4
 .figures strong{font-size:12pt}
 .figures .closing-total{font-size:15pt;color:#681339}
 .lines{width:100%;border-collapse:collapse}
-.lines th{background:#f3f2ed;font-size:8pt;font-weight:bold;text-align:{{ start }};padding:2.2mm 2mm;border-bottom:1pt solid #26282a}
+.lines th{background:#85144b;color:#ffffff;font-size:7pt;font-weight:bold;text-transform:uppercase;letter-spacing:.05em;text-align:{{ start }};padding:2mm}
 .lines td{padding:2mm;border-bottom:.5pt solid #e6e7e8;vertical-align:top;text-align:{{ start }}}
 .lines .num{text-align:{{ end }};white-space:nowrap;font-size:8pt}
 .lines .closing td{background:#f3f2ed;font-weight:bold;border-top:1pt solid #26282a;border-bottom:0}
 .what{color:#26282a}
 .note{margin-top:5mm;font-size:11pt;font-weight:bold;text-align:{{ end }}}
-.issued{margin-top:8mm;padding-top:2.5mm;border-top:.5pt solid #d6d7d9;font-size:7.5pt;color:#6b6e72}
+.issued{margin-top:12mm;padding-top:3mm;border-top:.5pt solid #f1f5f9;font-size:7.5pt;color:#94a3b8;text-align:center}
+.thanks{font-style:italic;color:#475569;font-size:9pt;margin-bottom:1mm}
 </style></head><body>
 <table class="brand"><tr><td style="width:55%"><img src="{{ logo }}" style="width:38mm"><div class="company">{{ info.company }}</div>{% if profile.address|default('') %}<div class="muted">{{ profile.address }}</div>{% endif %}{% if profile.contact|default('') %}<div class="muted">{{ profile.contact }}</div>{% endif %}</td><td class="title">{{ 'Account statement'|ui }}</td></tr></table>
 <table class="meta"><tr>
@@ -43,5 +44,5 @@ body{font-family:dejavusanscondensed;font-size:9pt;color:#26282a;line-height:1.4
 <tr class="closing"><td><bdi>{{ to }}</bdi></td><td>{{ 'Closing balance'|ui }}</td><td class="num"><bdi>{{ statement.debits }}</bdi></td><td class="num"><bdi>{{ statement.credits }}</bdi></td><td class="num">{{ m.balance(statement.closing) }}</td></tr>
 </tbody></table>
 {% if account.group in ['Customer','Supplier'] %}<div class="note">{{ m.closing_note(account,statement) }}</div>{% endif %}
-<div class="issued">{{ 'Issued on'|ui }} <bdi>{{ today }}</bdi>{% if profile.registration|default('') %} · {{ 'Registration / tax number'|ui }} {{ profile.registration }}{% endif %}</div>
+<div class="issued"><div class="thanks">{{ 'Thank you for travelling with Midnight Travel.'|ui }}</div>{{ 'Issued on'|ui }} <bdi>{{ today }}</bdi>{% if profile.registration|default('') %} · {{ 'Registration / tax number'|ui }} {{ profile.registration }}{% endif %}</div>
 </body></html>
