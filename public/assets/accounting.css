@@ -361,8 +361,6 @@ main>ul>li{padding:1rem 1.25rem;background:var(--paper);border-radius:var(--radi
   .document-brand>div{text-align:start;color:#6b6e72;font-size:8.5pt;line-height:1.55;max-width:60%}
   .document-brand strong{display:block;font-size:11pt;color:#26282a}
   .statement-paper>h2:first-of-type{position:absolute;top:1mm;inset-inline-end:0;max-width:45%;text-align:end}
-  .staff main:not(:has(.document-brand))::before{content:"";display:block;height:14mm;margin-bottom:5mm;padding-bottom:4mm;border-bottom:1pt solid #85144b;background:url(midnight-travel.png) left top/auto 12mm no-repeat}
-  html[dir=rtl] .staff main:not(:has(.document-brand))::before{background-position:right top}
   .staff .page-heading h1,.statement-paper>h2:first-of-type{color:#85144b;font-size:20pt;font-weight:600;line-height:1.15;margin:0 0 3mm;border:0;padding:0}
   main h2{color:#26282a;font-size:11.5pt;font-weight:600;margin-top:6mm;break-after:avoid}
   .statement-meta{margin:0 0 5mm}
@@ -709,6 +707,42 @@ input:not([type]),input[type=text],input[type=search],textarea{unicode-bidi:plai
 @media print{
   .statement-meta>div:first-child strong{font-size:14pt}
   .statement-figures>div:last-child strong{font-size:15pt;color:#681339}
+}
+/* Every printed page opens with the same letterhead as the statement: logo and company details at the start, the page title at the end. */
+@media print{
+  main:has(.statement-paper) .print-head,.context{display:none!important}
+  .staff main{position:relative}
+  .print-head~.page-heading{position:absolute;top:1mm;inset-inline-end:0;max-width:45%;text-align:end}
+  .print-head~.page-heading h1{font-size:19pt;font-weight:700}
+  /* Document page: a clean sheet with the details, the price box and the postings under their own heading. */
+  .doc-card{border:0;padding:0;margin:0;background:none}
+  .doc-head{margin:0 0 5mm;font-size:8.5pt}
+  .doc-head .role:not(.deleted){display:none}
+  .doc-head .role.deleted{display:inline-block;padding:.5mm 2.5mm;border:1pt solid #85144b;border-radius:1mm;background:none;color:#85144b;font-weight:700;text-transform:uppercase}
+  .doc-details{grid-template-columns:repeat(4,1fr);gap:4mm 6mm;margin:0 0 6mm;padding:0 0 5mm;border-bottom:.5pt solid #e6e7e8}
+  .doc-details dt,html:not([dir=rtl]) .doc-details dt{color:#6b6e72;font-size:7.5pt;text-transform:uppercase;letter-spacing:.04em}
+  .doc-details dd{font-size:10pt;font-weight:600;margin-top:1mm}
+  .doc-card .sale-summary{display:flex;justify-content:space-between;gap:6mm;padding:4mm 6mm;margin:0;background:#f3f2ed;color:#6b6e72;font-size:8pt;break-inside:avoid}
+  .doc-card .sale-summary strong{font-size:14pt;margin-top:1mm;color:#26282a}
+  .doc-card .sale-summary>div:last-child{text-align:end}
+  .doc-card .sale-summary>div:last-child strong{color:#681339}
+  .doc-accounting{display:block;margin:8mm 0 0;padding:0;border:0;background:none}
+  .doc-accounting>summary{display:block!important;list-style:none;padding:0;margin:0 0 2.5mm;font-size:11.5pt;font-weight:600;color:#26282a;break-after:avoid}
+  .doc-accounting>summary::before,.doc-accounting>summary::-webkit-details-marker{display:none}
+  .doc-accounting .scroll{border:0;padding:0;margin:0}
+  .doc-footer{display:block;margin-top:10mm;padding-top:3mm;border-top:.5pt solid #d6d7d9;font-size:8pt;color:#6b6e72}
+  /* Statements list: plain name and balance rows instead of screen cards. */
+  .statement-balances{display:grid;grid-template-columns:1fr 1fr;gap:6mm}
+  .balance-list{border:0;padding:0;break-inside:avoid}
+  .balance-head{display:flex;justify-content:space-between;padding:0 0 1mm;border-bottom:1pt solid #26282a}
+  .balance-head h2{margin:0;font-size:11pt}
+  .balance-total{margin:2mm 0 1mm;color:#6b6e72;font-size:8pt}
+  .balance-total strong{display:block;font-size:13pt;color:#26282a}
+  .balance-row{display:flex;justify-content:space-between;gap:4mm;padding:2mm 0;border-bottom:.5pt solid #e6e7e8;color:#26282a}
+  .balance-row .initials{display:none}
+  .balance-row small{display:block;font-size:7.5pt;color:#6b6e72;font-weight:400}
+  .balance-row .how{text-align:end;font-weight:600;white-space:nowrap}
+  .balance-list details.idle{display:none}
 }
 
 /* Invoice workspace and account overview */

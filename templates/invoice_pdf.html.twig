@@ -8,14 +8,15 @@ body{font-family:dejavusanscondensed;font-size:9pt;color:#26282a;line-height:1.4
 .brand td{vertical-align:top;padding:0 0 4mm}
 .title{color:#85144b;font-size:19pt;font-weight:bold;text-align:{{ end }};padding-top:2mm}
 .company{font-size:10.5pt;font-weight:bold;margin-top:2mm}
-.meta{width:100%;margin-bottom:5mm}
-.meta td{vertical-align:top;padding:0}
+.meta{width:100%;margin-bottom:6mm;background:#f3f2ed}
+.meta td{vertical-align:top;padding:3mm 4mm}
 .meta strong{font-size:12pt}
 .lines{width:100%;border-collapse:collapse}
 .lines th{background:#f3f2ed;font-size:8pt;font-weight:bold;text-align:{{ start }};padding:2.2mm 2mm;border-bottom:1pt solid #26282a}
 .lines td{padding:2mm;border-bottom:.5pt solid #e6e7e8;vertical-align:top;text-align:{{ start }}}
 .lines .num{text-align:{{ end }};white-space:nowrap}
 .lines .total td{background:#f3f2ed;font-weight:bold;font-size:11pt;border-top:1pt solid #26282a;border-bottom:0;color:#681339}
+.thanks{margin-top:8mm;font-size:10pt;color:#85144b;font-weight:bold}
 .issued{margin-top:8mm;padding-top:2.5mm;border-top:.5pt solid #d6d7d9;font-size:7.5pt;color:#6b6e72}
 </style></head><body>
 <table class="brand"><tr><td style="width:55%"><img src="{{ logo }}" style="width:38mm"><div class="company">{{ info.company }}</div>{% if profile.address|default('') %}<div class="muted">{{ profile.address }}</div>{% endif %}{% if profile.contact|default('') %}<div class="muted">{{ profile.contact }}</div>{% endif %}</td><td class="title">{{ 'Invoice'|ui }}</td></tr></table>
@@ -27,5 +28,6 @@ body{font-family:dejavusanscondensed;font-size:9pt;color:#26282a;line-height:1.4
 {% for line in lines %}<tr><td>{{ loop.index }}</td><td>{{ line.passenger }}</td><td>{{ (line.service ?: 'Ticket')|ui }}</td><td><bdi>{{ line.ticket }}</bdi></td><td>{{ [line.airline|default(''),line.route|default('')]|filter(v=>v)|join(' · ') }}</td><td class="num"><bdi>{{ line.price }} {{ line.source }}</bdi></td></tr>{% endfor %}
 {% for currency,total in totals %}<tr class="total"><td colspan="5">{{ 'Total'|ui }}</td><td class="num"><bdi>{{ total }} {{ currency }}</bdi></td></tr>{% endfor %}
 </tbody></table>
+<div class="thanks">{{ 'Thank you for travelling with Midnight Travel.'|ui }}</div>
 <div class="issued">{{ 'Issued on'|ui }} <bdi>{{ today }}</bdi>{% if profile.registration|default('') %} · {{ 'Registration / tax number'|ui }} {{ profile.registration }}{% endif %}</div>
 </body></html>

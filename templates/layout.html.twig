@@ -40,6 +40,7 @@
 <a lang="{{ code }}" hreflang="{{ code }}" href="?{{ app.request.query.all|merge({lang:code})|url_encode }}" {% if app.request.locale==code %}aria-current="true"{% endif %}>{{ label }}</a>
 {% endfor %}</nav></header>
 <main id="workspace" class="frame">
+{% if app.user %}<div class="document-brand print-only print-head"><img src="{{ app.request.basePath }}/assets/midnight-travel.png" alt="Midnight Travel"><div><strong>{{ info.company|default('') }}</strong>{% if profile.address|default('') %}<div>{{ profile.address }}</div>{% endif %}{% if profile.contact|default('') %}<div>{{ profile.contact }}</div>{% endif %}</div></div>{% endif %}
 {% if not app.user %}<img class="login-logo" src="{{ app.request.basePath }}/assets/midnight-travel.png" alt="Midnight Travel">{% endif %}
 <div class="page-heading"><h1>{{ title|ui }}</h1></div>
 {% for error in app.flashes('error') %}<p role="alert">{{ error|ui }}</p>{% endfor %}
