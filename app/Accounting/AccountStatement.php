@@ -59,4 +59,21 @@ final class AccountStatement
         return ['lines'=>$lines,'months'=>$months,'opening'=>$signed($opening),'closing'=>$signed($balance),
             'closing_minor'=>$balance,'debits'=>$format($debits),'credits'=>$format($credits)];
     }
+
+    /** How old the amount a customer owes is, oldest charges paid first: 0-30, 31-60, 61-90 and over 90 days before the closing date. */
+    public function ageing(int $branch,string $account,string $currency,int $precision,string $to,int $closing): array
+    {
+        $buckets=[0,0,0,0];
+        $query=$this->db->prepare('SELECT day,SUM(native_minor) AS n FROM ledger WHERE branch_id=? AND account=? AND currency=? AND day<=? AND native_minor>0 GROUP BY day ORDER BY day DESC');
+        $query->execute([$branch,$account,$currency,$to]);
+        $end=new \DateTimeImmutable($to);
+        foreach ($query as $row) {
+            if ($closing<=0) { break; }
+            $part=min($closing,(int)$row['n']);
+            $closing-=$part;
+            $days=(int)(new \DateTimeImmutable($row['day']))->diff($end)->days;
+            $buckets[$days>90?3:($days>60?2:($days>30?1:0))]+=$part;
+        }
+        return array_map(static fn(int $v):string=>Amounts::display($v,$precision),$buckets);
+    }
 }

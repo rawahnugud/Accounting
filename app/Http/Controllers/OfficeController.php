@@ -36,7 +36,24 @@ final class OfficeController extends AbstractController
             $totals[$line['source']]=($totals[$line['source']] ?? 0)+$minor;
             $line['price']=Amounts::display($minor,$places);
         } unset($line);
+        $totalsMinor=$totals;
         foreach ($totals as $c=>&$v) { $v=Amounts::display($v,$prec[$c] ?? 2); } unset($v);
+        // Customers pay on account, so the account balance is spread over the newest charges first (oldest paid first);
+        // what lands on this invoice's sales is its balance due. Only when the invoice is in the account's currency.
+        $account='customer:'.$customer['id']; $places=$prec[$customer['currency']] ?? 2;
+        $owed=(int)$this->rows('SELECT COALESCE(SUM(native_minor),0) AS n FROM ledger WHERE account=? AND currency=?',[$account,$customer['currency']])[0]['n'];
+        $due=null;
+        if (array_keys($totals)===[$customer['currency']]) {
+            $left=max($owed,0); $open=0; $ids=array_column($lines,'id');
+            foreach ($this->rows("SELECT d.id,e.native_minor AS n FROM entries e JOIN documents d ON d.id=e.document_id WHERE e.account=? AND e.currency=? AND e.native_minor>0
+                AND d.reversal_of IS NULL AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id) ORDER BY d.day DESC,d.id DESC",[$account,$customer['currency']]) as $charge) {
+                $part=min($left,(int)$charge['n']); $left-=$part;
+                if (in_array($charge['id'],$ids)) { $open+=$part; }
+            }
+            $total=$totalsMinor[$customer['currency']];
+            $due=['paid'=>Amounts::display($total-$open,$places),'open'=>Amounts::display($open,$places),'settled'=>$open<=0,'currency'=>$customer['currency']];
+        }
+        $account=['amount'=>Amounts::display(abs($owed),$places),'minor'=>$owed,'currency'=>$customer['currency']];
         $profile=$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [];
         $rtl=$r->getLocale()==='ar';
         $pdf=new \Mpdf\Mpdf(['format'=>'A4','margin_left'=>14,'margin_right'=>14,'margin_top'=>14,'margin_bottom'=>16,'default_font'=>'dejavusans',
@@ -44,9 +61,17 @@ final class OfficeController extends AbstractController
         $pdf->SetDirectionality($rtl?'rtl':'ltr');
         $number=$doc['label'] ?: 'D-'.$doc['id'];
         $pdf->SetTitle($this->language->label('Invoice').' '.$number);
-        $pdf->WriteHTML($this->renderView('invoice_pdf.html.twig',compact('info','doc','customer','lines','totals','profile','rtl','number')+[
+        $pdf->setFooter($this->pageFooter());
+        $pdf->WriteHTML($this->renderView('invoice_pdf.html.twig',compact('info','doc','customer','lines','totals','due','account','profile','rtl','number')+[
             'logo'=>$this->getParameter('kernel.project_dir').'/public/assets/midnight-travel.png','today'=>date('Y-m-d')]));
         return new Response($pdf->Output('','S'),200,['Content-Type'=>'application/pdf','Content-Disposition'=>'inline; filename="invoice-'.$number.'.pdf"']);
+    }
+
+    /** "Page 1 of 2" in words, so the counter reads the right way round in Arabic too. */
+    private function pageFooter(): array
+    {
+        $words=$this->language->label('Page').' {PAGENO} '.$this->language->label('of').' {nbpg}';
+        return ['odd'=>['C'=>['content'=>$words,'font-size'=>7.5,'color'=>'#6b6e72'],'line'=>0]];
     }
 
     private function saleBalance(int $branch,int $id): ?array
@@ -400,8 +425,10 @@ final class OfficeController extends AbstractController
         case 'company profile':
             $registration=trim($f['registration'] ?? '');
             if (strlen($registration)>200) { throw new DomainException('Check registration.'); }
-            $run('INSERT INTO company_profiles VALUES (?,?,?,?) ON CONFLICT(company_id) DO UPDATE SET address=excluded.address,contact=excluded.contact,registration=excluded.registration',
-                [$f['company'],$this->field($f,'address'),$this->field($f,'contact'),$registration]); break;
+            $payment=trim(str_replace("\r",'',$f['payment'] ?? ''));
+            if (strlen($payment)>600) { throw new DomainException('Check payment details.'); }
+            $run('INSERT INTO company_profiles(company_id,address,contact,registration,payment) VALUES (?,?,?,?,?) ON CONFLICT(company_id) DO UPDATE SET address=excluded.address,contact=excluded.contact,registration=excluded.registration,payment=excluded.payment',
+                [$f['company'],$this->field($f,'address'),$this->field($f,'contact'),$registration,$payment]); break;
         case 'numbering':
             $prefix=strtoupper($this->field($f,'prefix'));
             $next=filter_var($f['next'] ?? '',FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>999999999]]);
@@ -772,8 +799,10 @@ final class OfficeController extends AbstractController
                     'autoScriptToLang'=>true,'autoLangToFont'=>true,'tempDir'=>$this->getParameter('kernel.cache_dir').'/mpdf']);
                 $pdf->SetDirectionality($rtl?'rtl':'ltr');
                 $pdf->SetTitle($this->language->label('Account statement').' · '.$account['name']);
-                $pdf->setFooter(['odd'=>['C'=>['content'=>'{PAGENO} / {nbpg}','font-size'=>8,'color'=>'#6b6e72'],'line'=>0]]);
-                $pdf->WriteHTML($this->renderView('account_statement_pdf.html.twig',compact('info','account','from','to','today','statement','profile','rtl')+['logo'=>$this->getParameter('kernel.project_dir').'/public/assets/midnight-travel.png']));
+                $pdf->setFooter($this->pageFooter());
+                $ageing=$account['group']==='Customer' && $statement['closing_minor']>0
+                    ? (new AccountStatement($this->db))->ageing($branch,explode('@',$selected)[0],$account['currency'],$prec[$account['currency']],$to,$statement['closing_minor']) : null;
+                $pdf->WriteHTML($this->renderView('account_statement_pdf.html.twig',compact('info','account','from','to','today','statement','profile','rtl','ageing')+['logo'=>$this->getParameter('kernel.project_dir').'/public/assets/midnight-travel.png']));
                 return new Response($pdf->Output('','S'),200,['Content-Type'=>'application/pdf','Content-Disposition'=>'attachment; filename="statement-'.$from.'-'.$to.'.pdf"']);
             }
             return $this->render('account_statement.html.twig',['branch'=>$link]+compact('info','groups','account','selected','from','to','today','statement','profile','error','balances')+['totals'=>$totals ?? []]);

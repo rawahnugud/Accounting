@@ -851,5 +851,19 @@
   "Enter a positive agreed rate between two different foreign currencies.": "أدخل سعراً متفقاً عليه موجباً بين عملتين أجنبيتين مختلفتين.",
   "Re-rate a client": "إعادة تسعير عميل",
   "Re-rate this account": "إعادة تسعير هذا الحساب",
-  "entries": "قيود"
+  "entries": "قيود",
+  "Charges": "المبالغ المستحقة",
+  "Payments": "المدفوعات",
+  "Amount due": "المبلغ المستحق",
+  "Balance due": "الرصيد المستحق",
+  "PAID": "مدفوعة بالكامل",
+  "BALANCE DUE": "رصيد مستحق",
+  "Total account balance due": "إجمالي الرصيد المستحق على الحساب",
+  "Account credit in your favour": "رصيد دائن لصالحكم",
+  "Payment details": "بيانات الدفع",
+  "Bank, account name and number, or mobile wallet": "البنك واسم الحساب ورقمه، أو المحفظة الإلكترونية",
+  "Page": "صفحة",
+  "of": "من",
+  "Check payment details.": "راجع بيانات الدفع.",
+  "0–30 days": "0–30 يوماً"
 }
