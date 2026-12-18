@@ -830,5 +830,8 @@
   "One unit of": "وحدة واحدة من",
   "since": "منذ",
   "No exchange rates yet.": "لا توجد أسعار صرف بعد.",
-  "Read each row across: the first column is one unit, the other columns are what it is worth. Rates between two foreign currencies come from their rates against {base}.": "اقرأ كل صف أفقياً: العمود الأول وحدة واحدة، والأعمدة الأخرى قيمتها. الأسعار بين عملتين أجنبيتين محسوبة من سعر كل منهما مقابل {base}."
+  "Read each row across: the first column is one unit, the other columns are what it is worth. Rates between two foreign currencies come from their rates against {base}.": "اقرأ كل صف أفقياً: العمود الأول وحدة واحدة، والأعمدة الأخرى قيمتها. الأسعار بين عملتين أجنبيتين محسوبة من سعر كل منهما مقابل {base}.",
+  "Back": "رجوع",
+  "Choose a different task": "اختر عملية أخرى",
+  "All settings": "كل الإعدادات"
 }
