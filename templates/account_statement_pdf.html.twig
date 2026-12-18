@@ -1,6 +1,7 @@
 {# The downloadable PDF copy of an account statement, laid out like the A4 printout. mPDF reads only simple CSS, so the layout uses tables. #}
 {% import 'statement_macros.html.twig' as m %}
-{% set cashBook=account.group in ['Bank','Safe'] %}{% set inLabel=(cashBook?'Money in':'Debit')|ui %}{% set outLabel=(cashBook?'Money out':'Credit')|ui %}
+{% set cashBook=account.group in ['Bank','Safe'] %}{% set customer=account.group=='Customer' %}{% set inLabel=(cashBook?'Money in':(customer?'Charges':'Debit'))|ui %}{% set outLabel=(cashBook?'Money out':(customer?'Payments':'Credit'))|ui %}
+{% macro bal(item, customer) %}{% import 'statement_macros.html.twig' as m %}{{ customer ? m.customer_balance(item) : m.balance(item) }}{% endmacro %}{% import _self as s %}
 {% set start=rtl?'right':'left' %}{% set end=rtl?'left':'right' %}
 <html dir="{{ rtl?'rtl':'ltr' }}"><head><style>
 body{font-family:dejavusans;font-size:9pt;color:#334155;line-height:1.55}
@@ -23,6 +24,12 @@ body{font-family:dejavusans;font-size:9pt;color:#334155;line-height:1.55}
 .lines th{background:#85144b;color:#ffffff;font-size:7pt;font-weight:bold;text-align:{{ start }};padding:2mm}
 .lines td{padding:2mm;border-bottom:.5pt solid #e6e7e8;vertical-align:top;text-align:{{ start }}}
 .lines .num{text-align:{{ end }};white-space:nowrap;font-size:8pt}
+.lines td{padding:1.3mm 2mm;font-size:8pt}
+.lines .refs{font-size:7pt}
+.ageing{width:100%;margin:-3mm 0 5mm;border-collapse:collapse}
+.ageing td{padding:1.5mm 4mm;border:.5pt solid #e6e7e8;text-align:center;font-size:8.5pt}
+.ageing .label{margin-bottom:.5mm}
+.pay{margin-top:6mm;background:#f3f2ed;padding:3mm 4mm;font-size:8.5pt;color:#334155}
 .lines .closing td{background:#f3f2ed;font-weight:bold;font-size:8pt;white-space:nowrap;border-top:1pt solid #26282a;border-bottom:0}
 .what{color:#26282a}
 .note{margin-top:5mm;font-size:11pt;font-weight:bold;text-align:{{ end }}}
@@ -32,18 +39,20 @@ body{font-family:dejavusans;font-size:9pt;color:#334155;line-height:1.55}
 </style></head><body>
 <table class="brand"><tr><td style="width:45%"><img src="{{ logo }}" style="width:38mm"><div class="company"><span lang="ar" dir="rtl">وكالة ميد نايت للسفر و السياحة</span></div></td><td class="title">{{ 'Account statement'|ui }}</td></tr></table>
 <table class="meta"><tr>
-<td style="width:40%"><div class="label">{{ account.group|ui }}</div><strong>{{ account.name }}</strong></td>
-<td style="width:38%"><div class="label">{{ 'Statement period'|ui }}</div><bdi>{{ from }}</bdi> – <bdi>{{ to }}</bdi></td>
+<td style="width:40%"><div class="label">{{ account.group|ui }}</div><strong><bdi>{{ account.name }}</bdi></strong></td>
+<td style="width:38%"><div class="label">{{ 'Statement period'|ui }}</div>{{ m.day(from) }} – {{ m.day(to) }}</td>
 <td style="text-align:{{ end }}"><div class="label">{{ 'Account currency'|ui }}</div><bdi>{{ account.currency }}</bdi></td></tr></table>
 <table class="figures"><tr>
-<td><div class="label">{{ 'Opening balance'|ui }}</div><strong>{{ m.balance(statement.opening) }} <bdi>{{ account.currency }}</bdi></strong></td>
-<td style="text-align:{{ end }}"><div class="label">{{ 'Closing balance'|ui }}</div><strong class="closing-total">{{ m.balance(statement.closing) }} <bdi>{{ account.currency }}</bdi></strong></td></tr></table>
-<table class="lines" repeat_header="1"><thead><tr><th style="width:13%">{{ 'Date'|ui }}</th><th>{{ 'Details'|ui }}</th><th class="num" style="width:18%">{{ inLabel }}</th><th class="num" style="width:18%">{{ outLabel }}</th><th class="num" style="width:21%">{{ 'Balance'|ui }}</th></tr></thead><tbody>
-<tr><td><bdi>{{ from }}</bdi></td><td colspan="3">{{ 'Opening balance'|ui }}</td><td class="num">{{ m.balance(statement.opening) }}</td></tr>
-{% for line in statement.lines %}<tr><td><bdi>{{ line.day }}</bdi></td><td>{{ m.details(line,null) }}</td><td class="num">{{ m.amount(line.debit) }}</td><td class="num">{{ m.amount(line.credit) }}</td><td class="num">{{ m.balance(line.balance) }}</td></tr>
+<td><div class="label">{{ 'Opening balance'|ui }}</div><strong>{{ s.bal(statement.opening,customer) }} <bdi>{{ account.currency }}</bdi></strong></td>
+<td style="text-align:{{ end }}"><div class="label">{{ (customer and statement.closing_minor>0?'Amount due':'Closing balance')|ui }}</div><strong class="closing-total">{{ s.bal(statement.closing,customer) }} <bdi>{{ account.currency }}</bdi></strong></td></tr></table>
+{% if ageing %}<table class="ageing"><tr>{% for label,v in {'0–30 days':ageing[0],'31–60 days':ageing[1],'61–90 days':ageing[2],'Over 90 days':ageing[3]} %}<td><div class="label">{{ label|ui }}</div><bdi>{{ v }}</bdi></td>{% endfor %}</tr></table>{% endif %}
+<table class="lines" repeat_header="1"><thead><tr><th style="width:{{ rtl?15:12 }}%">{{ 'Date'|ui }}</th><th>{{ 'Details'|ui }}</th><th class="num" style="width:13%">{{ inLabel }}</th><th class="num" style="width:13%">{{ outLabel }}</th><th class="num" style="width:15%">{{ 'Balance'|ui }}</th></tr></thead><tbody>
+<tr><td>{{ m.day(from) }}</td><td colspan="3">{{ 'Opening balance'|ui }}</td><td class="num">{{ s.bal(statement.opening,customer) }}</td></tr>
+{% for line in statement.lines %}<tr><td>{{ m.day(line.day) }}</td><td>{{ m.details(line,null,true) }}</td><td class="num">{{ m.amount(line.debit) }}</td><td class="num">{{ m.amount(line.credit) }}</td><td class="num">{{ s.bal(line.balance,customer) }}</td></tr>
 {% else %}<tr><td colspan="5">{{ 'No activity in this period.'|ui }}</td></tr>{% endfor %}
-<tr class="closing"><td><bdi>{{ to }}</bdi></td><td>{{ 'Closing balance'|ui }}</td><td class="num"><bdi>{{ statement.debits }}</bdi></td><td class="num"><bdi>{{ statement.credits }}</bdi></td><td class="num">{{ m.balance(statement.closing) }}</td></tr>
+<tr class="closing"><td>{{ m.day(to) }}</td><td>{{ 'Closing balance'|ui }}</td><td class="num"><bdi>{{ statement.debits }}</bdi></td><td class="num"><bdi>{{ statement.credits }}</bdi></td><td class="num">{{ s.bal(statement.closing,customer) }}</td></tr>
 </tbody></table>
 {% if account.group in ['Customer','Supplier'] %}<div class="note">{{ m.closing_note(account,statement) }}</div>{% endif %}
-<div class="issued"><div class="thanks">{{ 'Thank you for travelling with Midnight Travel.'|ui }}</div><div class="co">{{ info.company }}</div>{% if profile.address|default('') or profile.contact|default('') %}<div>{{ [profile.address|default(''),profile.contact|default('')]|filter(v=>v)|join(' · ') }}</div>{% endif %}{{ 'Issued on'|ui }} <bdi>{{ today }}</bdi>{% if profile.registration|default('') %} · {{ 'Registration / tax number'|ui }} {{ profile.registration }}{% endif %}</div>
+{% if customer and profile.payment|default('') %}<div class="pay"><div class="label">{{ 'Payment details'|ui }}</div>{{ profile.payment|nl2br }}</div>{% endif %}
+<div class="issued"><div class="thanks">{{ 'Thank you for travelling with Midnight Travel.'|ui }}</div><div class="co">{{ info.company }}</div>{% if profile.address|default('') or profile.contact|default('') %}<div>{{ [profile.address|default(''),profile.contact|default('')]|filter(v=>v)|join(' · ') }}</div>{% endif %}{{ 'Issued on'|ui }} {{ m.day(today) }}{% if profile.registration|default('') %} · {{ 'Registration / tax number'|ui }} {{ profile.registration }}{% endif %}</div>
 </body></html>

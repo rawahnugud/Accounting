@@ -1,4 +1,5 @@
 {# The customer invoice PDF for a sale and the other passengers saved with it, laid out like the Midnight Travel invoice app: maroon title and table header, From and Bill to, totals at the end, a centred thank-you footer. mPDF reads only simple CSS, so the layout uses tables. #}
+{% import 'statement_macros.html.twig' as m %}
 {% set start=rtl?'right':'left' %}{% set end=rtl?'left':'right' %}
 <html dir="{{ rtl?'rtl':'ltr' }}"><head><style>
 body{font-family:dejavusans;font-size:9pt;color:#334155;line-height:1.55}
@@ -20,7 +21,12 @@ body{font-family:dejavusans;font-size:9pt;color:#334155;line-height:1.55}
 .lines tr.last td{border-bottom:.5pt solid #e2e8f0}
 .lines .num{text-align:{{ end }};white-space:nowrap}
 .totals{margin-top:4mm}
-.totals td{padding:1.5mm 0;vertical-align:middle}
+.status{margin-top:2mm;font-size:8pt;font-weight:bold;letter-spacing:.08em;text-align:{{ end }}}
+.paid{color:#15803d}
+.open{color:#85144b}
+.account{margin-top:2mm;color:#64748b;font-size:8pt;text-align:{{ end }}}
+.pay{margin-top:8mm;background:#f3f2ed;padding:3mm 4mm;font-size:8.5pt;color:#334155}
+.totals td{padding:1.5mm 0;vertical-align:bottom}
 .totals .k{color:#64748b;font-size:9pt;padding-{{ end }}:18mm}
 .totals .v{font-size:9.5pt;text-align:{{ end }}}
 .totals .grand .k,.totals .grand .v{color:#85144b;font-size:14pt;font-weight:bold}
@@ -33,17 +39,20 @@ body{font-family:dejavusans;font-size:9pt;color:#334155;line-height:1.55}
 <td style="width:55%"><img src="{{ logo }}" style="width:40mm"><div class="company"><span lang="ar" dir="rtl">وكالة ميد نايت للسفر و السياحة</span></div></td>
 <td style="text-align:{{ end }}"><div class="title">{{ 'Invoice'|ui }}</div>
 <table class="meta" align="{{ end }}"><tr><td class="k">{{ 'Invoice number'|ui }}</td><td class="v"><bdi>{{ number }}</bdi></td></tr>
-<tr><td class="k">{{ 'Date'|ui }}</td><td class="v"><bdi>{{ doc.day }}</bdi></td></tr>
+<tr><td class="k">{{ 'Date'|ui }}</td><td class="v">{{ m.day(doc.day) }}</td></tr>
 {% if doc.reference %}<tr><td class="k">{{ 'Reference'|ui }}</td><td class="v"><bdi>{{ doc.reference }}</bdi></td></tr>{% endif %}
-{% if lines[0].pnr|default('') %}<tr><td class="k">{{ 'Booking reference (PNR)'|ui }}</td><td class="v"><bdi>{{ lines[0].pnr }}</bdi></td></tr>{% endif %}</table></td>
+{% if lines[0].pnr|default('') %}<tr><td class="k">{{ 'Booking reference (PNR)'|ui }}</td><td class="v"><bdi>{{ lines[0].pnr }}</bdi></td></tr>{% endif %}</table>{% if due %}<div class="status {{ due.settled?'paid':'open' }}">{{ (due.settled?'PAID':'BALANCE DUE')|ui }}</div>{% endif %}</td>
 </tr></table>
 <table class="parties"><tr>
-<td style="width:50%"><div class="label">{{ 'Issued by'|ui }}</div><div class="who">{{ info.company }}</div>{% if profile.address|default('') %}<div class="muted">{{ profile.address }}</div>{% endif %}{% if profile.contact|default('') %}<div class="muted">{{ profile.contact|replace({' · ':'<br>'})|raw }}</div>{% endif %}{% if profile.registration|default('') %}<div class="muted">{{ 'Registration / tax number'|ui }}: {{ profile.registration }}</div>{% endif %}</td>
-<td><div class="label">{{ 'Bill to'|ui }}</div><div class="who">{{ customer.name }}</div></td>
+<td style="width:52%;padding-{{ end }}:8mm"><div class="label">{{ 'Issued by'|ui }}</div><div class="who"><bdi>{{ info.company }}</bdi></div>{% if profile.address|default('') %}<div class="muted">{{ profile.address }}</div>{% endif %}{% if profile.contact|default('') %}<div class="muted">{{ profile.contact|replace({' · ':'<br>'})|raw }}</div>{% endif %}{% if profile.registration|default('') %}<div class="muted">{{ 'Registration / tax number'|ui }}: {{ profile.registration }}</div>{% endif %}</td>
+<td style="width:48%"><div class="label">{{ 'Bill to'|ui }}</div><div class="who"><bdi>{{ customer.name }}</bdi></div></td>
 </tr></table>
 <table class="lines"><thead><tr><th style="width:5%">#</th><th>{{ 'Passenger name'|ui }}</th><th>{{ 'Service'|ui }}</th><th>{{ 'Ticket number'|ui }}</th><th>{{ 'Airline'|ui }} / {{ 'Route'|ui }}</th><th class="num">{{ 'Amount'|ui }}</th></tr></thead><tbody>
-{% for line in lines %}<tr{{ loop.last ? ' class="last"' }}><td>{{ loop.index }}</td><td><b>{{ line.passenger }}</b></td><td>{{ (line.service ?: 'Ticket')|ui }}</td><td><bdi>{{ line.ticket }}</bdi></td><td>{{ [line.airline|default(''),line.route|default('')]|filter(v=>v)|join(' · ') }}</td><td class="num"><bdi>{{ line.price }} {{ line.source }}</bdi></td></tr>{% endfor %}
+{% for line in lines %}<tr{{ loop.last ? ' class="last"' }}><td>{{ loop.index }}</td><td><b>{{ line.passenger }}</b></td><td>{{ (line.service ?: 'Ticket')|ui }}</td><td><bdi>{{ line.ticket }}</bdi></td><td>{{ line.airline|default('') }}{% if line.route|default('') %}{{ line.airline|default('') ? ' · ' }}<bdi>{{ line.route|replace({'-':'‑'}) }}</bdi>{% endif %}</td><td class="num"><bdi>{{ line.price }} {{ line.source }}</bdi></td></tr>{% endfor %}
 </tbody></table>
-<table class="totals" align="{{ end }}">{% for currency,total in totals %}<tr><td class="k">{{ 'Subtotal'|ui }}</td><td class="v"><bdi>{{ total }} {{ currency }}</bdi></td></tr><tr class="grand"><td class="k">{{ 'Total'|ui }}</td><td class="v"><bdi>{{ total }} {{ currency }}</bdi></td></tr>{% endfor %}</table>
-<div class="footer"><div class="thanks">{{ 'Thank you for travelling with Midnight Travel.'|ui }}</div><div class="co">{{ info.company }}</div>{% if profile.address|default('') or profile.contact|default('') %}<div>{{ [profile.address|default(''),profile.contact|default('')]|filter(v=>v)|join(' · ') }}</div>{% endif %}<div>{{ 'Issued on'|ui }} <bdi>{{ today }}</bdi></div></div>
+<table class="totals" align="{{ end }}">{% for currency,total in totals %}<tr><td class="k">{{ 'Total'|ui }}</td><td class="v" dir="ltr"><b>{{ total }} {{ currency }}</b></td></tr>{% endfor %}
+{% if due %}<tr><td class="k">{{ 'Paid'|ui }}</td><td class="v" dir="ltr">{{ due.paid }} {{ due.currency }}</td></tr><tr class="grand"><td class="k">{{ 'Balance due'|ui }}</td><td class="v" dir="ltr">{{ due.open }} {{ due.currency }}</td></tr>{% endif %}</table>
+<div style="clear:both"></div>{% if account.minor!=0 %}<div class="account">{{ (account.minor>0?'Total account balance due':'Account credit in your favour')|ui }}: <bdi>{{ account.amount }} {{ account.currency }}</bdi></div>{% endif %}
+{% if profile.payment|default('') %}<div class="pay"><div class="label">{{ 'Payment details'|ui }}</div>{{ profile.payment|nl2br }}</div>{% endif %}
+<div class="footer"><div class="thanks">{{ 'Thank you for travelling with Midnight Travel.'|ui }}</div><div class="co">{{ info.company }}</div>{% if profile.address|default('') or profile.contact|default('') %}<div>{{ [profile.address|default(''),profile.contact|default('')]|filter(v=>v)|join(' · ') }}</div>{% endif %}<div>{{ 'Issued on'|ui }} {{ m.day(today) }}</div></div>
 </body></html>
