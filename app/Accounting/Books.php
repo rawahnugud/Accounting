@@ -219,14 +219,17 @@ final class Books
         $line=function(array $account,int $native,int $report,string $rate) use (&$lines):void {
             $lines[]=['account'=>$account[0],'currency'=>$account[1],'native'=>$native,'base'=>$report,'rate'=>$rate];
         };
-        $pair=function(array $debit,array $credit,string $input,string $source) use ($day,$line):void {
+        $cross=[];
+        $pair=function(array $debit,array $credit,string $input,string $source) use ($day,$line,&$cross):void {
             $rate=$this->rate($source,$day);
             $minor=Amounts::parse($input,$rate['places']);
             $report=$this->convert($minor,$rate,true);
             if (!$minor || !$report) { throw new DomainException('Amount must round to a positive reporting amount.'); }
             foreach ([[$debit,1],[$credit,-1]] as [$account,$sign]) {
                 $target=$this->rate($account[1],$day);
-                $native=$account[1]===$source ? $minor : $this->convert($report,$target,false);
+                // An agreed rate between two foreign currencies charges the account exactly that rate, not a rounded trip through the reporting currency.
+                $native=$account[1]===$source ? $minor : (isset($cross[$source][$account[1]])
+                    ? Amounts::ratio($minor,$cross[$source][$account[1]][0]*10**$target['places'],$cross[$source][$account[1]][1]*10**$rate['places']) : $this->convert($report,$target,false));
                 if (!$native) { throw new DomainException('Amount rounds to zero in account currency.'); }
                 $line($account,$sign*$native,$sign*$report,$target['rate']);
             }
@@ -262,6 +265,23 @@ final class Books
             }
             $this->overrides[$currency]=Amounts::clean($override);
         };
+        // "1 AED = ? SDG": an agreed rate between two foreign currencies. The second currency's rate for this document follows from the first's.
+        $agreed=trim($f['pair'] ?? '');
+        $applyPair=function(string $from,string $to) use ($agreed,$base,$day,&$cross):void {
+            if ($agreed==='') { return; }
+            $scaled=Amounts::parse($agreed,6);
+            if ($from===$base || $to===$base || $from===$to || !$scaled || $scaled>1000000000000) {
+                throw new DomainException('Enter a positive agreed rate between two different foreign currencies.');
+            }
+            // Native amounts multiply by numerator/denominator, so both directions stay exact.
+            $cross[$from][$to]=[$scaled,1000000]; $cross[$to][$from]=[1000000,$scaled];
+            // Keep a rate that is already fixed for this document (an explicit override or a converted amount) and derive the other side from it.
+            if (isset($this->overrides[$to]) && !isset($this->overrides[$from])) {
+                $this->overrides[$from]=Amounts::format(Amounts::ratio(Amounts::parse($this->overrides[$to],6),1000000,$scaled),6);
+            } else {
+                $this->overrides[$to]=Amounts::format(Amounts::ratio(Amounts::parse($this->rate($from,$day)['rate'],6),$scaled,1000000),6);
+            }
+        };
         if (in_array($kind,['sale','reissue','refund'],true)) {
             // The rate covers whichever side is foreign: the price, the client account or the supplier account.
             $sides=[$source,$costSource];
@@ -284,6 +304,8 @@ final class Books
                 throw new DomainException('Converted amount and exchange rate disagree.');
             }
         }
+        // The pair follows the converted amount, which can fix the price currency's rate.
+        if (in_array($kind,['sale','reissue','refund'],true)) { $applyPair($source,$this->rows('SELECT currency FROM parties WHERE branch_id=? AND kind=? AND id=?',[$this->branch,'customer',$f['customer'] ?? 0])[0]['currency'] ?? $base); }
         $meta=['override_by'=>$this->overrides?$this->actor:null];
 
         $category=trim($f['category'] ?? '');
@@ -387,6 +409,12 @@ final class Books
             if ($kind==='transfer' || $kind==='balance_transfer') { $source=$accounts[1][1]; }
             foreach ($accounts as &$account) { if (in_array($account[0],['expense','equity'],true)) { $account[1]=$source; } } unset($account);
             $applyOverride($source!==$base ? $source : ($accounts[0][1]!==$base ? $accounts[0][1] : $accounts[1][1]));
+            // For a payment, the agreed rate reads from the account's currency to the bank or safe's: 1 AED owed = ? SDG paid.
+            if ($agreed!=='') {
+                $cashSide=str_starts_with($accounts[0][0],'cash:') ? 0 : 1;
+                if (!str_starts_with($accounts[$cashSide][0],'cash:') || str_starts_with($accounts[1-$cashSide][0],'cash:')) { throw new DomainException('Enter a positive agreed rate between two different foreign currencies.'); }
+                $applyPair($accounts[1-$cashSide][1],$accounts[$cashSide][1]);
+            }
             $pair($accounts[0],$accounts[1],$amount,$source);
             $meta['source']=$source;
             $meta['source_rate']=$this->rate($source,$day)['rate'];
@@ -476,6 +504,7 @@ final class Books
         }
         $meta['override_by']=$this->overrides?$this->actor:null;
         if ($this->overrides && $override!=='') { $meta['override']=Amounts::clean($override); }
+        if ($cross) { $meta['pair']=Amounts::clean($agreed); }
         if (!$lines || array_sum(array_column($lines,'base'))!==0) { throw new DomainException('Unbalanced document.'); }
         if ($preview) { return ['id'=>null,'lines'=>$lines]; }
         if ($guard && $this->overdraws($lines,$day)) { throw new DomainException('This now leaves the bank or safe below zero. Save it again to send it for approval.'); }

@@ -232,7 +232,10 @@ with tempfile.TemporaryDirectory() as temp:
         call("/settings",dict(_token=token,action="rate",branch=1,currency="GBP",rate="٢٬٥٠٠",day="2026-02-01"))
         assert conn.execute("SELECT rate FROM rates WHERE currency='GBP' AND effective='2026-02-01'").fetchone()==("2500",)
         # The rate form names the pair and shows cross rates between foreign currencies, read through USD.
-        call("/settings",dict(_token=token,action="rate",branch=1,currency="SDG",rate="2500",day="2026-02-01"))
+        call("/settings",dict(_token=token,action="rate",branch=1,currency="SDG",rate="25",day="2026-02-01"))
+        # A second rate on the same date corrects the first instead of failing as a duplicate.
+        assert "Saved." in call("/settings",dict(_token=token,action="rate",branch=1,currency="SDG",rate="2500",day="2026-02-01"))
+        assert conn.execute("SELECT rate FROM rates WHERE currency='SDG' AND effective='2026-02-01'").fetchall()==[("2500",)]
         rates=call("/settings?setup=rate")
         assert "one USD buys" in rates and "Current rates" in rates and "<bdi>1 GBP</bdi>" in rates and "= SDG" in rates
         assert "<bdi>2,000</bdi>" in rates and "<bdi>1.25</bdi>" in rates and "<bdi>0.8</bdi>" in rates  # 1 USD = 2,000 GBP; 1 GBP = 1.25 SDG; 1 SDG = 0.8 GBP
