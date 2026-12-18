@@ -32,7 +32,7 @@ final class AccountStatement
             GROUP BY 1,2 ORDER BY 1,substr(document,1,1),CAST(substr(document,3) AS INTEGER)");
         $query->execute(['branch'=>$branch,'account'=>$account,'currency'=>$currency,'start'=>$from,'end'=>$to]);
         $opening=$debits=$credits=$balance=0;
-        $lines=[];
+        $lines=$months=[];
         $format=static fn(int $value):string=>Amounts::display($value,$precision);
         $signed=static fn(int $value):array=>['amount'=>$format(abs($value)), 'side'=>$value>0?'Dr':($value<0?'Cr':'')];
         foreach ($query as $row) {
@@ -40,6 +40,10 @@ final class AccountStatement
             $balance += $debit-$credit;
             if ($row['day']==='') { $opening=$balance; continue; }
             $debits+=$debit; $credits+=$credit;
+            // Each month's totals and closing balance head its group on the screen.
+            $month=&$months[substr($row['day'],0,7)];
+            $month=['debit'=>($month['debit'] ?? 0)+$debit,'credit'=>($month['credit'] ?? 0)+$credit,'balance'=>$balance,'count'=>($month['count'] ?? 0)+1];
+            unset($month);
             $details=json_decode($row['details'] ?? '{}',true) ?: [];
             // A receipt or payment linked to a sale shows that sale's PNR and ticket when it has none of its own.
             $related=json_decode($row['related_details'] ?? '{}',true) ?: [];
@@ -51,7 +55,8 @@ final class AccountStatement
                 'note'=>$details['note'] ?? '',
                 'debit'=>$format($debit),'credit'=>$format($credit),'balance'=>$signed($balance)];
         }
-        return ['lines'=>$lines,'opening'=>$signed($opening),'closing'=>$signed($balance),
+        $months=array_map(static fn(array $m):array=>['debit'=>$format($m['debit']),'credit'=>$format($m['credit']),'balance'=>$signed($m['balance']),'count'=>$m['count']],$months);
+        return ['lines'=>$lines,'months'=>$months,'opening'=>$signed($opening),'closing'=>$signed($balance),
             'closing_minor'=>$balance,'debits'=>$format($debits),'credits'=>$format($credits)];
     }
 }

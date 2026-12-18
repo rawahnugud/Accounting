@@ -64,10 +64,12 @@
 {% set cashBook=account.group in ['Bank','Safe'] %}{% set inLabel=(cashBook?'Money in':'Debit')|ui %}{% set outLabel=(cashBook?'Money out':'Credit')|ui %}
 <div class="scroll"><table class="statement-table"><thead><tr><th>{{ 'Date'|ui }}</th><th>{{ 'Details'|ui }}</th><th class="num">{{ inLabel }}</th><th class="num">{{ outLabel }}</th><th class="num">{{ 'Balance'|ui }}</th>{% if info.role!='viewer' %}<th class="no-print"></th>{% endif %}</tr></thead><tbody>
 {% set edit=info.role!='viewer' %}
-<tr><td><bdi>{{ from }}</bdi></td><td colspan="3" class="label">{{ 'Opening balance'|ui }}</td><td class="num">{{ m.balance(statement.opening) }}</td>{% if edit %}<td class="no-print"></td>{% endif %}</tr>
-{% for line in statement.lines %}<tr data-line><td><bdi>{{ line.day }}</bdi></td><td class="details">{{ m.details(line,line.doc?path('office',{branch:branch,section:'d',doc:line.doc,back:here}):null) }}</td><td class="num" data-label="{{ inLabel }}">{{ m.amount(line.debit) }}</td><td class="num" data-label="{{ outLabel }}">{{ m.amount(line.credit) }}</td><td class="num" data-label="{{ 'Balance'|ui }}">{{ m.balance(line.balance) }}</td>{% if edit %}<td class="no-print">{% if line.doc %}{{ include('row_actions.html.twig',{id:line.doc}) }}{% endif %}</td>{% endif %}</tr>
-{% else %}<tr><td colspan="{{ edit?6:5 }}" class="label">{{ 'No activity in this period.'|ui }}</td></tr>{% endfor %}
-<tr id="no-match" hidden><td colspan="{{ edit?6:5 }}" class="label">{{ 'No lines match your search.'|ui }}</td></tr>
+<tr><td><bdi>{{ from }}</bdi></td><td colspan="3" class="label">{{ 'Opening balance'|ui }}</td><td class="num">{{ m.balance(statement.opening) }}</td>{% if edit %}<td class="no-print"></td>{% endif %}</tr></tbody>
+{# Each month is its own group under a heading row with its totals; on screen, a click on the heading folds or opens the month. #}
+{% set shown='' %}{% for line in statement.lines %}{% set month=line.day|slice(0,7) %}{% if month!=shown %}{% set t=statement.months[month] %}{% if shown %}</tbody>{% endif %}{% set shown=month %}<tbody class="month"><tr class="month-head no-print"><td><button type="button" class="month-toggle" aria-expanded="true"><bdi>{{ month }}</bdi></button></td><td class="count">{{ t.count }} {{ 'entries'|ui }}</td><td class="num" data-label="{{ inLabel }}">{{ m.amount(t.debit) }}</td><td class="num" data-label="{{ outLabel }}">{{ m.amount(t.credit) }}</td><td class="num" data-label="{{ 'Balance'|ui }}">{{ m.balance(t.balance) }}</td>{% if edit %}<td></td>{% endif %}</tr>{% endif %}
+<tr data-line><td><bdi>{{ line.day }}</bdi></td><td class="details"><div class="line">{{ m.details(line,line.doc?path('office',{branch:branch,section:'d',doc:line.doc,back:here}):null) }}</div></td><td class="num" data-label="{{ inLabel }}">{{ m.amount(line.debit) }}</td><td class="num" data-label="{{ outLabel }}">{{ m.amount(line.credit) }}</td><td class="num" data-label="{{ 'Balance'|ui }}">{{ m.balance(line.balance) }}</td>{% if edit %}<td class="no-print">{% if line.doc %}{{ include('row_actions.html.twig',{id:line.doc}) }}{% endif %}</td>{% endif %}</tr>{% if loop.last %}</tbody>{% endif %}
+{% else %}<tbody><tr><td colspan="{{ edit?6:5 }}" class="label">{{ 'No activity in this period.'|ui }}</td></tr></tbody>{% endfor %}
+<tbody><tr id="no-match" hidden><td colspan="{{ edit?6:5 }}" class="label">{{ 'No lines match your search.'|ui }}</td></tr>
 <tr class="closing"><td><bdi>{{ to }}</bdi></td><th>{{ 'Closing balance'|ui }}</th><td class="num" data-label="{{ inLabel }}"><bdi>{{ statement.debits }}</bdi></td><td class="num" data-label="{{ outLabel }}"><bdi>{{ statement.credits }}</bdi></td><td class="num" data-label="{{ 'Balance'|ui }}">{{ m.balance(statement.closing) }}</td>{% if edit %}<td class="no-print"></td>{% endif %}</tr></tbody></table></div>
 {% if account.group in ['Customer','Supplier'] %}<p class="balance-note">{{ m.closing_note(account,statement) }}</p>{% endif %}
 <footer class="print-foot"><p class="thanks print-only">{{ 'Thank you for travelling with Midnight Travel.'|ui }}</p><p class="company print-only">{{ info.company }}</p>{% if profile.address|default('') or profile.contact|default('') %}<p class="contact print-only">{{ [profile.address|default(''),profile.contact|default('')]|filter(v=>v)|join(' · ') }}</p>{% endif %}<p class="contact">{{ 'Issued on'|ui }} <bdi>{{ today }}</bdi>{% if profile.registration|default('') %} · {{ 'Registration / tax number'|ui }} {{ profile.registration }}{% endif %}</p></footer>
@@ -82,8 +84,21 @@
    let shown=0;
    rows.forEach(row=>{const hit=row.textContent.toLocaleLowerCase().replace(/,/g,'').includes(term);row.hidden=!hit;shown+=hit;});
    none.hidden=shown>0;
+   document.querySelector('.statement-table').classList.toggle('searching',term!=='');
  });
 })();
+// Past months start folded so the latest month is in view; print and search always show every line.
+document.querySelectorAll('.statement-table tbody.month').forEach((group,i,all)=>{
+ const button=group.querySelector('.month-toggle');
+ const fold=closed=>{group.classList.toggle('folded',closed);button.setAttribute('aria-expanded',String(!closed));};
+ fold(i<all.length-1);
+ group.querySelector('.month-head').addEventListener('click',()=>fold(!group.classList.contains('folded')));
+});
+// Column headings stick just under the top bar, whose height changes with the screen width.
+const stick=()=>{let top=0;document.querySelectorAll('.topbar,.sidebar').forEach(bar=>{if(getComputedStyle(bar).position==='sticky'&&bar.offsetWidth>innerWidth/2)top=Math.max(top,bar.offsetHeight);});document.querySelector('.statement-table').style.setProperty('--sticky-top',top+'px');};
+stick(); addEventListener('resize',stick);
+// A tap on a shortened description shows it in full.
+document.querySelectorAll('.statement-table td.details').forEach(cell=>cell.addEventListener('click',event=>{if(!event.target.closest('a'))cell.classList.toggle('open');}));
 </script>
 {% endif %}
 {% endblock %}
