@@ -853,3 +853,4 @@ input:not([type]),input[type=text],input[type=search],textarea{unicode-bidi:plai
   .bars { gap:.5rem; height:11rem; padding:0 .8rem }
 }
 @media screen { .banks .tiles strong.negative { color:#c0392b } }
+.rate-pair{display:block;font-weight:600;margin-top:.35rem}.rate-pair:empty{display:none}.rate-hint{display:block;font-weight:400;font-size:.8rem;margin-top:.3rem}
