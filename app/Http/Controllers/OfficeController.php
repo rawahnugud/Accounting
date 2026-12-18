@@ -179,7 +179,30 @@ final class OfficeController extends AbstractController
             'obligations'=>$this->rows("SELECT d.id,d.reference,b.name FROM documents d JOIN branches b ON b.id=d.branch_id WHERE kind IN ('liability','loan') AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id)"),
             'banks'=>$this->rows('SELECT a.*,b.name AS branch FROM cash_accounts a JOIN branches b ON b.id=a.branch_id'),
             'limits'=>$this->rows('SELECT c.name,c.reporting_currency,v.decimals,l.limit_minor FROM companies c JOIN currencies v ON v.code=c.reporting_currency LEFT JOIN approval_limits l ON l.company_id=c.id ORDER BY c.name'),
+            'rates'=>$this->latestRates(),
         ]);
+    }
+    /**
+     * Today's rate of each currency against its company's reporting currency, and every cross rate between them,
+     * so an admin can see what 1 AED is worth in SDG when both are set against USD.
+     */
+    private function latestRates(): array
+    {
+        $out=[];
+        foreach ($this->rows('SELECT c.name,c.reporting_currency AS base,r.currency,r.rate,r.effective FROM rates r JOIN branches b ON b.id=r.branch_id
+            JOIN companies c ON c.id=b.company_id WHERE r.effective<=? ORDER BY c.name,r.effective',[date('Y-m-d')]) as $r) {
+            $out[$r['name']]??=['base'=>$r['base'],'rates'=>[$r['base']=>['rate'=>'1','effective'=>'']]];
+            $out[$r['name']]['rates'][$r['currency']]=['rate'=>$r['rate'],'effective'=>$r['effective']];
+        }
+        $show=fn(float $v):string=>rtrim(rtrim(number_format($v,$v>=1?4:6,'.',','),'0'),'.');
+        foreach ($out as &$company) {
+            ksort($company['rates']);
+            $company['rates']=[$company['base']=>$company['rates'][$company['base']]]+$company['rates']; // reporting currency first
+            foreach ($company['rates'] as $from=>$a) {
+                foreach ($company['rates'] as $to=>$b) { $company['cross'][$from][$to]=$show((float)$b['rate']/(float)$a['rate']); }
+            }
+        }
+        return $out;
     }
     /** Who did what and when: every save, edit, delete, import, approval and settings change, newest first. */
     public function activity(Request $r): Response
