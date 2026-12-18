@@ -2,30 +2,31 @@
 {% set start=rtl?'right':'left' %}{% set end=rtl?'left':'right' %}
 <html dir="{{ rtl?'rtl':'ltr' }}"><head><style>
 body{font-family:dejavusanscondensed;font-size:9pt;color:#1e293b;line-height:1.45}
-.label{color:#94a3b8;font-size:6.5pt;text-transform:uppercase;letter-spacing:.08em;margin-bottom:1mm}
+.label{color:#64748b;font-size:7pt;font-weight:bold;text-transform:uppercase;letter-spacing:.08em;margin-bottom:1.5mm}
 .muted{color:#475569;font-size:8.5pt}
 .head{width:100%;border-bottom:.5pt solid #e2e8f0;margin-bottom:5mm}
 .head td{vertical-align:top;padding:0 0 4mm}
-.company{font-size:11pt;font-weight:bold;color:#0f172a;margin-top:2mm}
+.company{font-size:11pt;color:#85144b;margin-top:1.5mm}
 .title{color:#85144b;font-size:24pt;font-weight:bold;letter-spacing:.03em}
 .meta td{padding:.4mm 0;font-size:8.5pt}
-.meta .k{color:#94a3b8;font-size:6.5pt;text-transform:uppercase;letter-spacing:.05em;padding-{{ end }}:4mm}
+.meta .k{color:#64748b;font-size:6.5pt;text-transform:uppercase;letter-spacing:.05em;padding-{{ end }}:4mm}
 .meta .v{text-align:{{ end }};font-weight:bold;color:#1e293b}
 .parties{width:100%;margin-bottom:6mm}
 .parties td{vertical-align:top;padding:0}
 .who{font-size:10.5pt;font-weight:bold;color:#0f172a}
 .lines{width:100%;border-collapse:collapse}
 .lines th{background:#85144b;color:#ffffff;font-size:7pt;font-weight:bold;text-transform:uppercase;letter-spacing:.05em;text-align:{{ start }};padding:2mm 2.5mm}
-.lines td{padding:2.5mm;border-bottom:.5pt solid #f1f5f9;vertical-align:top;text-align:{{ start }}}
+.lines td{padding:2.2mm 2.5mm;font-size:9.5pt;border-bottom:.5pt solid #dce1e8;vertical-align:top;text-align:{{ start }}}
 .lines tr.last td{border-bottom:.5pt solid #e2e8f0}
 .lines .num{text-align:{{ end }};white-space:nowrap}
 .totals{margin-top:4mm}
 .totals td{padding:1.5mm 0;vertical-align:middle}
-.totals .k{color:#85144b;font-size:11pt;font-weight:bold;padding-{{ end }}:10mm}
-.totals .v{color:#85144b;font-size:13pt;font-weight:bold;text-align:{{ end }}}
+.totals .k{color:#64748b;font-size:9pt;padding-{{ end }}:18mm}
+.totals .v{font-size:9.5pt;text-align:{{ end }}}
+.totals .grand .k,.totals .grand .v{color:#85144b;font-size:14pt;font-weight:bold}
 .totals tr.grand td{border-top:.5pt solid #e2e8f0;padding-top:3mm}
-.footer{margin-top:14mm;padding-top:3mm;border-top:.5pt solid #f1f5f9;text-align:center;color:#94a3b8;font-size:7.5pt}
-.thanks{font-style:italic;color:#475569;font-size:9pt;margin-bottom:1mm}
+.footer{margin-top:10mm;padding-top:3mm;border-top:.5pt solid #f1f5f9;color:#64748b;font-size:7.5pt}
+.thanks{font-style:italic;color:#85144b;font-size:10pt;margin-bottom:1.5mm}
 .footer .co{font-weight:bold;color:#475569;font-size:8pt}
 </style></head><body>
 <table class="head"><tr>
@@ -43,6 +44,6 @@ body{font-family:dejavusanscondensed;font-size:9pt;color:#1e293b;line-height:1.4
 <table class="lines"><thead><tr><th style="width:5%">#</th><th>{{ 'Passenger name'|ui }}</th><th>{{ 'Service'|ui }}</th><th>{{ 'Ticket number'|ui }}</th><th>{{ 'Airline'|ui }} / {{ 'Route'|ui }}</th><th class="num">{{ 'Amount'|ui }}</th></tr></thead><tbody>
 {% for line in lines %}<tr{{ loop.last ? ' class="last"' }}><td>{{ loop.index }}</td><td><b>{{ line.passenger }}</b></td><td>{{ (line.service ?: 'Ticket')|ui }}</td><td><bdi>{{ line.ticket }}</bdi></td><td>{{ [line.airline|default(''),line.route|default('')]|filter(v=>v)|join(' · ') }}</td><td class="num"><bdi>{{ line.price }} {{ line.source }}</bdi></td></tr>{% endfor %}
 </tbody></table>
-<table class="totals" align="{{ end }}">{% for currency,total in totals %}<tr class="grand"><td class="k">{{ 'Total'|ui }}</td><td class="v"><bdi>{{ total }} {{ currency }}</bdi></td></tr>{% endfor %}</table>
-<div class="footer"><div class="thanks">{{ 'Thank you for travelling with Midnight Travel.'|ui }}</div><div class="co">{{ info.company }}</div>{% if profile.contact|default('') %}<div>{{ profile.contact }}</div>{% endif %}<div>{{ 'Issued on'|ui }} <bdi>{{ today }}</bdi></div></div>
+<table class="totals" align="{{ end }}">{% for currency,total in totals %}<tr><td class="k">{{ 'Subtotal'|ui }}</td><td class="v"><bdi>{{ total }} {{ currency }}</bdi></td></tr><tr class="grand"><td class="k">{{ 'Total'|ui }}</td><td class="v"><bdi>{{ total }} {{ currency }}</bdi></td></tr>{% endfor %}</table>
+<div class="footer"><div class="thanks">{{ 'Thank you for travelling with Midnight Travel.'|ui }}</div><div class="co">{{ info.company }}</div>{% if profile.address|default('') or profile.contact|default('') %}<div>{{ [profile.address|default(''),profile.contact|default('')]|filter(v=>v)|join(' · ') }}</div>{% endif %}<div>{{ 'Issued on'|ui }} <bdi>{{ today }}</bdi></div></div>
 </body></html>

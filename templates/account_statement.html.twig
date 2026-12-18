@@ -70,7 +70,7 @@
 <tr id="no-match" hidden><td colspan="{{ edit?6:5 }}" class="label">{{ 'No lines match your search.'|ui }}</td></tr>
 <tr class="closing"><td><bdi>{{ to }}</bdi></td><th>{{ 'Closing balance'|ui }}</th><td class="num" data-label="{{ inLabel }}"><bdi>{{ statement.debits }}</bdi></td><td class="num" data-label="{{ outLabel }}"><bdi>{{ statement.credits }}</bdi></td><td class="num" data-label="{{ 'Balance'|ui }}">{{ m.balance(statement.closing) }}</td>{% if edit %}<td class="no-print"></td>{% endif %}</tr></tbody></table></div>
 {% if account.group in ['Customer','Supplier'] %}<p class="balance-note">{{ m.closing_note(account,statement) }}</p>{% endif %}
-<footer><div class="print-only print-thanks">{{ 'Thank you for travelling with Midnight Travel.'|ui }}</div>{{ 'Issued on'|ui }} <bdi>{{ today }}</bdi>{% if profile.registration|default('') %} · {{ 'Registration / tax number'|ui }} {{ profile.registration }}{% endif %}</footer>
+<footer class="print-foot"><p class="thanks print-only">{{ 'Thank you for travelling with Midnight Travel.'|ui }}</p><p class="company print-only">{{ info.company }}</p>{% if profile.address|default('') or profile.contact|default('') %}<p class="contact print-only">{{ [profile.address|default(''),profile.contact|default('')]|filter(v=>v)|join(' · ') }}</p>{% endif %}<p class="contact">{{ 'Issued on'|ui }} <bdi>{{ today }}</bdi>{% if profile.registration|default('') %} · {{ 'Registration / tax number'|ui }} {{ profile.registration }}{% endif %}</p></footer>
 </article>
 <script>
 (() => {
