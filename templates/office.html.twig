@@ -9,6 +9,7 @@
 {% set kind=f.kind|default(app.request.query.get('task','')) %}
 {% set chosen=tasks[kind]|default('') %}
 {% set title=section=='dashboard'?'Dashboard':(section=='post'?(preview?'Review transaction':(chosen?:'Choose a task')):(doc?((types[doc.kind]|default(doc.kind))|ui)~' '~(doc.label ?: 'D-'~doc.id):'General ledger')) %}
+{% block print_meta %}{% if doc %}<dl class="print-only print-meta"><dt>{{ 'Date'|ui }}</dt><dd><bdi>{{ doc.day }}</bdi></dd><dt>{{ 'Recorded by'|ui }}</dt><dd>{{ doc.staff }}</dd>{% if doc.voided %}<dt>{{ 'Status'|ui }}</dt><dd class="deleted">{{ 'Deleted'|ui }}</dd>{% endif %}</dl>{% endif %}{% endblock %}
 {% block content %}
 {% set here=app.request.pathInfo~(app.request.queryString?'?'~app.request.queryString:'') %}
 {% if not doc %}<p class="context">{{ info.company }} <span>{{ info.view }}</span></p>{% endif %}
@@ -161,7 +162,6 @@ addEventListener('beforeprint',()=>document.querySelectorAll('.doc-accounting').
 document.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>open(b.dataset.open)));
 document.querySelectorAll('dialog [data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
 if(location.hash==='#change')open('change');})();</script>{% endif %}
-<footer class="print-only doc-footer"><div class="print-only print-thanks">{{ 'Thank you for travelling with Midnight Travel.'|ui }}</div>{{ 'Issued on'|ui }} <bdi>{{ today }}</bdi>{% if doc.registration %} · {{ 'Registration / tax number'|ui }} <bdi>{{ doc.registration }}</bdi>{% endif %}</footer>
 {% else %}<form method="get" class="card filter-bar"><div class="grid"><label>{{ 'From'|ui }}<input type="date" name="from" value="{{ app.request.query.get('from') }}"></label><label>{{ 'Through'|ui }}<input type="date" name="to" value="{{ app.request.query.get('to') }}"></label>
 <label>{{ 'Account or statement'|ui }}<select name="account"><option value="">{{ 'All accounts'|ui }}</option>{% for k,n in names %}<option value="{{ k }}" {{ app.request.query.get('account')==k?'selected' }}>{{ n }}</option>{% endfor %}</select></label>
 <label>{{ 'Ticket, PNR, airline, service or reference'|ui }}<input name="search" value="{{ app.request.query.get('search') }}"></label><label>{{ 'Staff'|ui }}<select name="user"><option value="">{{ 'All staff'|ui }}</option>{% for s in staff %}<option value="{{ s.id }}" {{ app.request.query.get('user')==s.id?'selected' }}>{{ s.name }}</option>{% endfor %}</select></label></div><button>{{ 'Apply filters'|ui }}</button></form><div class="actions"><button onclick="window.print()">{{ 'Print / save PDF'|ui }}</button><a href="{{ path('office',app.request.query.all|merge({branch:branch,section:'export',back:null})) }}">{{ 'Download CSV'|ui }}</a> <a href="{{ path('office',app.request.query.all|merge({branch:branch,section:'workbook',back:null})) }}">{{ 'Excel workbook'|ui }}</a></div>{% endif %}

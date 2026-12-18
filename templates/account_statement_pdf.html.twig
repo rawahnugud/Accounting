@@ -3,15 +3,15 @@
 {% set cashBook=account.group in ['Bank','Safe'] %}{% set inLabel=(cashBook?'Money in':'Debit')|ui %}{% set outLabel=(cashBook?'Money out':'Credit')|ui %}
 {% set start=rtl?'right':'left' %}{% set end=rtl?'left':'right' %}
 <html dir="{{ rtl?'rtl':'ltr' }}"><head><style>
-body{font-family:dejavusanscondensed;font-size:9pt;color:#26282a;line-height:1.45}
+body{font-family:dejavusans;font-size:9pt;color:#334155;line-height:1.55}
 .muted,small,.label{color:#6b6e72;font-size:7.5pt}
-.label{line-height:1.3;margin-bottom:1.2mm}
+.label{line-height:1.3;margin-bottom:1.2mm;color:#64748b;font-size:7pt;font-weight:bold;letter-spacing:.06em}
 .lines small{line-height:1.35}
-.brand{width:100%;border-bottom:1pt solid #85144b;margin-bottom:5mm}
+.brand{width:100%;border-bottom:.75pt solid #e2e8f0;margin-bottom:5mm}
 .brand td{vertical-align:top;padding:0 0 4mm}
 .brand td.title{vertical-align:top;padding-top:2mm}
-.title{color:#85144b;font-size:19pt;font-weight:bold;text-align:{{ end }}}
-.company{font-size:10.5pt;font-weight:bold;margin-top:2mm}
+.title{color:#85144b;font-size:19pt;white-space:nowrap;font-weight:bold;text-align:{{ end }}}
+.company{font-size:11pt;color:#85144b;margin-top:1.5mm}
 .meta{width:100%;margin-bottom:4mm}
 .meta td{vertical-align:top;padding:0}
 .meta strong{font-size:14pt}
@@ -20,16 +20,17 @@ body{font-family:dejavusanscondensed;font-size:9pt;color:#26282a;line-height:1.4
 .figures strong{font-size:12pt}
 .figures .closing-total{font-size:15pt;color:#681339}
 .lines{width:100%;border-collapse:collapse}
-.lines th{background:#85144b;color:#ffffff;font-size:7pt;font-weight:bold;text-transform:uppercase;letter-spacing:.05em;text-align:{{ start }};padding:2mm}
+.lines th{background:#85144b;color:#ffffff;font-size:7pt;font-weight:bold;text-align:{{ start }};padding:2mm}
 .lines td{padding:2mm;border-bottom:.5pt solid #e6e7e8;vertical-align:top;text-align:{{ start }}}
 .lines .num{text-align:{{ end }};white-space:nowrap;font-size:8pt}
 .lines .closing td{background:#f3f2ed;font-weight:bold;border-top:1pt solid #26282a;border-bottom:0}
 .what{color:#26282a}
 .note{margin-top:5mm;font-size:11pt;font-weight:bold;text-align:{{ end }}}
-.issued{margin-top:12mm;padding-top:3mm;border-top:.5pt solid #f1f5f9;font-size:7.5pt;color:#94a3b8;text-align:center}
-.thanks{font-style:italic;color:#475569;font-size:9pt;margin-bottom:1mm}
+.issued{margin-top:10mm;padding-top:3mm;border-top:.5pt solid #f1f5f9;font-size:7.5pt;color:#64748b}
+.thanks{font-style:italic;color:#85144b;font-size:10pt;margin-bottom:1.5mm}
+.issued .co{font-weight:bold;color:#475569;font-size:8pt}
 </style></head><body>
-<table class="brand"><tr><td style="width:55%"><img src="{{ logo }}" style="width:38mm"><div class="company">{{ info.company }}</div>{% if profile.address|default('') %}<div class="muted">{{ profile.address }}</div>{% endif %}{% if profile.contact|default('') %}<div class="muted">{{ profile.contact }}</div>{% endif %}</td><td class="title">{{ 'Account statement'|ui }}</td></tr></table>
+<table class="brand"><tr><td style="width:45%"><img src="{{ logo }}" style="width:38mm"><div class="company"><span lang="ar" dir="rtl">وكالة ميد نايت للسفر و السياحة</span></div></td><td class="title">{{ 'Account statement'|ui }}</td></tr></table>
 <table class="meta"><tr>
 <td style="width:40%"><div class="label">{{ account.group|ui }}</div><strong>{{ account.name }}</strong></td>
 <td style="width:38%"><div class="label">{{ 'Statement period'|ui }}</div><bdi>{{ from }}</bdi> – <bdi>{{ to }}</bdi></td>
@@ -44,5 +45,5 @@ body{font-family:dejavusanscondensed;font-size:9pt;color:#26282a;line-height:1.4
 <tr class="closing"><td><bdi>{{ to }}</bdi></td><td>{{ 'Closing balance'|ui }}</td><td class="num"><bdi>{{ statement.debits }}</bdi></td><td class="num"><bdi>{{ statement.credits }}</bdi></td><td class="num">{{ m.balance(statement.closing) }}</td></tr>
 </tbody></table>
 {% if account.group in ['Customer','Supplier'] %}<div class="note">{{ m.closing_note(account,statement) }}</div>{% endif %}
-<div class="issued"><div class="thanks">{{ 'Thank you for travelling with Midnight Travel.'|ui }}</div>{{ 'Issued on'|ui }} <bdi>{{ today }}</bdi>{% if profile.registration|default('') %} · {{ 'Registration / tax number'|ui }} {{ profile.registration }}{% endif %}</div>
+<div class="issued"><div class="thanks">{{ 'Thank you for travelling with Midnight Travel.'|ui }}</div><div class="co">{{ info.company }}</div>{% if profile.address|default('') or profile.contact|default('') %}<div>{{ [profile.address|default(''),profile.contact|default('')]|filter(v=>v)|join(' · ') }}</div>{% endif %}{{ 'Issued on'|ui }} <bdi>{{ today }}</bdi>{% if profile.registration|default('') %} · {{ 'Registration / tax number'|ui }} {{ profile.registration }}{% endif %}</div>
 </body></html>

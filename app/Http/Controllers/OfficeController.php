@@ -39,7 +39,7 @@ final class OfficeController extends AbstractController
         foreach ($totals as $c=>&$v) { $v=Amounts::display($v,$prec[$c] ?? 2); } unset($v);
         $profile=$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [];
         $rtl=$r->getLocale()==='ar';
-        $pdf=new \Mpdf\Mpdf(['format'=>'A4','margin_left'=>14,'margin_right'=>14,'margin_top'=>14,'margin_bottom'=>16,'default_font'=>'dejavusanscondensed',
+        $pdf=new \Mpdf\Mpdf(['format'=>'A4','margin_left'=>14,'margin_right'=>14,'margin_top'=>14,'margin_bottom'=>16,'default_font'=>'dejavusans',
             'autoScriptToLang'=>true,'autoLangToFont'=>true,'tempDir'=>$this->getParameter('kernel.cache_dir').'/mpdf']);
         $pdf->SetDirectionality($rtl?'rtl':'ltr');
         $number=$doc['label'] ?: 'D-'.$doc['id'];
@@ -768,7 +768,7 @@ final class OfficeController extends AbstractController
             // A real PDF file, so phones can save or share the statement without the print dialog. mPDF shapes Arabic and needs no browser.
             if ($query->get('download')==='pdf' && $statement) {
                 $rtl=$r->getLocale()==='ar';
-                $pdf=new \Mpdf\Mpdf(['format'=>'A4','margin_left'=>14,'margin_right'=>14,'margin_top'=>14,'margin_bottom'=>16,'default_font'=>'dejavusanscondensed',
+                $pdf=new \Mpdf\Mpdf(['format'=>'A4','margin_left'=>14,'margin_right'=>14,'margin_top'=>14,'margin_bottom'=>16,'default_font'=>'dejavusans',
                     'autoScriptToLang'=>true,'autoLangToFont'=>true,'tempDir'=>$this->getParameter('kernel.cache_dir').'/mpdf']);
                 $pdf->SetDirectionality($rtl?'rtl':'ltr');
                 $pdf->SetTitle($this->language->label('Account statement').' · '.$account['name']);

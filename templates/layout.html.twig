@@ -5,7 +5,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#85144b">
 <title>{{ title|ui }} · {{ 'Midnight Travel Accounting'|ui }}</title>
-<link rel="stylesheet" href="{{ app.request.basePath }}/assets/accounting.css?v=40">
+<link rel="stylesheet" href="{{ app.request.basePath }}/assets/accounting.css?v=43">
 <link rel="icon" href="{{ app.request.basePath }}/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="{{ app.request.basePath }}/assets/favicon.png"><link rel="apple-touch-icon" href="{{ app.request.basePath }}/assets/apple-touch-icon.png">
 <script>try{if(localStorage.getItem('theme')!=='dark')document.documentElement.dataset.theme='light'}catch(e){}</script>
 </head>
@@ -40,12 +40,13 @@
 <a lang="{{ code }}" hreflang="{{ code }}" href="?{{ app.request.query.all|merge({lang:code})|url_encode }}" {% if app.request.locale==code %}aria-current="true"{% endif %}>{{ label }}</a>
 {% endfor %}</nav></header>
 <main id="workspace" class="frame">
-{% if app.user %}<div class="document-brand print-only print-head"><img src="{{ app.request.basePath }}/assets/midnight-travel.png" alt="Midnight Travel"><div><strong>{{ info.company|default('') }}</strong>{% if profile.address|default('') %}<div>{{ profile.address }}</div>{% endif %}{% if profile.contact|default('') %}<div>{{ profile.contact }}</div>{% endif %}</div></div>{% endif %}
+{% if app.user %}<div class="document-brand print-only print-head"><img src="{{ app.request.basePath }}/assets/midnight-travel.png" alt="Midnight Travel"><div><strong><span lang="ar" dir="rtl">وكالة ميد نايت للسفر و السياحة</span></strong>{% if profile.address|default('') %}<div>{{ profile.address }}</div>{% endif %}{% if profile.contact|default('') %}<div>{{ profile.contact }}</div>{% endif %}</div></div>{% endif %}
 {% if not app.user %}<img class="login-logo" src="{{ app.request.basePath }}/assets/midnight-travel.png" alt="Midnight Travel">{% endif %}
-<div class="page-heading"><h1>{{ title|ui }}</h1></div>
+<div class="page-heading"><h1>{{ title|ui }}</h1>{% block print_meta %}{% endblock %}</div>
 {% for error in app.flashes('error') %}<p role="alert">{{ error|ui }}</p>{% endfor %}
 {% for message in app.flashes('message') %}<p role="status">{{ message|ui }}</p>{% endfor %}
 {% block content %}{% endblock %}
+{% if app.user %}<footer class="print-only print-foot"><p class="thanks">{{ 'Thank you for travelling with Midnight Travel.'|ui }}</p><p class="company">{{ info.company|default('') }}</p>{% if profile.address|default('') or profile.contact|default('') %}<p class="contact">{{ [profile.address|default(''),profile.contact|default('')]|filter(v=>v)|join(' · ') }}</p>{% endif %}<p class="contact">{{ 'Issued on'|ui }} <bdi>{{ 'now'|date('Y-m-d') }}</bdi>{% if profile.registration|default('') %} · {{ 'Registration / tax number'|ui }} <bdi>{{ profile.registration }}</bdi>{% endif %}</p></footer>{% endif %}
 </main></div>
 <script>
 // On phones, a table wider than its box gets .stack (one card per row, see the stylesheet) and each value is labelled with its column heading.
