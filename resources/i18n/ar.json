@@ -825,6 +825,12 @@
   "unpaid over 30 days": "غير مسدد منذ أكثر من 30 يومًا",
   "Unpaid sales and bills": "المبيعات والفواتير غير المسددة",
   "payments applied to the oldest first": "تُخصم الدفعات من الأقدم أولًا",
+  "Enter how many units of the chosen currency one {base} buys. Every rate is set against {base}: a sale in one currency paid in another converts through {base}, as the table of current rates shows.": "أدخل عدد وحدات العملة المختارة التي يساويها 1 {base}. كل الأسعار محددة مقابل {base}: البيع بعملة والدفع بعملة أخرى يُحوَّل عبر {base}، كما يوضح جدول الأسعار الحالية.",
+  "Current rates": "الأسعار الحالية",
+  "One unit of": "وحدة واحدة من",
+  "since": "منذ",
+  "No exchange rates yet.": "لا توجد أسعار صرف بعد.",
+  "Read each row across: the first column is one unit, the other columns are what it is worth. Rates between two foreign currencies come from their rates against {base}.": "اقرأ كل صف أفقياً: العمود الأول وحدة واحدة، والأعمدة الأخرى قيمتها. الأسعار بين عملتين أجنبيتين محسوبة من سعر كل منهما مقابل {base}.",
   "Back": "رجوع",
   "Choose a different task": "اختر عملية أخرى",
   "All settings": "كل الإعدادات"

@@ -861,3 +861,4 @@ input:not([type]),input[type=text],input[type=search],textarea{unicode-bidi:plai
   .doc-toolbar a.back-link { margin:0 }
   a.back-link:hover { border-color:var(--wine); background:var(--rose); color:var(--wine) }
 }
+.rate-pair{display:block;font-weight:600;margin-top:.35rem}.rate-pair:empty{display:none}.rate-hint{display:block;font-weight:400;font-size:.8rem;margin-top:.3rem}
