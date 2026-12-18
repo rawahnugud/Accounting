@@ -861,3 +861,7 @@ input:not([type]),input[type=text],input[type=search],textarea{unicode-bidi:plai
   .doc-toolbar a.back-link { margin:0 }
   a.back-link:hover { border-color:var(--wine); background:var(--rose); color:var(--wine) }
 }
+/* Extra passengers on one booking: one compact row each under the ticket details. */
+.passenger-row{grid-template-columns:minmax(0,2fr) minmax(0,2fr) minmax(0,1.2fr) minmax(0,1.2fr) auto;align-items:end;gap:1rem;margin-top:1rem;padding-top:1rem;border-top:1px dashed var(--line,#e6e7e8)}
+[data-add-passenger]{margin-top:1rem}
+@media(max-width:860px){.passenger-row{grid-template-columns:1fr 1fr}}

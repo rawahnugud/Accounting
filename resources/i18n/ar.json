@@ -827,5 +827,14 @@
   "payments applied to the oldest first": "تُخصم الدفعات من الأقدم أولًا",
   "Back": "رجوع",
   "Choose a different task": "اختر عملية أخرى",
-  "All settings": "كل الإعدادات"
+  "All settings": "كل الإعدادات",
+  "Customer invoice": "فاتورة العميل",
+  "Invoice": "فاتورة",
+  "Bill to": "فاتورة إلى",
+  "Invoice number": "رقم الفاتورة",
+  "Customer balance": "رصيد العميل",
+  "Customer credit": "رصيد دائن للعميل",
+  "Add passenger on this booking": "إضافة مسافر على هذا الحجز",
+  "Same as first": "مثل الأول",
+  "Remove": "إزالة"
 }

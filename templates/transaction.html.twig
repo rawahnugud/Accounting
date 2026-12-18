@@ -58,6 +58,12 @@
 <datalist id="documents">{% if openFor %}{% for o in aging|filter(o=>o.account starts with openFor[0] and o.kind in openFor[1]) %}<option value="{{ o.id }}" data-account="{{ o.account|split(':')|last }}" data-currency="{{ o.currency }}" data-amount="{{ o.amount|trim('-','left') }}">D-{{ o.id }} · {{ names[o.account]|default(o.account) }} · {{ o.reference }} · {{ 'Outstanding'|ui }} {{ o.amount }} {{ o.currency }}</option>{% endfor %}{% else %}{% for d in recentDocs %}{% if kind in ['reissue','refund'] %}<option value="{{ d.id }}" data-account="{{ d.customer }}">D-{{ d.id }} · {{ d.passenger }} · {{ d.ticket }} · {{ d.day }}</option>{% else %}<option value="{{ d.id }}">D-{{ d.id }} · {{ d.reference }} · {{ d.day }}</option>{% endif %}{% endfor %}{% endif %}</datalist>
 {% if kind not in ['reverse','reissue','refund'] %}<small>{{ 'Choose an invoice to reduce its outstanding balance, or leave blank for a payment on account.'|ui }}</small>{% endif %}</label>{% endif %}
 </div>
+{% if kind=='sale' and not f.amend|default(0) %}
+{# More passengers on the same booking: each row saves as its own sale under one reference and one invoice. #}
+<div data-passengers>{% for i in 2..99 %}{% if f['passenger'~i]|default('') %}{{ include('passenger_row.html.twig') }}{% endif %}{% endfor %}</div>
+<template id="passenger-row">{{ include('passenger_row.html.twig',{i:'N'}) }}</template>
+<button type="button" class="secondary" data-add-passenger>+ {{ 'Add passenger on this booking'|ui }}</button>
+{% endif %}
 {% if travel %}<div class="grid"><label data-rate>{{ 'Exchange rate'|ui }} ({{ 'units per 1'|ui }} <bdi>{{ info.base }}</bdi>) {{ '(optional)'|ui }}<input name="override" inputmode="decimal" value="{{ f.override|default('') }}"><small>{{ 'Enter the agreed rate when the price, the client account or the supplier account use different currencies. Leave blank to use the saved rate.'|ui }}</small></label>
 <label data-rate>{{ 'Converted amount in'|ui }} <bdi>{{ info.base }}</bdi> {{ '(optional)'|ui }}<input name="converted" inputmode="decimal" value="{{ f.converted|default('') }}"></label></div>{% endif %}
 {% if kind=='payroll' %}<div class="grid">{% for k,label in {allowance:'Allowances',deduction:'Deductions'} %}<label>{{ (label)|ui }} {{ '(optional)'|ui }}<input name="{{ k }}" inputmode="decimal" value="{{ f[k]|default('') }}"></label>{% endfor %}</div>{% endif %}
@@ -120,8 +126,15 @@ document.querySelectorAll('.task-form select[name=customer],.task-form select[na
     const money=(v,c)=>v.toLocaleString('en-US',{minimumFractionDigits:prec[c] ?? 2,maximumFractionDigits:prec[c] ?? 2})+(c ? ' '+c : '');
     const sum=(key,text,negative)=>{ const dd=form.querySelector('[data-sum='+key+']'); if (dd) { dd.textContent=text; dd.classList.toggle('negative',!!negative); } };
     function summarise() {
-        const amount=number(el.amount && el.amount.value), currency=el.currency ? el.currency.value : (currencyOf(el.from ? 'from' : 'cash') || '');
-        const cost=number(el.cost && el.cost.value), costCurrency=el.cost_currency ? el.cost_currency.value : currency;
+        let amount=number(el.amount && el.amount.value); const currency=el.currency ? el.currency.value : (currencyOf(el.from ? 'from' : 'cash') || '');
+        let cost=number(el.cost && el.cost.value), costCurrency=el.cost_currency ? el.cost_currency.value : currency;
+        // Extra passengers add their own price and cost, or repeat the first passenger's when left blank.
+        const firstAmount=amount, firstCost=cost;
+        form.querySelectorAll('[data-passengers] .passenger-row').forEach(function(row) {
+            const [a,c]=[...row.querySelectorAll('input[inputmode]')].map(i=>i.value.trim() ? number(i.value) : null);
+            if (amount!==null) { amount+=a ?? firstAmount; }
+            if (cost!==null || c!==null) { cost=(cost || 0)+(c ?? firstCost ?? 0); }
+        });
         sum('amount',amount===null ? '—' : money(amount,currency));
         sum('cost',cost===null ? '—' : '− '+money(cost,costCurrency));
         if (amount===null) { sum('profit','—'); }
@@ -143,6 +156,21 @@ document.querySelectorAll('[data-new-account]').forEach(function(row) {
 const sale=document.querySelector('.task-form');
 function checkSupplier(){sale.elements.supplier.required=Number(sale.elements.cost.value)>0;}
 sale.elements.cost.addEventListener('input',checkSupplier);checkSupplier();
+// Add passenger copies an empty row numbered after the last one; the server saves one sale per row.
+const passengers=sale.querySelector('[data-passengers]');
+if (passengers) {
+    sale.querySelector('[data-add-passenger]').addEventListener('click',function() {
+        let n=2; while (sale.elements['passenger'+n]) { n++; }
+        const row=document.getElementById('passenger-row').content.firstElementChild.cloneNode(true);
+        row.querySelectorAll('input').forEach(i=>{ i.name=i.name.replace(/N$/,n); });
+        row.querySelector('bdi').textContent=n;
+        passengers.append(row); row.querySelector('input').focus();
+    });
+    passengers.addEventListener('click',function(e) {
+        const button=e.target.closest('[data-remove-passenger]');
+        if (button) { button.closest('.passenger-row').remove(); sale.dispatchEvent(new Event('input')); }
+    });
+}
 </script>
 {% endif %}
 {% endif %}

@@ -1,0 +1,31 @@
+{# The customer invoice PDF for a sale and the other passengers saved with it. mPDF reads only simple CSS, so the layout uses tables, like the statement PDF. #}
+{% set start=rtl?'right':'left' %}{% set end=rtl?'left':'right' %}
+<html dir="{{ rtl?'rtl':'ltr' }}"><head><style>
+body{font-family:dejavusanscondensed;font-size:9pt;color:#26282a;line-height:1.45}
+.muted,.label{color:#6b6e72;font-size:7.5pt}
+.label{line-height:1.3;margin-bottom:1.2mm}
+.brand{width:100%;border-bottom:1pt solid #85144b;margin-bottom:5mm}
+.brand td{vertical-align:top;padding:0 0 4mm}
+.title{color:#85144b;font-size:19pt;font-weight:bold;text-align:{{ end }};padding-top:2mm}
+.company{font-size:10.5pt;font-weight:bold;margin-top:2mm}
+.meta{width:100%;margin-bottom:5mm}
+.meta td{vertical-align:top;padding:0}
+.meta strong{font-size:12pt}
+.lines{width:100%;border-collapse:collapse}
+.lines th{background:#f3f2ed;font-size:8pt;font-weight:bold;text-align:{{ start }};padding:2.2mm 2mm;border-bottom:1pt solid #26282a}
+.lines td{padding:2mm;border-bottom:.5pt solid #e6e7e8;vertical-align:top;text-align:{{ start }}}
+.lines .num{text-align:{{ end }};white-space:nowrap}
+.lines .total td{background:#f3f2ed;font-weight:bold;font-size:11pt;border-top:1pt solid #26282a;border-bottom:0;color:#681339}
+.issued{margin-top:8mm;padding-top:2.5mm;border-top:.5pt solid #d6d7d9;font-size:7.5pt;color:#6b6e72}
+</style></head><body>
+<table class="brand"><tr><td style="width:55%"><img src="{{ logo }}" style="width:38mm"><div class="company">{{ info.company }}</div>{% if profile.address|default('') %}<div class="muted">{{ profile.address }}</div>{% endif %}{% if profile.contact|default('') %}<div class="muted">{{ profile.contact }}</div>{% endif %}</td><td class="title">{{ 'Invoice'|ui }}</td></tr></table>
+<table class="meta"><tr>
+<td style="width:40%"><div class="label">{{ 'Bill to'|ui }}</div><strong>{{ customer.name }}</strong></td>
+<td style="width:30%"><div class="label">{{ 'Invoice number'|ui }}</div><bdi>{{ number }}</bdi><div class="label" style="margin-top:2mm">{{ 'Reference'|ui }}</div><bdi>{{ doc.reference }}</bdi></td>
+<td style="text-align:{{ end }}"><div class="label">{{ 'Date'|ui }}</div><bdi>{{ doc.day }}</bdi>{% if lines[0].pnr|default('') %}<div class="label" style="margin-top:2mm">{{ 'Booking reference (PNR)'|ui }}</div><bdi>{{ lines[0].pnr }}</bdi>{% endif %}</td></tr></table>
+<table class="lines"><thead><tr><th style="width:5%">#</th><th>{{ 'Passenger name'|ui }}</th><th>{{ 'Service'|ui }}</th><th>{{ 'Ticket number'|ui }}</th><th>{{ 'Airline'|ui }} / {{ 'Route'|ui }}</th><th class="num">{{ 'Amount'|ui }}</th></tr></thead><tbody>
+{% for line in lines %}<tr><td>{{ loop.index }}</td><td>{{ line.passenger }}</td><td>{{ (line.service ?: 'Ticket')|ui }}</td><td><bdi>{{ line.ticket }}</bdi></td><td>{{ [line.airline|default(''),line.route|default('')]|filter(v=>v)|join(' · ') }}</td><td class="num"><bdi>{{ line.price }} {{ line.source }}</bdi></td></tr>{% endfor %}
+{% for currency,total in totals %}<tr class="total"><td colspan="5">{{ 'Total'|ui }}</td><td class="num"><bdi>{{ total }} {{ currency }}</bdi></td></tr>{% endfor %}
+</tbody></table>
+<div class="issued">{{ 'Issued on'|ui }} <bdi>{{ today }}</bdi>{% if profile.registration|default('') %} · {{ 'Registration / tax number'|ui }} {{ profile.registration }}{% endif %}</div>
+</body></html>

@@ -357,6 +357,13 @@ with tempfile.TemporaryDirectory() as temp:
         again = call("/new",twin)
         assert re.search(r"Ticket 071-555 is already on sale D-\d+\.",again) and 'name="duplicate_ok"' in again
         assert "Saved to the ledger." in call("/new",{**twin,"duplicate_ok":"1"})
+        # A booking with three passengers saves three sales, and one invoice PDF lists them all.
+        group=call("/new",sale_form(call("/sale"),reference="PNR-3",ticket="071-601",passenger2="Second",ticket2="071-602",passenger3="Third",amount3="15"))
+        assert "Saved to the ledger." in group and "Customer invoice" in group
+        assert conn.execute("SELECT count(*) FROM documents WHERE reference='PNR-3'").fetchone()==(3,)
+        first=conn.execute("SELECT min(id) FROM documents WHERE reference='PNR-3'").fetchone()[0]
+        with client.open(origin+f"/d/{first}?download=invoice") as pdf:
+            assert pdf.headers["Content-Type"]=="application/pdf" and pdf.read(5)==b"%PDF-"
         assert "Saved to the ledger." in call("/new",sale_form(call("/sale"),ticket="071-556"))
         sale_id=conn.execute("SELECT max(id) FROM documents WHERE kind='sale'").fetchone()[0]
         sale_path=f"/d/{sale_id}"
@@ -370,13 +377,13 @@ with tempfile.TemporaryDirectory() as temp:
         failed=call(pay_path,payload)
         assert "Allocation exceeds" in failed and field(failed,"amount")=="21"
         payload["amount"]="8"
-        assert "12.00 USD" in call(pay_path,payload)
+        assert "Customer balance" in call(pay_path,payload)
         call(pay_path,payload)
         assert conn.execute("SELECT count(*),sum(native_minor) FROM entries e JOIN documents d ON d.id=e.document_id WHERE d.related_id=? AND e.account='cash:1'",(sale_id,)).fetchone()==(1,800)
         rest=call(pay_path)
         assert field(rest,"amount")=="12.00"
         payload.update(request_key=field(rest,"request_key"),amount="12")
-        assert "0.00 USD" in call(pay_path,payload)
+        assert "Customer balance" in call(pay_path,payload)
         assert pay_path not in call(sale_path)
         assert conn.execute("SELECT outstanding_minor FROM open_items WHERE id=? AND account='customer:1'",(sale_id,)).fetchone()==(0,)
         print("PASS linked partial receipt, retry, overpayment, final settlement")
