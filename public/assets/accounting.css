@@ -712,7 +712,6 @@ input:not([type]),input[type=text],input[type=search],textarea{unicode-bidi:plai
   main:has(.statement-paper) .print-head,.context{display:none!important}
   .staff main{position:relative}
   .print-head~.page-heading{position:absolute;top:1mm;inset-inline-end:0;max-width:45%;text-align:end}
-  .print-head~.page-heading h1{font-size:19pt;font-weight:700}
   /* Document page: a clean sheet with the details, the price box and the postings under their own heading. */
   .doc-card{border:0;padding:0;margin:0;background:none}
   .doc-head{margin:0 0 5mm;font-size:8.5pt}
@@ -721,10 +720,18 @@ input:not([type]),input[type=text],input[type=search],textarea{unicode-bidi:plai
   .doc-details{grid-template-columns:repeat(4,1fr);gap:4mm 6mm;margin:0 0 6mm;padding:0 0 5mm;border-bottom:.5pt solid #e6e7e8}
   .doc-details dt,html:not([dir=rtl]) .doc-details dt{color:#6b6e72;font-size:7.5pt;text-transform:uppercase;letter-spacing:.04em}
   .doc-details dd{font-size:10pt;font-weight:600;margin-top:1mm}
-  .doc-card .sale-summary{display:flex;justify-content:space-between;gap:6mm;padding:4mm 6mm;margin:0;background:#f3f2ed;color:#6b6e72;font-size:8pt;break-inside:avoid}
-  .doc-card .sale-summary strong{font-size:14pt;margin-top:1mm;color:#26282a}
-  .doc-card .sale-summary>div:last-child{text-align:end}
-  .doc-card .sale-summary>div:last-child strong{color:#681339}
+  /* Prices as an invoice totals block at the end: label and amount per row, profit in maroon under a rule. */
+  .doc-card .sale-summary{display:block;width:48%;margin:0 0 0 auto;padding:0;background:none;border-radius:0;color:#64748b;font-size:9pt;break-inside:avoid}
+  html[dir=rtl] .doc-card .sale-summary{margin:0 auto 0 0}
+  .doc-card .sale-summary>div{display:flex;justify-content:space-between;align-items:baseline;gap:6mm;padding:1.2mm 0}
+  .doc-card .sale-summary strong{display:inline;margin:0;font-size:10.5pt;font-weight:600;color:#1e293b}
+  .doc-card .sale-summary>div:last-child{margin-top:1mm;padding-top:2.5mm;border-top:.5pt solid #e2e8f0;color:#85144b;font-size:11pt;font-weight:700}
+  .doc-card .sale-summary>div:last-child strong{font-size:13pt;font-weight:700;color:#85144b}
+  /* Invoice-style titles and letterhead rule on every printed page. */
+  .print-head~.page-heading h1,.statement-paper>h2:first-of-type{font-size:22pt;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
+  .print-head~.page-heading,.statement-paper>h2:first-of-type{max-width:62%;white-space:nowrap}
+  .document-brand{border-bottom:.5pt solid #e2e8f0}
+  .doc-details dt,html:not([dir=rtl]) .doc-details dt{color:#94a3b8}
   .doc-accounting{display:block;margin:8mm 0 0;padding:0;border:0;background:none}
   .doc-accounting>summary{display:block!important;list-style:none;padding:0;margin:0 0 2.5mm;font-size:11.5pt;font-weight:600;color:#26282a;break-after:avoid}
   .doc-accounting>summary::before,.doc-accounting>summary::-webkit-details-marker{display:none}
