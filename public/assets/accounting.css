@@ -720,7 +720,7 @@ input:not([type]),input[type=text],input[type=search],textarea{unicode-bidi:plai
   .document-brand strong{font-size:11pt;font-weight:500;color:#85144b}
   .print-head~.page-heading,.statement-paper>h2:first-of-type{position:absolute;top:0;inset-inline-end:0;max-width:62%;text-align:end}
   .print-head~.page-heading{display:block;min-height:0}
-  .print-head~.page-heading h1,.statement-paper>h2:first-of-type{color:#85144b;font-size:22pt;font-weight:700;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;margin:0 0 2mm}
+  .print-head~.page-heading h1,.statement-paper>h2:first-of-type{color:#85144b;font-size:22pt;font-weight:700;letter-spacing:.03em;text-transform:uppercase;overflow-wrap:anywhere;margin:0 0 2mm}
   .print-meta{display:grid;grid-template-columns:auto auto;justify-content:end;gap:.6mm 4mm;margin:0;font-size:8.5pt}
   .print-meta dt{color:#64748b;font-size:7.5pt;text-transform:uppercase;letter-spacing:.05em;align-self:center}
   .print-meta dd{margin:0;font-weight:600;color:#1e293b;text-align:end}
