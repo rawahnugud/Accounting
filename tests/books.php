@@ -259,3 +259,10 @@ $refs=$db->query('SELECT DISTINCT reference FROM documents WHERE id IN ('.implod
 same(count($refs),1); same($refs[0],'MT-'.strtoupper(substr($group['request_key'],0,8)));
 denied(fn()=>$book->transact(form('sale',['customer'=>1,'amount'=>'1','ticket'=>'T-9','passenger2'=>'D','ticket2'=>'T-9','day'=>'2030-01-02'])));
 echo "PASS a booking with several passengers saves one sale each\n";
+// A converted amount sets the agreed rate for every passenger, whether a row changes only its cost or its price too.
+$fx=form('sale',['customer'=>1,'supplier'=>2,'amount'=>'3000','currency'=>'SDG','converted'=>'2','cost'=>'1','cost_currency'=>'USD','day'=>'2030-01-03',
+    'passenger2'=>'B','cost2'=>'0.5','passenger3'=>'C','amount3'=>'1500']);
+$before=$balance('customer:1');
+$book->transact($fx);
+same($balance('customer:1')-$before,500);
+echo "PASS extra passengers keep the agreed rate from a converted amount\n";

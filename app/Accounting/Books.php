@@ -140,7 +140,13 @@ final class Books
             $name=trim((string)($f['passenger'.$i] ?? ''));
             if ($name==='') { continue; }
             $row=['passenger'=>$name,'ticket'=>$f['ticket'.$i] ?? '','request_key'=>Uuid::v5(Uuid::fromString((string)$f['request_key']),'passenger'.$i)->toRfc4122()]+$shared;
-            foreach (['amount','cost'] as $k) { if (trim((string)($f[$k.$i] ?? ''))!=='') { $row[$k]=$f[$k.$i]; unset($row['converted']); } }
+            if (trim((string)($f['cost'.$i] ?? ''))!=='') { $row['cost']=$f['cost'.$i]; }
+            // An own price drops the first passenger's converted amount but keeps the rate it implied, saved by the first build.
+            if (trim((string)($f['amount'.$i] ?? ''))!=='') {
+                $row['amount']=$f['amount'.$i]; unset($row['converted']);
+                $source=($f['currency'] ?? '') ?: '';
+                if (trim($f['override'] ?? '')==='' && isset($this->overrides[$source])) { $row['override']=$this->overrides[$source]; }
+            }
             $forms[]=$row;
         }
         return $forms;
