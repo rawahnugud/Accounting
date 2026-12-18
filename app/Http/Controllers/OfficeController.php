@@ -424,7 +424,8 @@ final class OfficeController extends AbstractController
             if ($currency===$company['reporting_currency']) { throw new DomainException('The reporting currency always uses a rate of 1. Choose a foreign currency.'); }
             $rate=Amounts::parse($this->field($f,'rate'),6);
             if (!$rate || $rate>1000000000000) { throw new DomainException('Rate must be positive and at most one million.'); }
-            $run('INSERT INTO rates VALUES (?,?,?,?)',[$branch,$currency,Books::date($this->field($f,'day')),Amounts::clean($f['rate'])]); break;
+            // Saving a rate on a date that already has one corrects it.
+            $run('INSERT OR REPLACE INTO rates VALUES (?,?,?,?)',[$branch,$currency,Books::date($this->field($f,'day')),Amounts::clean($f['rate'])]); break;
         case 'cash':
             $run('INSERT INTO cash_accounts(company_id,branch_id,name,kind,currency) SELECT company_id,id,?,?,? FROM branches WHERE id=?',
                 [$this->field($f,'name'),$f['kind'],$currency,$branch]); break;
