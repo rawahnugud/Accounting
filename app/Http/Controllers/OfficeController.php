@@ -91,6 +91,12 @@ final class OfficeController extends AbstractController
         return $sale;
     }
 
+    /** The branch's earliest entry day, or today when the books are empty. */
+    private function firstDay(int $branch): string
+    {
+        return min($this->rows('SELECT MIN(day) AS d FROM ledger WHERE branch_id=?',[$branch])[0]['d'] ?? date('Y-m-d'),date('Y-m-d'));
+    }
+
     private function rows(string $sql,array $args=[]): array
     {
         $q=$this->db->prepare($sql);
@@ -743,9 +749,9 @@ final class OfficeController extends AbstractController
             $from=$query->get('from') ?: substr($today,0,8).'01';
             $to=$query->get('to') ?: $today;
             $period=$query->get('period','');
-            if (in_array($period,['month','last','year'],true)) {
+            if (in_array($period,['month','last','year','all'],true)) {
                 $month=new \DateTimeImmutable(substr($today,0,8).'01',new \DateTimeZone('UTC'));
-                $from=match($period) {'month'=>$month->format('Y-m-d'),'last'=>$month->modify('-1 month')->format('Y-m-d'),'year'=>substr($today,0,4).'-01-01'};
+                $from=match($period) {'month'=>$month->format('Y-m-d'),'last'=>$month->modify('-1 month')->format('Y-m-d'),'year'=>substr($today,0,4).'-01-01','all'=>$this->firstDay($branch)};
                 $to=$period==='last'?$month->modify('-1 day')->format('Y-m-d'):$today;
             }
             $statement=null; $error=null; $account=$accounts[$selected] ?? null; $balances=[];
@@ -821,6 +827,8 @@ final class OfficeController extends AbstractController
                     'lastquarter'=>[$quarter->modify('-3 months')->format('Y-m-d'),$quarter->modify('-1 day')->format('Y-m-d')],
                     'year'=>[date('Y').'-01-01',date('Y-m-d')],
                     'lastyear'=>[(date('Y')-1).'-01-01',(date('Y')-1).'-12-31'],
+                    // From the first entry in the books, so imported history before the go-live shows too.
+                    'all'=>[$this->firstDay($branch),date('Y-m-d')],
                     default=>[$from,$to]
                 };
                 if ($from>$to) { throw new DomainException('Start date is after end date.'); }
