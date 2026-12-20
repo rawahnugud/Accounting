@@ -27,14 +27,13 @@
 {% set customerOpen=aging|filter(o=>o.account starts with 'customer:' and o.outstanding_minor>0) %}
 {% set stale=today|date_modify('-30 days')|date('Y-m-d') %}
 {% set reports=path('office',{branch:branch,section:'reports'}) %}
-{% set recent %}<section class="office-list recent-sales">
-<h2>{{ 'Recent sales'|ui }} <a href="{{ path('office',{branch:branch,section:'ledger'}) }}">{{ 'General ledger'|ui }}</a></h2>
+{# Recent sales and the figures fold away; each browser remembers whether each was left open. #}
+<details class="board-more recent-sales" data-key="salesOpen"><summary>{{ 'Recent sales'|ui }}</summary>
+<p><a href="{{ path('office',{branch:branch,section:'ledger'}) }}">{{ 'General ledger'|ui }}</a></p>
 <div class="scroll"><table><thead><tr><th>{{ 'Document'|ui }}</th><th>{{ 'Customer'|ui }}</th><th>{{ 'Date'|ui }}</th><th>{{ 'Selling price'|ui }}</th><th>{{ 'Sales'|ui }} ({{ info.view }})</th><th>{{ 'Gross profit'|ui }} ({{ info.view }})</th>{% if info.role!='viewer' %}<th></th>{% endif %}</tr></thead>
 <tbody>{% for sale in recentSales %}<tr><td><a href="{{ path('office',{branch:branch,section:'d',doc:sale.id}) }}">D-{{ sale.id }}</a> · {{ sale.reference }}</td><td>{{ sale.customer }}</td><td><bdi>{{ sale.day }}</bdi></td><td><bdi>{{ sale.price }}</bdi></td><td><bdi>{{ sale.total }}</bdi></td><td><bdi>{{ sale.margin }}</bdi></td>{% if info.role!='viewer' %}<td>{{ include('row_actions.html.twig',{id:sale.id}) }}</td>{% endif %}</tr>{% else %}<tr><td colspan="7">{{ 'Saved sales will appear here.'|ui }}</td></tr>{% endfor %}</tbody></table></div>
-</section>
-{% endset %}
-{# Recent sales come first and the figures fold away; each browser remembers whether they were left open. #}
-{{ recent }}<details class="board-more"><summary>{{ 'Business figures'|ui }}</summary>
+</details>
+<details class="board-more" data-key="boardOpen"><summary>{{ 'Business figures'|ui }}</summary>
 <div class="kpis">
   <a class="kpi month-sales" href="{{ monthly }}">
     <svg viewBox="0 0 160 130" fill="none" aria-hidden="true">
@@ -99,7 +98,7 @@
 {% if banks %}<section class="office-list banks"><h2>{{ 'Bank and safe balances'|ui }} <small>{{ 'Total in'|ui }} <bdi>{{ info.view }}</bdi> <bdi class="{{ metrics['Cash'] starts with '-' ? 'negative' }}">{{ metrics['Cash'] }}</bdi></small></h2>
 <div class="tiles">{% for b in banks %}<a href="{{ path('office',{branch:branch,section:'statement',account:'cash:'~b.id}) }}"><span>{{ b.name }}</span><strong class="{{ b.balance starts with '-' ? 'negative' }}"><bdi>{{ b.balance }}</bdi> <bdi>{{ b.currency }}</bdi></strong>{% if b.currency!=info.view %}<small><bdi>{{ b.report }} {{ info.view }}</bdi></small>{% endif %}</a>{% endfor %}</div></section>{% endif %}
 </details>
-<script>(function(d){try{d.open=localStorage.getItem('boardOpen')==='1'}catch(e){}d.addEventListener('toggle',function(){try{localStorage.setItem('boardOpen',d.open?'1':'0')}catch(e){}})})(document.querySelector('details.board-more'))</script>
+<script>document.querySelectorAll('details[data-key]').forEach(function(d){var k=d.dataset.key;try{d.open=localStorage.getItem(k)==='1'}catch(e){}d.addEventListener('toggle',function(){try{localStorage.setItem(k,d.open?'1':'0')}catch(e){}})})</script>
 {% elseif section=='post' %}
 {% if payment %}
 <form class="card task-form" method="post">
