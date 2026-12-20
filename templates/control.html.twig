@@ -10,8 +10,8 @@
 <label>{{ 'Name'|ui }}<input name="name" value="{{ row.name }}" maxlength="200" required></label>
 {% if directory!='bank' %}<label>{{ 'Details'|ui }}<textarea name="detail">{{ row.detail }}</textarea></label>{% endif %}
 <label>{{ 'Reason for correction'|ui }}<input name="reason" required></label>
-<button name="action" value="Edit account">{{ 'Edit account'|ui }}</button>
-<button name="action" value="Delete unused account">{{ 'Delete unused account'|ui }}</button></form></details>
+<button name="action" value="Edit account">{{ icon('edit') }}{{ 'Edit account'|ui }}</button>
+<button name="action" value="Delete unused account">{{ icon('delete') }}{{ 'Delete unused account'|ui }}</button></form></details>
 {% endmacro %}
 {% block content %}
 {% set forms={
@@ -23,9 +23,7 @@
 {% if category not in groups|keys %}{% set category='' %}{% endif %}
 {% set focus=app.request.query.get('setup') %}
 {% if focus not in forms|keys %}{% set focus='' %}{% endif %}
-{% if not focus and not category %}{% set icons={party:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M19 8v6M22 11h-6',user:'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',rate:'M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3',cash:'M3 21h18M5 21V10M19 21V10M9 21v-7M15 21v-7M2 10l10-7 10 7Z',supplier:'M1 3h15v13H1zM16 8h4l3 3v5h-7M5.5 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M18.5 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5',import:'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12'} %}
-{% macro icon(d) %}<svg class="shortcut-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ d }}"/></svg>{% endmacro %}
-<div class="task-links control-shortcuts">{% for slug,label in {'party':'Register client','user':'Register staff','rate':'Set exchange rate','rerate':'Re-rate a client','cash':'Add bank or safe'} %}<a href="{{ path('control',{setup:slug,branch:branches[0].id|default(0),kind:'customer'}) }}">{{ _self.icon(icons[slug]|default(icons.rate)) }}<span>{{ label|ui }}</span></a>{% endfor %}<a href="{{ path('control',{setup:'party',kind:'supplier'}) }}">{{ _self.icon(icons.supplier) }}<span>{{ 'Register supplier'|ui }}</span></a><a href="{{ path('migration') }}">{{ _self.icon(icons.import) }}<span>{{ 'Import and export'|ui }}</span></a></div><p class="currency-chips">{{ 'Available currencies'|ui }} {% for currency in currencies %}<bdi class="chip">{{ currency.code }}</bdi>{% endfor %}</p>{% endif %}
+{% if not focus and not category %}<div class="task-links control-shortcuts">{% for slug,label in {'party':'Register client','user':'Register staff','rate':'Set exchange rate','rerate':'Re-rate a client','cash':'Add bank or safe'} %}<a href="{{ path('control',{setup:slug,branch:branches[0].id|default(0),kind:'customer'}) }}">{{ icon(slug,'shortcut-icon') }}<span>{{ label|ui }}</span></a>{% endfor %}<a href="{{ path('control',{setup:'party',kind:'supplier'}) }}">{{ icon('supplier','shortcut-icon') }}<span>{{ 'Register supplier'|ui }}</span></a><a href="{{ path('migration') }}">{{ icon('import','shortcut-icon') }}<span>{{ 'Import and export'|ui }}</span></a></div><p class="currency-chips">{{ 'Available currencies'|ui }} {% for currency in currencies %}<bdi class="chip">{{ currency.code }}</bdi>{% endfor %}</p>{% endif %}
 {% if focus %}<a class="back-link" href="{{ path('control') }}">{{ 'All settings'|ui }}</a>{% else %}<nav class="tabs" aria-label="{{ 'Settings sections'|ui }}"><a href="{{ path('control') }}" {% if not category %}aria-current="page"{% endif %}>{{ 'Overview'|ui }}</a>{% for heading,items in groups %}<a href="{{ path('control',{category:heading}) }}#settings-{{ loop.index }}" {% if category==heading %}aria-current="page"{% endif %}>{{ (heading)|ui }}</a>{% endfor %}</nav>{% endif %}
 {% for heading,items in groups %}{% if (focus and focus in items) or (not focus and category==heading) %}<h2 id="settings-{{ loop.index }}">{{ (heading)|ui }}</h2><div class="grid">{% for action in items|filter(item=>not focus or item==focus) %}{% set label=forms[action] %}<details id="setup-{{ action|replace({' ':'-'}) }}" {{ app.request.query.get('setup')==action?'open' }}><summary>{{ (label)|ui }}</summary><form method="post">
 {{ include('csrf.html.twig') }}<input type="hidden" name="action" value="{{ action }}">
