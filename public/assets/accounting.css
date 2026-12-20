@@ -566,23 +566,33 @@ main nav.tabs a[aria-current]{background:var(--wine);color:#fff;box-shadow:0 1px
 @media screen{
   .statement-tools .grid{grid-template-columns:minmax(0,2fr) minmax(0,2fr) minmax(0,1.2fr) minmax(0,1.2fr);gap:1rem}
   .statement-tools .actions{margin:.9rem 0 0}
-  .balance-list{padding:0;overflow:hidden}
-  .balance-head{display:flex;align-items:center;justify-content:space-between;padding:1rem 1.2rem .3rem}
-  .balance-head h2{margin:0}
-  .balance-head .count{padding:.05rem .5rem;border-radius:99px;background:var(--thead);font-size:.75rem;font-weight:600;color:var(--muted)}
-  .balance-total{margin:0;padding:0 1.2rem .9rem;font-size:.82rem;color:var(--muted)}
-  .balance-total strong{display:block;font-size:1.2rem;color:var(--ink);font-variant-numeric:tabular-nums}
-  .balance-row{display:flex;align-items:center;gap:.7rem;padding:.65rem 1.2rem;border-top:1px solid var(--line);color:var(--body);text-decoration:none}
-  .balance-row:hover{background:#fbf7f9;color:var(--body)}
-  .balance-row .initials{display:grid;place-items:center;flex:none;width:2rem;height:2rem;border-radius:50%;background:var(--rose);color:var(--wine);font-size:.72rem;font-weight:700}
-  .supplier .balance-row .initials{background:var(--ok-bg);color:#087f6f}
-  .cash .balance-row .initials{background:#eef3fb;color:#2a5ea8}
+  /* Period shortcuts read as one row of chips beside the main button. */
+  .statement-tools .actions{align-items:center;gap:.5rem}
+  .statement-tools .actions button.secondary{min-height:2.1rem;padding:.3rem .95rem;border:1px solid var(--line-2);border-radius:99px;background:var(--paper);color:var(--body);font-size:.84rem}
+  .statement-tools .actions button.secondary:hover{border-color:var(--wine);background:var(--rose);color:var(--wine)}
+  .statement-tools .actions>button:first-child{margin-inline-end:.5rem}
+  #account-search{padding-inline-start:2.3rem;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23878a99' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat .8rem 50%/1rem}
+  html[dir=rtl] #account-search{background-position:calc(100% - .8rem) 50%}
+  /* Each list has its own colour: wine for customers, teal for suppliers, blue for banks and safes. */
+  .balance-list{--accent:var(--wine);--tint:var(--rose);padding:0;overflow:hidden}
+  .balance-list.supplier{--accent:#087f6f;--tint:var(--ok-bg)}
+  .balance-list.cash{--accent:#2a5ea8;--tint:#eef3fb}
+  .balance-head{display:flex;align-items:center;justify-content:space-between;padding:1.1rem 1.2rem .2rem;background:linear-gradient(180deg,var(--tint),transparent);box-shadow:inset 0 3px var(--accent)}
+  .balance-head h2{margin:0;font-size:1.02rem}
+  .balance-head .count{min-width:1.6rem;padding:.1rem .5rem;border-radius:99px;background:var(--accent);font-size:.75rem;font-weight:600;color:#fff;text-align:center}
+  .balance-total{margin:0;padding:0 1.2rem 1rem;font-size:.8rem;color:var(--muted)}
+  .balance-total strong{display:block;margin-top:.15rem;font-size:1.35rem;font-weight:700;line-height:1.35;letter-spacing:-.01em;color:var(--ink);font-variant-numeric:tabular-nums}
+  .balance-total strong+strong{font-size:1.05rem;font-weight:600;color:var(--body)}
+  .balance-row{display:flex;align-items:center;gap:.75rem;padding:.7rem 1.2rem;border-top:1px solid var(--line);border-inline-start:3px solid transparent;color:var(--body);text-decoration:none;transition:background .15s,border-color .15s}
+  .balance-row:hover{background:var(--tint);border-inline-start-color:var(--accent);color:var(--body)}
+  .balance-row .initials{display:grid;place-items:center;flex:none;width:2.2rem;height:2.2rem;border-radius:50%;background:var(--tint);color:var(--accent);font-size:.72rem;font-weight:700}
   .balance-row .who{flex:1;min-width:0;font-weight:500;color:var(--ink)}
   .balance-row small bdi{white-space:nowrap}
   .balance-row small{display:block;font-size:.75rem;font-weight:500;color:var(--muted)}
-  .balance-row .how{text-align:end;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
-  .customer .how.debit small,.supplier .how.credit small,.cash .how.credit small{color:var(--wine)}
-  .customer .how.credit small,.supplier .how.debit small{color:#087f6f}
+  .balance-row .how{text-align:end;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .balance-row .how small{width:fit-content;margin-block-start:.2rem;margin-inline-start:auto;padding:0 .5rem;border-radius:99px;font-size:.7rem;font-weight:600;line-height:1.6}
+  .customer .how.debit small,.supplier .how.credit small,.cash .how.credit small{background:var(--rose);color:var(--wine)}
+  .customer .how.credit small,.supplier .how.debit small{background:var(--ok-bg);color:#087f6f}
   .cash .how.credit{color:#c0392b}
   .balance-list details.idle{margin:0;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none}
   .balance-list details.idle>summary{padding:.6rem 1.2rem;font-size:.82rem;font-weight:500;color:var(--muted)}
