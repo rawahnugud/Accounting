@@ -1,7 +1,7 @@
 {% extends 'layout.html.twig' %}
 {% set title = assignment.name %}
 {% block content %}
-<a href="{{ path('home') }}">{{ 'Your branches'|ui }}</a>
+<a href="{{ path('home') }}">{{ 'Your workspaces'|ui }}</a>
 <h2>{{ 'Bank and safe accounts'|ui }}</h2><p>{{ assignment.company }} · {{ assignment.reporting_currency }}</p>
 <ul>{% for account in accounts %}<li>{{ account.name }} ({{ (account.kind)|ui }})</li>{% else %}<li>{{ 'No accounts in this currency.'|ui }}</li>{% endfor %}</ul>
 {% if assignment.role == 'cashier' and accounts|length >= 2 %}
@@ -16,6 +16,6 @@
 <p><label for="amount">{{ 'Amount ('|ui }}{{ assignment.reporting_currency }})</label>
 <input id="amount" name="amount" inputmode="decimal" value="{{ old.amount|default('') }}" required></p>
 <button>{{ 'Record transfer'|ui }}</button></form>
-{% elseif assignment.role != 'cashier' %}<p>{{ 'You have view-only access to this branch.'|ui }}</p>
+{% elseif assignment.role != 'cashier' %}<p>{{ 'You have view-only access.'|ui }}</p>
 {% else %}<p>{{ 'Transfers need at least two accounts in this currency.'|ui }}</p>{% endif %}
 {% endblock %}
