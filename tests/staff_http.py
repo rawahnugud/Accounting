@@ -72,7 +72,7 @@ with tempfile.TemporaryDirectory() as temp:
             creds["password"] = password
             assert "Staff sign in" not in call("/login",creds)
             home = call("/")
-            assert "Recent sales" in home and '<details class="board-more">' in home
+            assert "Recent sales" in home and 'data-key="boardOpen"' in home
             call("/branches/2",status=404)
             page = call("/branches/1")
             form = {"source":"1","destination":"2","amount":"40.05","_token":field(page,"_token")}
