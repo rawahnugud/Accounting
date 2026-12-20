@@ -71,7 +71,8 @@ with tempfile.TemporaryDirectory() as temp:
             assert "Unable to sign in" in call("/login",creds)
             creds["password"] = password
             assert "Staff sign in" not in call("/login",creds)
-            assert "Recent sales" in call("/")
+            home = call("/")
+            assert "Recent sales" in home and '<details class="board-more">' in home
             call("/branches/2",status=404)
             page = call("/branches/1")
             form = {"source":"1","destination":"2","amount":"40.05","_token":field(page,"_token")}
@@ -119,7 +120,7 @@ with tempfile.TemporaryDirectory() as temp:
         for category, label in [("Company and accounting settings","Who saved, edited, deleted"),("Staff and permissions","Leave register")]:
             assert label in call("/settings?"+parse.urlencode({"category":category}))
         dashboard = call("/")
-        assert "Recent sales" in dashboard and "Journal entries" not in dashboard
+        assert "Recent sales" in dashboard and "Journal entries" not in dashboard and "board-more" not in dashboard
         menu = call("/new")
         daily = menu.split('<div class="task-links daily">',1)[1].split("</div>",1)[0]
         assert daily.count("<a ") == 5 and 'href="/sale"' in daily and 'href="/transfer"' in daily and 'href="/balance-transfer"' in daily
