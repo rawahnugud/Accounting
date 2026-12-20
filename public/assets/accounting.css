@@ -649,6 +649,25 @@ main div.scroll table.activity:not(.stack) tr>:is(td,th):nth-child(4){text-align
 .shortcut-icon{flex:none;width:2.2rem;height:2.2rem;padding:.5rem;border-radius:var(--radius-sm);background:var(--rose);fill:none;stroke:var(--wine);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .currency-chips{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;color:var(--muted)}
 .currency-chips .chip{padding:.15rem .6rem;border:1px solid var(--line-2);border-radius:99px;background:var(--paper);font-size:.8rem;font-weight:600;color:var(--ink)}
+/* Side menu pages: the same chips, pills and coloured accents as the account statements page. */
+.primary a[href$="/settings/activity"]::before{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E")}
+@media screen{
+  main .page-links{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+  main .page-links>a,.report-periods button{display:inline-flex;align-items:center;min-height:2.1rem;padding:.3rem .95rem;border:1px solid var(--line-2);border-radius:99px;background:var(--paper);color:var(--body);font-size:.84rem;font-weight:500;text-decoration:none}
+  main .page-links>a:hover,.report-periods button:hover{border-color:var(--wine);background:var(--rose);color:var(--wine)}
+  main .page-links>button{margin-inline-end:.5rem}
+  .journal tr.journal-doc>td{background:var(--thead)}
+  .journal tr.journal-doc>td:first-child{box-shadow:inset 3px 0 var(--wine)}
+  html[dir=rtl] .journal tr.journal-doc>td:first-child{box-shadow:inset -3px 0 var(--wine)}
+  .journal tr.journal-doc a,.recent-sales td:first-child>a{padding:.05rem .5rem;border-radius:99px;background:var(--rose);color:var(--wine);font-size:.8rem;font-weight:600;text-decoration:none}
+  .activity tbody tr:not(.day):hover>td{background:#fbf7f9}
+  .activity td:last-child a{display:inline-block;padding:.15rem .65rem;border:1px solid var(--line-2);border-radius:99px;font-size:.78rem;font-weight:600;color:var(--wine);text-decoration:none;white-space:nowrap}
+  .activity td:last-child a:hover{border-color:var(--wine);background:var(--rose)}
+  .kind-pill{display:inline-block;padding:0 .55rem;border-radius:99px;background:var(--rose);color:var(--wine);font-size:.75rem;font-weight:600;line-height:1.7;text-transform:capitalize}
+  .kind-pill.supplier{background:var(--ok-bg);color:#087f6f}
+  .kind-pill.creditor{background:var(--warn-bg);color:var(--warn)}
+  .kind-pill.employee{background:#eef3fb;color:#2a5ea8}
+}
 /* index.css: respect reduced motion */
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
