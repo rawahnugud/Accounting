@@ -15,7 +15,7 @@
 </select></p>{% endfor %}
 <p><label for="amount">{{ 'Amount ('|ui }}{{ assignment.reporting_currency }})</label>
 <input id="amount" name="amount" inputmode="decimal" value="{{ old.amount|default('') }}" required></p>
-<button>{{ 'Record transfer'|ui }}</button></form>
+<button>{{ icon('transfer') }}{{ 'Record transfer'|ui }}</button></form>
 {% elseif assignment.role != 'cashier' %}<p>{{ 'You have view-only access.'|ui }}</p>
 {% else %}<p>{{ 'Transfers need at least two accounts in this currency.'|ui }}</p>{% endif %}
 {% endblock %}
