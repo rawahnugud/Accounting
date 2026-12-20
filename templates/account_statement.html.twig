@@ -8,7 +8,7 @@
 <option value="">{{ 'Choose an account'|ui }}</option>
 {% for group,items in groups %}<optgroup label="{{ group|ui }}">{% for key,a in items %}<option value="{{ key }}" {{ selected==key?'selected' }}>{{ a.name }} · {{ a.currency }}</option>{% endfor %}</optgroup>{% endfor %}
 </select></label><label>{{ 'From'|ui }}<input name="from" type="date" value="{{ from }}" required></label><label>{{ 'Through'|ui }}<input name="to" type="date" value="{{ to }}" required></label></div>
-<div class="actions"><button>{{ 'Show statement'|ui }}</button><button class="secondary" name="period" value="month">{{ 'This month'|ui }}</button><button class="secondary" name="period" value="last">{{ 'Last month'|ui }}</button><button class="secondary" name="period" value="year">{{ 'Year to date'|ui }}</button></div></form>
+<div class="actions"><button>{{ 'Show statement'|ui }}</button><button class="secondary" name="period" value="month">{{ 'This month'|ui }}</button><button class="secondary" name="period" value="last">{{ 'Last month'|ui }}</button><button class="secondary" name="period" value="year">{{ 'Year to date'|ui }}</button><button class="secondary" name="period" value="all">{{ 'From the start'|ui }}</button></div></form>
 <script>
 (() => {
  const field=document.getElementById('account-search'), menu=document.getElementById('statement-account');

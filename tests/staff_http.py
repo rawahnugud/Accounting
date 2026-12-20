@@ -246,6 +246,10 @@ with tempfile.TemporaryDirectory() as temp:
         assert "<bdi>2,000</bdi>" in rates and "<bdi>1.25</bdi>" in rates and "<bdi>0.8</bdi>" in rates  # 1 USD = 2,000 GBP; 1 GBP = 1.25 SDG; 1 SDG = 0.8 GBP
         report=call("/reports?from=2026-01-01&to=2026-12-31")
         assert "Total assets" in report and "Aging of open balances" in report and "Unbalanced difference" not in report
+        # From the start reaches back to the first entry, such as imported history before the go-live.
+        first=conn.execute("SELECT MIN(day) FROM ledger WHERE branch_id=1").fetchone()[0]
+        assert f"<bdi>{first}</bdi>" in call("/statement?account=customer:1&period=all")
+        assert f'value="{first}"' in call("/reports?period=all")
         assert "Outstanding" in call("/receipt")
         assert "Sales this month" in call("/dashboard") and "Bank and safe balances" in call("/dashboard") and "Match open items" not in call("/dashboard")
         assert "Total in" in call("/dashboard") and "Total in" in call("/reports")
