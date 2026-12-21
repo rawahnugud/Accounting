@@ -258,8 +258,16 @@ with tempfile.TemporaryDirectory() as temp:
         review=call("/new",data)
         assert "Confirm posting" in review and 'class="card entry-review"' in review
         sale_page=call("/sale")
-        assert "Transaction workspace" in sale_page and 'class="form-summary"' in sale_page
+        assert "Fields marked with an asterisk are required." in sale_page and 'class="form-summary"' in sale_page
         assert 'name="mode" value="save"' in sale_page and 'name="mode" value="preview"' in sale_page
+        assert '<details class="form-section focus-disclosure optional-notes">' in sale_page
+        reverse_page=call("/reverse")
+        assert '<input name="note" required' in reverse_page and 'optional-notes' not in reverse_page
+        selected_statement=call("/statement?account=cash:1&list=bank")
+        assert '<details class="focus-disclosure statement-filters">' in selected_statement
+        assert "Downloads and options" in selected_statement and 'download=csv' in selected_statement
+        assert 'name="period" value="all"' in call("/reports")
+
         assert 'name="branch" value="2"' in call("/statement?branch=2")
         assert 'name="branch" value="2"' in call("/reports?branch=2")
 
@@ -425,7 +433,7 @@ with tempfile.TemporaryDirectory() as temp:
         print("PASS allocations, cancellations, management report, recovered sale, registrations, workbook and document numbering")
         ar = call("/dashboard?lang=ar")
         assert 'lang="ar" dir="rtl"' in ar and 'تسجيل عملية بيع' in ar
-        assert 'العمليات اليومية' in ar and 'تسجيل العملية' in call("/sale")
+        assert 'العمليات اليومية' in ar and 'الحقول المعلّمة بنجمة مطلوبة.' in call("/sale")
         assert all(label in ar for label in ("الرئيسية","المزيد","البنوك","الخزينة"))
 
         assert 'تحصيل دفعة من عميل' in call("/dashboard")

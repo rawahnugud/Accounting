@@ -26,7 +26,7 @@
 {% if cancel %}<a class="back-link" href="{{ cancel }}">{{ 'Back'|ui }}</a>{% else %}<a class="back-link" href="{{ path('office',{branch:branch,section:'new'}) }}">{{ 'Choose a different task'|ui }}</a>{% endif %}
 <form class="card task-form with-summary" method="post">{{ include('csrf.html.twig') }}
 <div class="form-main">
-<div class="workspace-block-title form-workspace-head"><span class="workspace-icon">{{ icon(kind) }}</span><div><p class="workspace-eyebrow">{{ 'Transaction workspace'|ui }}</p><p>{{ 'Fields marked with an asterisk are required.'|ui }}</p></div></div>
+<p class="required-hint">{{ 'Fields marked with an asterisk are required.'|ui }}</p>
 {% if f.amend|default(0) %}<h2>{{ 'Amend document'|ui }} D-{{ f.amend }}</h2><input type="hidden" name="amend" value="{{ f.amend }}">{% endif %}{% if f.back|default('') %}<input type="hidden" name="back" value="{{ f.back }}">{% endif %}
 <input type="hidden" name="kind" value="{{ kind }}">{% if f.side|default('') %}<input type="hidden" name="side" value="{{ f.side }}">{% endif %}<input type="hidden" name="request_key" value="{{ f.request_key|default(key) }}">
 {% if kind=='opening_party' %}<p>{{ 'Choose either a customer or a supplier.'|ui }}</p>{% endif %}
@@ -81,18 +81,24 @@
 <label data-pair hidden>{{ 'Agreed rate'|ui }} <bdi data-pair-text></bdi> {{ '(optional)'|ui }}<input name="pair" inputmode="decimal" value="{{ f.pair|default('') }}"><small>{{ 'For two foreign currencies: what one unit of the first is worth in the second. The account is charged at exactly this rate; the saved rates are not changed.'|ui }}</small></label><label data-rate>{{ 'Converted amount in'|ui }} <bdi>{{ info.base }}</bdi> {{ '(optional)'|ui }}<input name="converted" inputmode="decimal" value="{{ f.converted|default('') }}"></label></div>{% endif %}
 {% if kind=='payroll' %}<div class="grid">{% for k,label in {allowance:'Allowances',deduction:'Deductions'} %}<label>{{ (label)|ui }} {{ '(optional)'|ui }}<input name="{{ k }}" inputmode="decimal" value="{{ f[k]|default('') }}"></label>{% endfor %}</div>{% endif %}
 </section>
-<section class="form-section"><h2><span>{{ travel ? 4 : 2 }}</span>{% if kind=='reverse' %}{{ 'Reason for deleting'|ui }}{% else %}{{ 'Notes'|ui }} <small>{{ '(optional)'|ui }}</small>{% endif %}</h2>
-{% if kind=='reverse' %}<input name="note" required value="{{ f.note|default('') }}" aria-label="{{ 'Reason for deleting'|ui }}">
-{% else %}<textarea name="note" maxlength="500" rows="2" aria-label="{{ 'Notes'|ui }}">{{ f.note|default('') }}</textarea>
-{% endif %}
+{% if kind=='reverse' or f.amend|default(0) %}
+<section class="form-section">
+{% if kind=='reverse' %}<label>{{ 'Reason for deleting'|ui }}<input name="note" required value="{{ f.note|default('') }}"></label>
+{% else %}<label>{{ 'Notes'|ui }}<textarea name="note" maxlength="500" rows="2">{{ f.note|default('') }}</textarea></label>{% endif %}
 {% if f.amend|default(0) %}<label>{{ 'Reason for correction'|ui }}<input name="reason" required value="{{ f.reason|default('') }}"></label>{% endif %}
 </section>
+{% else %}
+<details class="form-section focus-disclosure optional-notes"{{ f.note|default('') ? ' open' }}>
+<summary>{{ 'Notes'|ui }} <small>{{ '(optional)'|ui }}</small></summary>
+<textarea name="note" maxlength="500" rows="2" aria-label="{{ 'Notes'|ui }}">{{ f.note|default('') }}</textarea>
+</details>
+{% endif %}
 </div>
 <aside class="form-summary">
 <h2>{{ icon('statement') }} {{ 'Summary'|ui }}</h2>
 {% if kind!='reverse' %}<dl>{% if travel %}<div><dt>{{ ({sale:'Selling price',reissue:'Additional selling price'}[kind]|default('Amount'))|ui }}</dt><dd data-sum="amount">—</dd></div><div><dt>{{ 'Supplier cost'|ui }}</dt><dd data-sum="cost">—</dd></div><div class="total"><dt>{{ 'Gross profit'|ui }}</dt><dd data-sum="profit">—</dd></div>
 {% else %}<div class="total"><dt>{{ 'Amount'|ui }}</dt><dd data-sum="amount">—</dd></div>{% endif %}</dl>{% endif %}
-<div class="actions"><button name="mode" value="save">{{ icon('save') }}{{ (f.amend|default(0)?'Save changes':(kind=='sale'?'Save sale':'Save transaction'))|ui }}</button><button class="secondary" name="mode" value="preview">{{ icon('check') }}{{ 'Check amounts before saving'|ui }}</button>{% if cancel %}<a href="{{ cancel }}">{{ 'Cancel'|ui }}</a>{% endif %}</div>
+<div class="actions"><button name="mode" value="save">{{ icon('save') }}{{ (f.amend|default(0)?'Save changes':(kind=='sale'?'Save sale':'Save transaction'))|ui }}</button><button class="secondary" name="mode" value="preview">{{ icon('check') }}{{ 'Review amounts'|ui }}</button>{% if cancel %}<a href="{{ cancel }}">{{ 'Cancel'|ui }}</a>{% endif %}</div>
 </aside>
 </form>
 <script>

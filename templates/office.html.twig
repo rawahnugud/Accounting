@@ -16,8 +16,22 @@
 {% if section=='dashboard' %}
 
 <section class="daily-work no-print" aria-labelledby="daily-work-title">
-<div class="workspace-block-title"><span class="workspace-icon">{{ icon('home') }}</span><div><h2 id="daily-work-title">{{ 'Daily operations'|ui }}</h2><p>{{ (info.role=='viewer'?'Browse balances and account statements.':'Start an entry or look up a balance without opening the menu.')|ui }}</p></div></div>
-<div class="task-links daily">{% if info.role!='viewer' %}{% for k in ['sale','receipt','supplier_payment','balance_transfer'] %}<a href="{{ path('task',{branch:branch,task:k|replace({'_':'-'})}) }}">{{ icon(k) }}{{ (tasks[k])|ui }}</a>{% endfor %}<a href="{{ path('work_area',{branch:branch,section:'cash-safe',action:'deposit'}) }}#add-cash">{{ icon('transfer') }}{{ 'Add cash'|ui }}</a>{% endif %}<a href="{{ path('office',{branch:branch,section:'statement'}) }}">{{ icon('search') }}{{ 'Find a statement'|ui }}</a><a href="{{ path('work_area',{branch:branch,section:'banks',action:'statement'}) }}">{{ icon('cash') }}{{ 'Bank statements'|ui }}</a></div>
+<h2 id="daily-work-title">{{ 'Daily operations'|ui }}</h2>
+<div class="task-links daily">
+{% if info.role!='viewer' %}
+{% for k in ['sale','receipt'] %}<a href="{{ path('task',{branch:branch,task:k|replace({'_':'-'})}) }}">{{ icon(k) }}{{ (tasks[k])|ui }}</a>{% endfor %}
+<a href="{{ path('work_area',{branch:branch,section:'cash-safe',action:'deposit'}) }}#add-cash">{{ icon('transfer') }}{{ 'Add cash'|ui }}</a>
+{% endif %}
+<a href="{{ path('office',{branch:branch,section:'statement'}) }}">{{ icon('search') }}{{ 'Find a statement'|ui }}</a>
+{% if info.role=='viewer' %}<a href="{{ path('work_area',{branch:branch,section:'banks',action:'statement'}) }}">{{ icon('cash') }}{{ 'Bank statements'|ui }}</a>{% endif %}
+</div>
+{% if info.role!='viewer' %}
+<details class="focus-disclosure daily-more"><summary>{{ 'More actions'|ui }}</summary>
+<div class="task-links">
+{% for k in ['supplier_payment','balance_transfer'] %}<a href="{{ path('task',{branch:branch,task:k|replace({'_':'-'})}) }}">{{ icon(k) }}{{ (tasks[k])|ui }}</a>{% endfor %}
+<a href="{{ path('work_area',{branch:branch,section:'banks',action:'statement'}) }}">{{ icon('cash') }}{{ 'Bank statements'|ui }}</a>
+</div></details>
+{% endif %}
 </section>
 {% set approvals=pending|filter(r=>r.values.why is defined) %}{% set drafts=pending|filter(r=>r.values.why is not defined) %}
 {% if approvals %}<section class="unfinished approvals"><h2>{{ (info.role=='admin' ? 'Waiting for your approval' : 'Waiting for approval')|ui }}</h2>
@@ -170,7 +184,7 @@ addEventListener('beforeprint',()=>document.querySelectorAll('.doc-accounting').
 document.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>open(b.dataset.open)));
 document.querySelectorAll('dialog [data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
 if(location.hash==='#change')open('change');})();</script>{% endif %}
-{% else %}<form method="get" class="card filter-bar workspace-filter"><div class="workspace-block-title"><span class="workspace-icon">{{ icon('search') }}</span><div><h2>{{ 'Find an entry'|ui }}</h2><p>{{ 'Search by ticket, PNR or reference, or narrow the list by date and transaction type.'|ui }}</p></div></div>{% if branch %}<input type="hidden" name="branch" value="{{ branch }}">{% endif %}<div class="grid"><label>{{ 'From'|ui }}<input type="date" name="from" value="{{ app.request.query.get('from') }}"></label><label>{{ 'Through'|ui }}<input type="date" name="to" value="{{ app.request.query.get('to') }}"></label>
+{% else %}<form method="get" class="card filter-bar workspace-filter"><div class="workspace-block-title"><span class="workspace-icon">{{ icon('search') }}</span><div><h2>{{ 'Find an entry'|ui }}</h2></div></div>{% if branch %}<input type="hidden" name="branch" value="{{ branch }}">{% endif %}<div class="grid"><label>{{ 'From'|ui }}<input type="date" name="from" value="{{ app.request.query.get('from') }}"></label><label>{{ 'Through'|ui }}<input type="date" name="to" value="{{ app.request.query.get('to') }}"></label>
 <label>{{ 'Account or statement'|ui }}<select name="account"><option value="">{{ 'All accounts'|ui }}</option>{% for k,n in names %}<option value="{{ k }}" {{ app.request.query.get('account')==k?'selected' }}>{{ n }}</option>{% endfor %}</select></label>
 <label>{{ 'Transaction history'|ui }}<select name="history"><option value="">{{ 'All'|ui }}</option>{% for key,label in historyViews %}<option value="{{ key }}" {{ history==key?'selected' }}>{{ label|ui }}</option>{% endfor %}</select></label>
 <label>{{ 'Ticket, PNR, airline, service or reference'|ui }}<input name="search" value="{{ app.request.query.get('search') }}"></label><label>{{ 'Staff'|ui }}<select name="user"><option value="">{{ 'All staff'|ui }}</option>{% for s in staff %}<option value="{{ s.id }}" {{ app.request.query.get('user')==s.id?'selected' }}>{{ s.name }}</option>{% endfor %}</select></label></div><button>{{ icon('filter') }}{{ 'Apply filters'|ui }}</button></form><div class="actions page-links"><button onclick="window.print()">{{ icon('print') }}{{ 'Print / save PDF'|ui }}</button><a href="{{ path('office',app.request.query.all|merge({branch:branch,section:'export',back:null})) }}">{{ 'Download CSV'|ui }}</a> <a href="{{ path('office',app.request.query.all|merge({branch:branch,section:'workbook',back:null})) }}">{{ 'Excel workbook'|ui }}</a></div>{% endif %}
