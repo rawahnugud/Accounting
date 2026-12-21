@@ -323,12 +323,16 @@ final class Books
             throw new DomainException('Choose an expense category from the list.');
         }
         $inherited=$original && in_array($kind,['reissue','refund'],true) ? json_decode($original['details'],true) : [];
-        foreach (['service','passenger','pnr','ticket','airline','route','note','category'] as $field) {
+        foreach (['service','passenger','pnr','ticket','airline','route','hotel','location','visa_type','check_in','check_out','note','category'] as $field) {
             $meta[$field]=trim($f[$field] ?? '');
             // Reissues and refunds keep the original ticket's details unless staff enter new ones.
             if ($meta[$field]==='' && !in_array($field,['note','category'],true)) { $meta[$field]=(string)($inherited[$field] ?? ''); }
             if (mb_strlen($meta[$field])>500) { throw new DomainException('Detail exceeds 500 characters.'); }
         }
+        foreach (['check_in','check_out'] as $field) {
+            if ($meta[$field]!=='' && !preg_match('/^\d{4}-\d{2}-\d{2}$/',$meta[$field])) { throw new DomainException('Enter dates as YYYY-MM-DD.'); }
+        }
+        if ($meta['check_in']!=='' && $meta['check_out']!=='' && $meta['check_out']<$meta['check_in']) { throw new DomainException('The end date is before the start date.'); }
         // Every ticket operation names its passenger; reissues and refunds may take it from the original sale.
         if (in_array($kind,['sale','reissue','refund'],true) && $meta['passenger']==='') { throw new DomainException('Enter the passenger name.'); }
         // A ticket number already on a live sale is usually a typing slip; staff tick a box when it really is sold again.

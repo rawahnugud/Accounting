@@ -49,12 +49,15 @@
 {% set field='supplier' %}{{ include('account_field.html.twig') }}
 <label>{{ 'Supplier cost'|ui }}<span class="joined"><input name="cost" inputmode="decimal" value="{{ f.cost|default('') }}"><select name="cost_currency" aria-label="{{ 'Supplier cost currency'|ui }}">{% for code,n in prec %}<option {{ f.cost_currency|default(f.currency|default(info.base))==code?'selected' }}>{{ code }}</option>{% endfor %}</select></span><small>{{ 'Select the supplier when entering a cost.'|ui }}</small></label>
 </div></section>
-<section class="form-section"><h2><span>3</span>{{ 'Ticket details'|ui }}</h2><div class="grid">
+<section class="form-section"><h2><span>3</span>{{ 'Booking details'|ui }}</h2><div class="grid">
 {% endif %}
 {% if not travel and kind not in ['reverse','transfer','balance_transfer'] %}<label data-rate>{{ 'Exchange rate'|ui }} ({{ 'units per 1'|ui }} <bdi>{{ info.base }}</bdi>) {{ '(optional)'|ui }}<input name="override" inputmode="decimal" value="{{ f.override|default('') }}"><small>{{ 'Enter the agreed rate when the bank or safe and the account use different currencies. Leave blank to use the saved rate.'|ui }}</small></label><label data-pair hidden>{{ 'Agreed rate'|ui }} <bdi data-pair-text></bdi> {{ '(optional)'|ui }}<input name="pair" inputmode="decimal" value="{{ f.pair|default('') }}"><small>{{ 'For two foreign currencies: what one unit of the first is worth in the second. The account is charged at exactly this rate; the saved rates are not changed.'|ui }}</small></label>{% elseif kind in ['transfer','balance_transfer'] %}<label data-rate>{{ 'Exchange rate'|ui }} ({{ 'units per 1'|ui }} <bdi>{{ info.base }}</bdi>) {{ '(optional)'|ui }}<input name="override" inputmode="decimal" value="{{ f.override|default('') }}"><small>{{ 'Only needed between accounts in different currencies.'|ui }}</small></label>{% endif %}
 {% if kind in ['fee','liability'] %}<label>{{ 'Expense category'|ui }}<select name="category"><option value="">{{ 'Other expenses'|ui }}</option>{% for c in expenseCategories %}<option value="{{ c }}" {{ f.category|default('')==c?'selected' }}>{{ c|ui }}</option>{% endfor %}</select></label>{% endif %}
 {% if not travel %}{{ dateRef }}{% endif %}
-{% if travel %}{% for k,label in {passenger:'Passenger name',ticket:'Ticket number',pnr:'Booking reference (PNR)',airline:'Airline',route:'Route'} %}<label>{{ (label)|ui }}<input name="{{ k }}" value="{{ f[k]|default('') }}" {{ k=='passenger' and kind=='sale'?'required' }}></label>{% endfor %}{% endif %}
+{% if travel %}<label>{{ 'Passenger name'|ui }}<input name="passenger" value="{{ f.passenger|default('') }}" {{ kind=='sale'?'required' }}></label>
+{# Each detail shows only for the services listed; Other also covers services an admin adds. A field can carry a different label per service. #}
+{% set serviceGroups=['Ticket','Visa','Hotel','Insurance','Umrah','Transfer'] %}{% set svc=f.service|default('') %}{% set group=svc in serviceGroups ? svc : (svc ? 'Other' : 'Ticket') %}
+{% for d in [['ticket','Ticket number','Ticket'],['pnr','Booking reference (PNR)','Ticket Umrah'],['pnr','Application number','Visa'],['pnr','Confirmation number','Hotel'],['pnr','Policy number','Insurance'],['pnr','Booking reference','Transfer Other'],['airline','Airline','Ticket Umrah'],['route','Route','Ticket'],['route','Pick-up and drop-off','Transfer'],['hotel','Hotel name','Hotel Umrah'],['location','Country','Visa'],['location','City','Hotel'],['location','Travel destination','Insurance Other'],['visa_type','Visa type','Visa'],['check_in','Check-in date','Hotel'],['check_in','Cover starts','Insurance'],['check_in','Departure date','Umrah'],['check_in','Transfer date','Transfer'],['check_in','Service date','Other'],['check_out','Check-out date','Hotel'],['check_out','Cover ends','Insurance'],['check_out','Return date','Umrah']] %}{% set off=group not in d[2]|split(' ') %}<label data-services="{{ d[2] }}" {{ off?'hidden' }}>{{ d[1]|ui }}<input name="{{ d[0] }}" value="{{ f[d[0]]|default('') }}" {{ d[0] starts with 'check_' ? 'type="date"' }} {{ off?'disabled' }}></label>{% endfor %}{% endif %}
 {% if kind=='sale' and (duplicate or f.duplicate_ok|default('')) %}<label class="check"><input type="checkbox" name="duplicate_ok" value="1" {{ f.duplicate_ok|default('') ? 'checked' }}> {{ 'This ticket number is being sold again. Save it anyway.'|ui }}</label>{% endif %}
 {% if linked %}<label>{{ 'Original document'|ui }} {{ (kind not in ['reverse','reissue','refund']?'(optional)')|ui }}<input name="related" inputmode="numeric" pattern="[0-9]+" list="documents" placeholder="{{ 'Choose or enter the D-number digits'|ui }}" value="{{ f.related|default('') }}" {{ kind in ['reverse','reissue','refund']?'required' }}>
 {% set openFor={receipt:['customer:',['sale','reissue','opening_party']],supplier_payment:['supplier:',['sale','reissue','opening_party']],salary_payment:['employee:',['payroll']],repayment:['creditor:',['liability','loan']],customer_refund:['customer:',['refund']],supplier_refund:['supplier:',['refund']]}[kind]|default(null) %}
@@ -151,6 +154,13 @@ document.querySelectorAll('.task-form select[name=customer],.task-form select[na
         else if (cost===null || costCurrency===currency) { const profit=({{ kind=='refund' ? -1 : 1 }})*(amount-(cost || 0)); sum('profit',money(profit,currency),profit<0); }
         else { sum('profit',{{ 'Converted when saved'|ui|json_encode|raw }}); }
     }
+    // The chosen service decides which booking details show; hidden ones are disabled so they are not saved.
+    {% if travel %}const groups={{ serviceGroups|json_encode|raw }};
+    function showService() {
+        const svc=el.service.value, group=groups.includes(svc) ? svc : (svc ? 'Other' : 'Ticket');
+        form.querySelectorAll('[data-services]').forEach(function(label) { label.hidden=!label.dataset.services.split(' ').includes(group); label.querySelector('input').disabled=label.hidden; });
+    }
+    el.service.addEventListener('change',showService); showService();{% endif %}
     form.addEventListener('change',refresh); form.addEventListener('input',refresh); refresh();
     form.addEventListener('change',summarise); form.addEventListener('input',summarise); summarise();
     form.addEventListener('submit',function() { try { if (el.cash && el.cash.value) { localStorage.setItem('mt-cash-{{ branch }}',el.cash.value); } } catch (e) {} });
@@ -174,7 +184,7 @@ if (passengers) {
         const row=document.getElementById('passenger-row').content.firstElementChild.cloneNode(true);
         row.querySelectorAll('input').forEach(i=>{ i.name=i.name.replace(/N$/,n); });
         row.querySelector('bdi').textContent=n;
-        passengers.append(row); row.querySelector('input').focus();
+        passengers.append(row); sale.elements.service.dispatchEvent(new Event('change')); row.querySelector('input').focus();
     });
     passengers.addEventListener('click',function(e) {
         const button=e.target.closest('[data-remove-passenger]');
