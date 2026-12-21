@@ -5,12 +5,19 @@
 {% set here=app.request.pathInfo~(app.request.queryString?'?'~app.request.queryString:'') %}
 {% set listParam=balanceList?{list:balanceList}:{} %}
 {{ include('quick_add.html.twig',{quickPage:'statement'}) }}
-<form class="statement-tools card" method="get">{% if branch %}<input type="hidden" name="branch" value="{{ branch }}">{% endif %}{% if balanceList %}<input type="hidden" name="list" value="{{ balanceList }}">{% endif %}<div class="workspace-block-title"><span class="workspace-icon">{{ icon('statement') }}</span><div><h2>{{ 'Find a statement'|ui }}</h2><p>{{ 'Choose an account and date range.'|ui }}</p></div></div>
+{% if selected %}<details class="focus-disclosure statement-filters"{{ error?' open' }}><summary>{{ icon('filter') }} {{ 'Change account or dates'|ui }}</summary>{% endif %}
+<form class="statement-tools card" method="get">{% if branch %}<input type="hidden" name="branch" value="{{ branch }}">{% endif %}{% if balanceList %}<input type="hidden" name="list" value="{{ balanceList }}">{% endif %}
 <div class="grid"><label id="statement-search" hidden>{{ 'Find account by name'|ui }}<input type="search" id="account-search" autocomplete="off"></label><label>{{ 'Account'|ui }}<select id="statement-account" name="account" required>
 <option value="">{{ 'Choose an account'|ui }}</option>
 {% for group,items in groups %}<optgroup label="{{ group|ui }}">{% for key,a in items %}<option value="{{ key }}" {{ selected==key?'selected' }}>{{ a.name }} · {{ a.currency }}</option>{% endfor %}</optgroup>{% endfor %}
 </select></label><label>{{ 'From'|ui }}<input name="from" type="date" value="{{ from }}" required></label><label>{{ 'Through'|ui }}<input name="to" type="date" value="{{ to }}" required></label></div>
-<div class="actions"><button>{{ icon('statement') }}{{ 'Show statement'|ui }}</button><button class="secondary" name="period" value="month">{{ 'This month'|ui }}</button><button class="secondary" name="period" value="last">{{ 'Last month'|ui }}</button><button class="secondary" name="period" value="year">{{ 'Year to date'|ui }}</button><button class="secondary" name="period" value="all">{{ 'From the start'|ui }}</button></div></form>
+<div class="actions statement-periods"><button>{{ icon('statement') }}{{ 'Show statement'|ui }}</button>
+<button class="secondary" name="period" value="month">{{ 'This month'|ui }}</button>
+<button class="secondary" name="period" value="last">{{ 'Last month'|ui }}</button>
+<details class="focus-disclosure more-periods"><summary>{{ 'More periods'|ui }}</summary>
+<div class="actions"><button class="secondary" name="period" value="year">{{ 'Year to date'|ui }}</button><button class="secondary" name="period" value="all">{{ 'From the start'|ui }}</button></div>
+</details>
+</div></form>{% if selected %}</details>{% endif %}
 <script>
 (() => {
  const field=document.getElementById('account-search'), menu=document.getElementById('statement-account');
@@ -54,8 +61,9 @@
 </div>{% endif %}
 {% if statement %}
 <div class="actions"><button type="button" onclick="window.print()">{{ icon('print') }}{{ 'Print / save PDF'|ui }}</button>
-<a href="{{ path('office',{branch:branch,section:'statement',account:selected,from:from,to:to,download:'pdf'}|merge(listParam)) }}">{{ 'Download PDF'|ui }}</a>
+<details class="focus-disclosure statement-downloads"><summary>{{ icon('download') }} {{ 'Downloads and options'|ui }}</summary><div class="actions"><a href="{{ path('office',{branch:branch,section:'statement',account:selected,from:from,to:to,download:'pdf'}|merge(listParam)) }}">{{ 'Download PDF'|ui }}</a>
 <a href="{{ path('office',{branch:branch,section:'statement',account:selected,from:from,to:to,download:'csv'}|merge(listParam)) }}">{{ 'Download CSV'|ui }}</a>{% if info.role=='admin' and account.currency!=info.base and (selected starts with 'customer:' or selected starts with 'supplier:') %}<a href="{{ path('control',{setup:'rerate',branch:branch,account:selected,currency:account.currency,from:from,to:to}) }}#setup-rerate">{{ 'Re-rate this account'|ui }}</a>{% endif %}
+</div></details>
 {% set party=selected|split(':') %}
 {% if info.role!='viewer' and party[0] in ['customer','supplier'] %}<a class="button" href="{{ path('task',{branch:branch,task:party[0]=='customer'?'receipt':'supplier-payment',(party[0]):party[1],back:here}) }}">{{ icon(party[0]=='customer'?'receipt':'supplier_payment') }}{{ (party[0]=='customer'?'Record receipt':'Pay supplier')|ui }}</a>{% endif %}{% if info.role!='viewer' and party[0] in ['customer','supplier','creditor','employee'] %} <a class="button secondary" href="{{ path('task',{branch:branch,task:'balance-transfer',from:party[0]~':'~party[1],back:here}) }}">{{ icon('balance_transfer') }}{{ 'Journal transfer'|ui }}</a>{% endif %}
 {% if statement.lines|length>1 %}<label class="statement-find">{{ 'Find in this statement'|ui }}<input type="search" id="line-search" autocomplete="off" placeholder="{{ 'Passenger, PNR, ticket, reference or amount'|ui }}"></label>{% endif %}

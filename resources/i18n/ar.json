@@ -1006,5 +1006,10 @@
   "Add an employee": "إضافة موظف",
   "Record type": "نوع السجل",
   "Add a record without leaving this section. This does not post a transaction.": "أضف سجلاً من نفس القسم. الإضافة لا تسجّل أي حركة مالية.",
-  "Save new record": "حفظ السجل الجديد"
+  "Save new record": "حفظ السجل الجديد",
+  "More actions": "المزيد من العمليات",
+  "Change account or dates": "تغيير الحساب أو الفترة",
+  "More periods": "فترات أخرى",
+  "Downloads and options": "التنزيل والخيارات",
+  "Review amounts": "مراجعة المبالغ"
 }

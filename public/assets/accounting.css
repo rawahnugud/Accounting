@@ -1078,3 +1078,56 @@ html[data-theme=light] .nav-admin{border-color:var(--line)}
   .quick-add-form button{margin-top:.65rem}
   .quick-add-form [hidden]{display:none}
 }
+
+/* Keep the first view for daily work; optional controls open only when needed. */
+@media screen{
+  .staff .topbar{min-height:2.8rem;padding-block:.35rem}
+  .staff .page-heading{margin-block:.75rem .45rem}
+  .staff .page-heading h1{font-size:clamp(1.25rem,1.8vw,1.58rem)}
+  .staff main .card{padding:.85rem .95rem}
+  .staff main form.card{margin-block-end:.85rem}
+  .staff main .workspace-block-title{margin-block-end:.55rem}
+  .staff .task-form .grid,.staff .workspace-filter .grid,.staff .statement-tools .grid,.staff .report-form .grid{gap:.65rem .8rem}
+  .staff main :is(input,select,textarea):not([type=checkbox],[type=radio],[type=hidden]){padding-block:.45rem}
+  .staff main :is(button,.button,.task-links a){min-height:2.6rem}
+  .staff .daily-work{padding:.75rem .85rem}
+  .daily-work h2{margin:0 0 .5rem;font-size:.96rem}
+  .staff .daily-work .task-links{gap:.4rem;margin:0}
+  .staff .daily-work .task-links a{min-height:2.6rem;padding:.42rem .55rem;font-size:.85rem}
+  .daily-work .task-links a::after{display:none}
+  .staff .area-intro{padding:.2rem 0;background:none;border:0;box-shadow:none}
+  .area-intro .workspace-icon{width:1.75rem;height:1.75rem}
+  .work-list{gap:.6rem}
+  .work-card-head{margin-block-end:.3rem}
+  .work-directory .work-actions>a,.work-account{min-height:2.45rem}
+  .staff main .quick-add{padding:0}
+  .staff .quick-add:not([open]){width:fit-content;max-width:100%;margin-block-end:.5rem}
+  .staff .quick-add>summary{padding:.4rem .65rem}
+  .quick-add .quick-add-form{margin:.4rem .65rem .6rem}
+  .staff .task-form.with-summary{padding-inline:0;padding-block-start:0;gap:.7rem}
+  .form-main{padding:.8rem .95rem}
+  .required-hint{margin:0 0 .65rem;color:var(--muted);font-size:.79rem}
+  .form-section+.form-section{margin-top:.85rem;padding-top:.85rem}
+  .form-section>h2{margin-block-end:.55rem}
+  .form-section>.grid+.grid{margin-top:.65rem}
+  .form-summary{padding:.85rem}
+  .form-summary .actions button{min-height:2.6rem}
+  .staff main .focus-disclosure{margin:.35rem 0 0;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--paper);box-shadow:none}
+  .focus-disclosure>summary{padding:.4rem .6rem;color:var(--wine);font-size:.84rem}
+  .focus-disclosure>:not(summary),.focus-disclosure>:not(summary):first-of-type,.focus-disclosure>:last-child:not(summary){margin:.35rem .6rem .55rem}
+  .focus-disclosure:not([open]){width:fit-content;max-width:100%}
+  .focus-disclosure .actions,.statement-periods,.report-periods{column-gap:.35rem;row-gap:.35rem}
+  .staff .focus-disclosure.statement-filters{margin-block-end:.6rem}
+  .staff .statement-filters .statement-tools{border:0;box-shadow:none;margin:0;padding:.6rem}
+  .staff .focus-disclosure.optional-notes{padding-top:0}
+  .focus-disclosure.optional-notes textarea{display:block;width:calc(100% - 1.2rem)}
+  .staff .statement-downloads,.staff .more-periods{margin:0}
+  .statement-downloads .actions a{display:inline-block;padding:.2rem .3rem}
+  .staff .tabos-menu>summary,.staff .tabos-dashboard{min-height:3.15rem}
+  .staff .tabos-nav{min-height:3.15rem}
+}
+@media screen and (min-width:901px){.task-form.with-summary{grid-template-columns:minmax(0,1fr) minmax(13rem,16rem)}}
+@media screen and (max-width:900px){
+  .staff .task-form.with-summary{padding-bottom:calc(var(--summary-height,8rem) + .45rem)}
+  .form-summary{padding:.45rem .65rem calc(.45rem + env(safe-area-inset-bottom))}
+}

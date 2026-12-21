@@ -13,7 +13,7 @@
 'staff-salaries':['user','Manage salaries, advances and leave using existing permissions.'],
 'services':['sale','Record a sale or refund, or find an existing entry.'],
 } %}
-<div class="workspace-block-title area-intro"><span class="workspace-icon">{{ icon(workspaceGuides[section][0]) }}</span><div><p class="workspace-eyebrow">{{ info.company }} · {{ info.name }}</p><p>{{ workspaceGuides[section][1]|ui }}</p></div></div>
+<div class="workspace-block-title area-intro"><span class="workspace-icon">{{ icon(workspaceGuides[section][0]) }}</span><p>{{ workspaceGuides[section][1]|ui }}</p></div>
 {% if section=='accounts' %}
 {{ include('quick_add.html.twig',{quickPage:section,quickScope:category|lower}) }}
 <nav class="page-links" aria-label="{{ 'Account shortcuts'|ui }}">
