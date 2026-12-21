@@ -1341,6 +1341,8 @@ html[data-theme=light] .nav-admin{border-color:var(--line)}
   .statement-table td.details{min-width:0}
   .statement-table tr[data-line][hidden]{display:table-row!important}
   .statement-table #no-match{display:none!important}
+}
+
 /* Finishing layer: calmer surfaces, clearer depth and steadier alignment on every screen.
    Colours, menus and navigation order stay as they are. */
 input[type=hidden]{display:none!important}
@@ -1366,7 +1368,7 @@ input[type=hidden]{display:none!important}
   .staff main details>summary:hover{background:#fbf8fc}
   .staff main .daily-work{border-inline-start:3px solid var(--wine)}
   /* Buttons and fields. */
-  .staff button:not(.secondary,.theme-toggle,[class*=link],[class*=icon]),.staff a.button:not(.secondary){box-shadow:0 1px 2px rgba(90,14,51,.18);transition:background .15s,box-shadow .15s,transform .1s}
+  .staff button:not(.secondary,.theme-toggle,[class*=link],[class*=icon],table button),.staff a.button:not(.secondary){box-shadow:0 1px 2px rgba(90,14,51,.18);transition:background .15s,box-shadow .15s,transform .1s}
   .staff button:active,.staff a.button:active{transform:translateY(1px)}
   .staff main :is(input,select,textarea):not([type=checkbox],[type=radio]){border-color:#dcd3e0;background-color:#fff;transition:border-color .15s,box-shadow .15s}
   .staff main :is(input,select,textarea):not([type=checkbox],[type=radio]):hover{border-color:#c9bccf}
