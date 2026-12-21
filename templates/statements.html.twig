@@ -1,6 +1,7 @@
 {% extends 'layout.html.twig' %}
 {% set sectionNames={profit:'Profit and loss',performance:'Profitability',sheet:'Balance sheet',aging:'Aging',flows:'Cash movements',exposure:'Currency exposure'} %}
 {% set title=(focus?sectionNames[focus]:'Management reports')|ui ~' · '~info.name %}
+{% block page_icon %}<span class="workspace-icon no-print" aria-hidden="true">{{ icon('chart') }}</span>{% endblock %}
 {% block content %}<nav class="page-links"><a href="{{ path('office',{branch:branch,section:'dashboard'}) }}">{{ 'Dashboard'|ui }}</a><a href="{{ path('office',{branch:branch,section:'ledger'}) }}">{{ 'General ledger'|ui }}</a><a href="{{ path('office',{branch:branch,section:'statement'}) }}">{{ 'Account balances'|ui }}</a>{% if focus %}<a href="{{ path('office',{branch:branch,section:'reports',from:from,to:to,in:info.view}) }}">{{ 'All reports'|ui }}</a>{% endif %}</nav>
 <p class="screen-context">{{ info.company }} · {{ 'Total in'|ui }} <bdi>{{ info.view }}</bdi> · {{ from }} {{ 'to'|ui }} {{ to }}</p>
 <form class="card report-form">{% if branch %}<input type="hidden" name="branch" value="{{ branch }}">{% endif %}{% if focus %}<input type="hidden" name="focus" value="{{ focus }}">{% endif %}<div class="workspace-block-title"><span class="workspace-icon">{{ icon('chart') }}</span><div><h2>{{ 'Report filters'|ui }}</h2></div></div>

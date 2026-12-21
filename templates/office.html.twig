@@ -9,10 +9,12 @@
 {% set kind=f.kind|default(app.request.query.get('task','')) %}
 {% set chosen=tasks[kind]|default('') %}
 {% set title=section=='dashboard'?'Dashboard':(section=='post'?(preview?'Review transaction':(chosen?:'Choose a task')):(doc?((types[doc.kind]|default(doc.kind))|ui)~' '~(doc.label ?: 'D-'~doc.id):'General ledger')) %}
+{% block page_icon %}{% if section=='dashboard' %}<span class="workspace-icon no-print" aria-hidden="true">{{ icon('home') }}</span>{% endif %}{% endblock %}
+{% block page_context %}{% if section=='dashboard' %}<p class="context dashboard-context no-print">{{ info.company }} <span>{{ info.view }}</span></p>{% endif %}{% endblock %}
 {% block print_meta %}{% if doc %}<dl class="print-only print-meta"><dt>{{ 'Date'|ui }}</dt><dd><bdi>{{ doc.day }}</bdi></dd><dt>{{ 'Recorded by'|ui }}</dt><dd>{{ doc.staff }}</dd>{% if doc.voided %}<dt>{{ 'Status'|ui }}</dt><dd class="deleted">{{ 'Deleted'|ui }}</dd>{% endif %}</dl>{% endif %}{% endblock %}
 {% block content %}
 {% set here=app.request.pathInfo~(app.request.queryString?'?'~app.request.queryString:'') %}
-{% if not doc %}<p class="context">{{ info.company }} <span>{{ info.view }}</span></p>{% endif %}
+{% if not doc and section!='dashboard' %}<p class="context">{{ info.company }} <span>{{ info.view }}</span></p>{% endif %}
 {% if section=='dashboard' %}
 
 <section class="daily-work no-print" aria-labelledby="daily-work-title">
@@ -45,6 +47,7 @@
 {% set stale=today|date_modify('-30 days')|date('Y-m-d') %}
 {% set reports=path('office',{branch:branch,section:'reports'}) %}
 {# Recent sales and the figures fold away; each browser remembers whether each was left open. #}
+<div class="dashboard-secondary">
 <details class="board-more recent-sales" data-key="salesOpen"><summary>{{ icon('sale') }}{{ 'Recent sales'|ui }}</summary>
 <p class="page-links"><a href="{{ path('office',{branch:branch,section:'ledger'}) }}">{{ 'General ledger'|ui }}</a></p>
 <div class="scroll"><table><thead><tr><th>{{ 'Document'|ui }}</th><th>{{ 'Customer'|ui }}</th><th>{{ 'Date'|ui }}</th><th>{{ 'Selling price'|ui }}</th><th>{{ 'Sales'|ui }} ({{ info.view }})</th><th>{{ 'Gross profit'|ui }} ({{ info.view }})</th>{% if info.role!='viewer' %}<th></th>{% endif %}</tr></thead>
@@ -115,6 +118,7 @@
 {% if banks %}<section class="office-list banks"><h2>{{ 'Bank and safe balances'|ui }} <small>{{ 'Total in'|ui }} <bdi>{{ info.view }}</bdi> <bdi class="{{ metrics['Cash'] starts with '-' ? 'negative' }}">{{ metrics['Cash'] }}</bdi></small></h2>
 <div class="tiles">{% for b in banks %}<a href="{{ path('office',{branch:branch,section:'statement',account:'cash:'~b.id,list:b.kind}) }}"><span>{{ b.name }}</span><strong class="{{ b.balance starts with '-' ? 'negative' }}"><bdi>{{ b.balance }}</bdi> <bdi>{{ b.currency }}</bdi></strong>{% if b.currency!=info.view %}<small><bdi>{{ b.report }} {{ info.view }}</bdi></small>{% endif %}</a>{% endfor %}</div></section>{% endif %}
 </details>
+</div>
 <script>document.querySelectorAll('details[data-key]').forEach(function(d){var k=d.dataset.key;try{d.open=localStorage.getItem(k)==='1'}catch(e){}d.addEventListener('toggle',function(){try{localStorage.setItem(k,d.open?'1':'0')}catch(e){}})})</script>
 {% elseif section=='post' %}
 {% if payment %}

@@ -1,6 +1,7 @@
 {% extends 'layout.html.twig' %}
 {% set title=scopeLabel ? scopeLabel : 'Account statements' %}
 {% import 'statement_macros.html.twig' as m %}
+{% block page_icon %}<span class="workspace-icon no-print" aria-hidden="true">{{ icon('statement') }}</span>{% endblock %}
 {% block content %}
 {% set here=app.request.pathInfo~(app.request.queryString?'?'~app.request.queryString:'') %}
 {% set listParam=balanceList?{list:balanceList}:{} %}

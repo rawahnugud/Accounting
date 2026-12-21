@@ -1182,3 +1182,62 @@ html[data-theme=light] .nav-admin{border-color:var(--line)}
 @media screen and (min-width:1150px) {
   .staff .entry-form .entry-pricing>.grid{grid-template-columns:minmax(0,1.35fr) repeat(3,minmax(0,1fr))}
 }
+
+/* Accounting workspace: the same hierarchy from the dashboard to reports. */
+@media screen {
+  body.staff {
+    --page:#f6f5f7;--paper:#fff;--thead:#f4f2f6;--line:#e6e0e8;--line-2:#d5ccd9;
+    --ink:#251d2a;--body:#43394a;--muted:#65596d;
+    --radius:12px;--radius-sm:8px;--shadow:0 2px 5px rgba(42,22,49,.055);
+  }
+  .staff #workspace,.staff .topbar{padding-inline:max(clamp(.8rem,2vw,1.5rem),calc((100% - 1380px)/2))}
+  .staff .topbar{background:#fbfafc}
+  .staff .page-heading{border-block-end:1px solid var(--line);margin-block:.85rem .8rem;padding-block:.15rem .65rem;gap:.65rem}
+  .page-heading-text{min-width:0}
+  .page-intro{margin:.2rem 0 0;color:var(--muted);font-size:.84rem}
+  .page-heading>.workspace-icon{width:2.5rem;height:2.5rem}
+  .dashboard-context{margin:0;margin-inline-start:auto;font-size:.83rem;justify-content:flex-end}
+  .staff main :is(.card,.scroll,.office-list,.work-directory,nav.tabs){border-color:var(--line)}
+  .staff main .daily-work{border-inline-start-width:1px;padding:.8rem 1rem}
+  .staff .daily-work h2{font-size:1rem}
+  .staff .daily-work .task-links.daily{gap:.55rem}
+  .staff .daily-work .task-links.daily a{min-height:3.2rem;background:#faf8fb;border-color:var(--line);font-weight:650}
+  .staff .daily-work .task-links.daily a:first-child{background:var(--wine);border-color:var(--wine);color:#fff}
+  .staff .daily-work .task-links.daily a:first-child:hover{background:var(--deep);color:#fff}
+  .staff .daily-work .task-links.daily a:not(:first-child):hover{color:var(--wine);background:var(--rose);border-color:var(--wine)}
+  .staff .daily-work .task-links a:has(>.icon){justify-content:flex-start}
+  .staff .daily-work .task-links.daily a>.icon{border-radius:8px}
+  .dashboard-secondary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+  .staff main .dashboard-secondary>.board-more{margin:0;border:1px solid var(--line);border-radius:var(--radius);min-width:0}
+  .dashboard-secondary>.board-more[open]{grid-column:1/-1}
+  .dashboard-secondary>.board-more>summary{font-size:.93rem;color:var(--ink)}
+  .staff main nav.tabs{padding:.28rem;gap:.3rem}
+  .staff main nav.tabs a[aria-current]{background:var(--rose);box-shadow:inset 0 0 0 1px var(--rose-2);color:var(--wine)}
+  .staff .work-card-head{padding-block-end:.55rem;margin-block-end:.45rem;border-block-end:1px solid var(--line)}
+  .work-statement{display:flex;align-items:center;gap:.45rem;min-height:2.55rem;font-weight:600;text-decoration:none}
+  .work-statement:hover{text-decoration:underline}
+  .work-statement .icon{width:1.05rem;height:1.05rem}
+  .staff main .task-links a:hover{transform:none;box-shadow:var(--shadow)}
+  .staff main .statement-paper{border-color:var(--line);border-radius:var(--radius)}
+  .staff main .scroll table:not(.stack) :is(thead th,tr:first-child>th){background-color:var(--thead)}
+  .staff main .scroll table:not(.stack) tbody tr:focus-within td{background-color:var(--rose)}
+  .staff main :is(.workspace-filter,.report-form,.statement-tools){background:var(--paper);border-color:var(--line)}
+  .staff main :is(a,button,summary,input,select,textarea):focus-visible{outline-color:var(--wine)}
+}
+@media screen and (min-width:1061px) {
+  .staff .tabos-masthead,.staff .tabos-nav{padding-inline:max(.8rem,calc((100% - 1380px)/2))}
+  .staff .tabos-nav{align-items:center;gap:.2rem;padding-block:.25rem;background:var(--deep)}
+  .staff :is(.tabos-menu>summary,.tabos-dashboard){min-height:2.85rem;border-radius:8px}
+  .staff .tabos-dashboard{margin-inline-end:.15rem}
+  .staff :is(.tabos-menu[data-current]>summary,.tabos-menu[open]>summary,.tabos-dashboard[aria-current]){background:var(--rose);color:var(--wine)}
+  .staff .tabos-nav .tabos-options{border-radius:10px}
+}
+@media screen and (max-width:600px) {
+  .dashboard-secondary{grid-template-columns:minmax(0,1fr)}
+  .dashboard-context{max-width:46%}
+  .staff .daily-work .task-links.daily:has(a:nth-child(4)) a:first-child{grid-column:auto}
+  .staff .daily-work .task-links.daily a{min-height:3.05rem}
+}
+@media screen and (min-width:1061px) and (max-width:1200px) {
+  .staff :is(.tabos-menu>summary,.tabos-dashboard){padding-inline:.48rem}
+}

@@ -5,7 +5,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#85144b">
 <title>{{ title|ui }} · {{ 'Midnight Travel Accounting'|ui }}</title>
-<link rel="stylesheet" href="{{ app.request.basePath }}/assets/accounting.css?v=56">
+<link rel="stylesheet" href="{{ app.request.basePath }}/assets/accounting.css?v=57">
 <link rel="icon" href="{{ app.request.basePath }}/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="{{ app.request.basePath }}/assets/favicon.png"><link rel="apple-touch-icon" href="{{ app.request.basePath }}/assets/apple-touch-icon.png">
 <script>try{if(localStorage.getItem('theme')!=='dark')document.documentElement.dataset.theme='light'}catch(e){}</script>
 </head>
@@ -102,7 +102,12 @@ document.addEventListener('keydown',e=>{
 <main id="workspace" class="frame">
 {% if app.user %}<div class="document-brand print-only print-head"><img src="{{ app.request.basePath }}/assets/midnight-travel.png" alt="Midnight Travel"><div><strong><span lang="ar" dir="rtl">وكالة ميد نايت للسفر و السياحة</span></strong>{% if profile.address|default('') %}<div>{{ profile.address }}</div>{% endif %}{% if profile.contact|default('') %}<div>{{ profile.contact }}</div>{% endif %}</div></div>{% endif %}
 {% if not app.user %}<img class="login-logo" src="{{ app.request.basePath }}/assets/midnight-travel.png" alt="Midnight Travel">{% endif %}
-<div class="page-heading"><h1>{{ title|ui }}</h1>{% block print_meta %}{% endblock %}</div>
+<div class="page-heading">
+{% block page_icon %}{% endblock %}
+<div class="page-heading-text"><h1>{{ title|ui }}</h1>{% block page_intro %}{% endblock %}</div>
+{% block page_context %}{% endblock %}
+{% block print_meta %}{% endblock %}
+</div>
 {% for error in app.flashes('error') %}<p role="alert">{{ error|ui }}</p>{% endfor %}
 {% for message in app.flashes('message') %}<p role="status">{{ message|ui }}</p>{% endfor %}
 {% block content %}{% endblock %}
