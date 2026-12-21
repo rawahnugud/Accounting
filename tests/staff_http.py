@@ -73,6 +73,8 @@ with tempfile.TemporaryDirectory() as temp:
             assert "Staff sign in" not in call("/login",creds)
             home = call("/")
             assert "Recent sales" in home and 'data-key="boardOpen"' in home
+            assert 'id="daily-work-title">Daily operations' in home and '/banks?action=statement' in home
+
             assert home.count('aria-label="Main navigation"') == 1
             desktop=home.split('aria-label="Desktop navigation">',1)[1].split('</nav>',1)[0]
             assert re.findall(r'data-section="([^"]+)"', desktop) == ["reports","chart","services","accounts","cash-safe","banks","staff"]
@@ -235,7 +237,14 @@ with tempfile.TemporaryDirectory() as temp:
         data = {"_token":token,"request_key":field(post,"request_key"),"day":"2026-01-01","kind":"sale",
                 "reference":"Test sale","passenger":"Test passenger","customer":1,"amount":"15.25","currency":"USD","mode":"preview"}
         assert "Enter the passenger name." in call("/new",{**data,"passenger":""})
-        assert "Confirm posting" in call("/new",data)
+        review=call("/new",data)
+        assert "Confirm posting" in review and 'class="card entry-review"' in review
+        sale_page=call("/sale")
+        assert "Transaction workspace" in sale_page and 'class="form-summary"' in sale_page
+        assert 'name="mode" value="save"' in sale_page and 'name="mode" value="preview"' in sale_page
+        assert 'name="branch" value="2"' in call("/statement?branch=2")
+        assert 'name="branch" value="2"' in call("/reports?branch=2")
+
         assert "Test sale" in call("/new",{**data,"mode":"edit"})
         assert conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]==0
         data["mode"]="confirm"
@@ -395,6 +404,7 @@ with tempfile.TemporaryDirectory() as temp:
         print("PASS allocations, cancellations, management report, recovered sale, registrations, workbook and document numbering")
         ar = call("/dashboard?lang=ar")
         assert 'lang="ar" dir="rtl"' in ar and 'تسجيل عملية بيع' in ar
+        assert 'العمليات اليومية' in ar and 'تسجيل العملية' in call("/sale")
         assert all(label in ar for label in ("الرئيسية","المزيد","البنوك","الخزينة"))
 
         assert 'تحصيل دفعة من عميل' in call("/dashboard")

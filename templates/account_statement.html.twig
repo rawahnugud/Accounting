@@ -3,7 +3,7 @@
 {% import 'statement_macros.html.twig' as m %}
 {% block content %}
 {% set here=app.request.pathInfo~(app.request.queryString?'?'~app.request.queryString:'') %}
-<form class="statement-tools card" method="get">
+<form class="statement-tools card" method="get">{% if branch %}<input type="hidden" name="branch" value="{{ branch }}">{% endif %}<div class="workspace-block-title"><span class="workspace-icon">{{ icon('statement') }}</span><div><h2>{{ 'Find a statement'|ui }}</h2><p>{{ 'Choose an account and date range.'|ui }}</p></div></div>
 <div class="grid"><label id="statement-search" hidden>{{ 'Find account by name'|ui }}<input type="search" id="account-search" autocomplete="off"></label><label>{{ 'Account'|ui }}<select id="statement-account" name="account" required>
 <option value="">{{ 'Choose an account'|ui }}</option>
 {% for group,items in groups %}<optgroup label="{{ group|ui }}">{% for key,a in items %}<option value="{{ key }}" {{ selected==key?'selected' }}>{{ a.name }} · {{ a.currency }}</option>{% endfor %}</optgroup>{% endfor %}

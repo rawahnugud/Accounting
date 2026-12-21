@@ -1013,3 +1013,57 @@ html[data-theme=light] .nav-admin{border-color:var(--line)}
   .tabos-dashboard .icon{width:1.18rem;height:1.18rem}
   .tabos-dashboard:hover,.tabos-dashboard[aria-current]{background:var(--paper);color:var(--wine)}
 }
+
+/* The new navigation and the working screens use the same compact Midnight styling. */
+.workspace-block-title{display:flex;align-items:center;gap:.7rem;margin:0 0 .9rem;min-width:0}
+.workspace-block-title h2,.workspace-block-title p{margin:0}
+.workspace-block-title h2{font-size:1rem;line-height:1.35;color:var(--ink)}
+.workspace-block-title p{color:var(--muted);font-size:.84rem;overflow-wrap:anywhere}
+.workspace-block-title .workspace-eyebrow{font-weight:700;color:var(--wine);margin-block-end:.15rem}
+.workspace-icon{display:grid;place-items:center;flex:none;width:2.4rem;height:2.4rem;border-radius:.7rem;background:var(--rose);color:var(--wine)}
+.workspace-icon .icon{width:1.22rem;height:1.22rem}
+@media screen{
+  .staff .page-heading{margin-block:1rem .65rem;gap:.55rem}
+  .staff .page-heading h1{overflow-wrap:anywhere}
+  .staff .page-heading::before{display:none}
+  .daily-work,.area-intro{border:1px solid var(--line);border-inline-start:3px solid var(--wine);border-radius:var(--radius);background:var(--paper)}
+  .daily-work{padding:1rem;margin-block:0 1rem;box-shadow:var(--shadow)}
+  .daily-work .task-links{grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));margin:0}
+  .daily-work .task-links a{min-height:3rem;padding:.55rem .65rem;justify-content:flex-start;border:1px solid var(--line);box-shadow:none}
+  .daily-work .task-links a::after{width:auto;height:auto;background:none;margin-inline-start:auto}
+  .daily-work .task-links a:hover{border-color:var(--wine);transform:none;background:var(--soft)}
+  .daily-work .task-links a:hover::after{color:var(--wine);background:none}
+  .daily-work .task-links a>.icon{width:1.85rem;height:1.85rem;padding:.4rem}
+  .area-intro{padding:.75rem .9rem}
+  .work-card-head{display:flex;align-items:center;gap:.55rem;margin-block-end:.65rem}
+  .work-card-head h2{font-size:1rem;margin:0;flex:1}
+  .work-card-head .workspace-icon{width:1.95rem;height:1.95rem}
+  .work-currency{background:var(--thead);border:1px solid var(--line);border-radius:999px;padding:.14rem .5rem;color:var(--muted);font-size:.75rem;font-weight:650}
+  .work-directory .work-actions>a{padding-inline:.6rem;border-radius:.45rem;color:var(--body);text-decoration:none}
+  .work-directory .work-actions>a:hover{background:var(--soft);color:var(--wine)}
+  .form-workspace-head{padding-block-end:.8rem;border-bottom:1px solid var(--line)}
+  .form-main{border-color:var(--line);padding:clamp(.9rem,2vw,1.35rem)}
+  .form-section+.form-section{border-color:var(--line)}
+  .form-section>h2>span{border:1px solid var(--rose-2);font-variant-numeric:tabular-nums}
+  .form-summary{top:calc(var(--workspace-menu-height,6.5rem) + .75rem);border-color:var(--line);border-block-start:3px solid var(--wine)}
+  .form-summary h2{align-items:center;gap:.4rem;color:var(--wine)}
+  .form-summary .actions button{min-height:2.75rem;white-space:normal;overflow-wrap:anywhere}
+  .entry-review .review-actions,.linked-payment-actions{margin:1rem 0 0}
+  .linked-payment-head strong{color:var(--wine)}
+  .workspace-filter .grid,.report-form .grid,.statement-tools .grid{align-items:end}
+  .staff :is(.workspace-filter,.report-form,.statement-tools) .workspace-block-title{padding-block-end:.7rem;border-bottom:1px solid var(--line)}
+}
+@media screen and (min-width:901px){.form-summary h2{display:flex}}
+@media screen and (max-width:900px){
+  .task-form.with-summary{padding-bottom:calc(var(--summary-height,9rem) + .5rem)}
+  .form-summary{top:auto}
+  .form-summary .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}
+  .form-summary .actions a{grid-column:1/-1;padding:.15rem}
+}
+@media screen and (max-width:450px){
+  .daily-work{padding:.7rem}
+  .daily-work .task-links{grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
+  .daily-work .task-links a{font-size:.8rem;gap:.3rem;overflow-wrap:anywhere}
+  .daily-work .task-links a::after{display:none}
+}
+@media print{.workspace-filter>.workspace-block-title,.area-intro{display:none!important}}
