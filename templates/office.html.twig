@@ -127,7 +127,7 @@
 <script>document.querySelectorAll('details[data-key]').forEach(function(d){var k=d.dataset.key;try{d.open=localStorage.getItem(k)==='1'}catch(e){}d.addEventListener('toggle',function(){try{localStorage.setItem(k,d.open?'1':'0')}catch(e){}})})</script>
 {% elseif section=='post' %}
 {% if payment %}
-<form class="card task-form" method="post">
+<form class="card task-form linked-payment-form" method="post">
   {{ include('csrf.html.twig') }}
   <input type="hidden" name="request_key" value="{{ f.request_key|default(key) }}">
   <div class="workspace-block-title linked-payment-head"><span class="workspace-icon">{{ icon('receipt') }}</span><div><h2>{{ payment.name }} · <bdi>D-{{ payment.id }}</bdi></h2><p>{{ 'Outstanding'|ui }} <strong><bdi>{{ payment.balance }} {{ payment.currency }}</bdi></strong></p></div></div>
