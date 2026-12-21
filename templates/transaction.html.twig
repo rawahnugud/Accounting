@@ -149,6 +149,13 @@ document.querySelectorAll('.task-form select[name=customer],.task-form select[na
         else if (cost===null || costCurrency===currency) { const profit=({{ kind=='refund' ? -1 : 1 }})*(amount-(cost || 0)); sum('profit',money(profit,currency),profit<0); }
         else { sum('profit',{{ 'Converted when saved'|ui|json_encode|raw }}); }
     }
+    // The chosen service decides which booking details show; hidden ones are disabled so they are not saved.
+    {% if travel %}const groups={{ serviceGroups|json_encode|raw }};
+    function showService() {
+        const svc=el.service.value, group=groups.includes(svc) ? svc : (svc ? 'Other' : 'Ticket');
+        form.querySelectorAll('[data-services]').forEach(function(label) { label.hidden=!label.dataset.services.split(' ').includes(group); label.querySelector('input').disabled=label.hidden; });
+    }
+    el.service.addEventListener('change',showService); showService();{% endif %}
     form.addEventListener('change',refresh); form.addEventListener('input',refresh); refresh();
     form.addEventListener('change',summarise); form.addEventListener('input',summarise); summarise();
     form.addEventListener('submit',function() { try { if (el.cash && el.cash.value) { localStorage.setItem('mt-cash-{{ branch }}',el.cash.value); } } catch (e) {} });
@@ -164,13 +171,6 @@ document.querySelectorAll('[data-new-account]').forEach(function(row) {
 const sale=document.querySelector('.task-form');
 function checkSupplier(){sale.elements.supplier.required=Number(sale.elements.cost.value)>0;}
 sale.elements.cost.addEventListener('input',checkSupplier);checkSupplier();
-// The chosen service decides which booking details show; hidden ones are disabled so they are not saved.
-const groups={{ serviceGroups|json_encode|raw }};
-function showService() {
-    const svc=sale.elements.service.value, group=groups.includes(svc) ? svc : (svc ? 'Other' : 'Ticket');
-    sale.querySelectorAll('[data-services]').forEach(function(label) { label.hidden=!label.dataset.services.split(' ').includes(group); label.querySelector('input').disabled=label.hidden; });
-}
-sale.elements.service.addEventListener('change',showService); showService();
 // Add passenger copies an empty row numbered after the last one; the server saves one sale per row.
 const passengers=sale.querySelector('[data-passengers]');
 if (passengers) {
@@ -179,7 +179,7 @@ if (passengers) {
         const row=document.getElementById('passenger-row').content.firstElementChild.cloneNode(true);
         row.querySelectorAll('input').forEach(i=>{ i.name=i.name.replace(/N$/,n); });
         row.querySelector('bdi').textContent=n;
-        passengers.append(row); showService(); row.querySelector('input').focus();
+        passengers.append(row); sale.elements.service.dispatchEvent(new Event('change')); row.querySelector('input').focus();
     });
     passengers.addEventListener('click',function(e) {
         const button=e.target.closest('[data-remove-passenger]');
