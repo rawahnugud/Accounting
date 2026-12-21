@@ -6,11 +6,20 @@
 <meta name="theme-color" content="#85144b">
 <title>{{ title|ui }} · {{ 'Midnight Travel Accounting'|ui }}</title>
 <link rel="stylesheet" href="{{ app.request.basePath }}/assets/accounting.css?v=61">
+<link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/workspace.css?v=1">
 <link rel="icon" href="{{ app.request.basePath }}/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="{{ app.request.basePath }}/assets/favicon.png"><link rel="apple-touch-icon" href="{{ app.request.basePath }}/assets/apple-touch-icon.png">
 <script>try{if(localStorage.getItem('theme')!=='dark')document.documentElement.dataset.theme='light'}catch(e){}</script>
 </head>
 <body class="{{ app.user ? 'staff' : 'guest' }}">
 <a class="skip" href="#workspace">{{ 'Skip to content'|ui }}</a>
+{% set workspaceControls %}
+{% if app.user %}<button type="button" class="theme-toggle" aria-pressed="false" title="{{ 'Light sidebar'|ui }}" aria-label="{{ 'Light sidebar'|ui }}" onclick="var h=document.documentElement,l=h.dataset.theme!=='light';if(l)h.dataset.theme='light';else delete h.dataset.theme;this.setAttribute('aria-pressed',l);try{localStorage.setItem('theme',l?'light':'dark')}catch(e){}"></button>
+<script>document.querySelector('.theme-toggle').setAttribute('aria-pressed',document.documentElement.dataset.theme==='light')</script>{% endif %}
+{% if info.views is defined and info.views|length>1 %}<form class="view-currency" method="get">{% for k,v in app.request.query.all|filter((v,k)=>k!='in') %}{% if v is iterable %}{% for item in v %}{% if item is not iterable %}<input type="hidden" name="{{ k }}[]" value="{{ item }}">{% endif %}{% endfor %}{% else %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}<label>{{ 'Total in'|ui }} <select name="in" onchange="this.form.submit()">{% for c in info.views %}<option {{ info.view==c?'selected' }}>{{ c }}</option>{% endfor %}</select></label><noscript><button>{{ 'Show'|ui }}</button></noscript></form>{% endif %}
+<nav class="language" aria-label="English / العربية">{% for code,label in {'en':'English','ar':'العربية'} %}
+<a lang="{{ code }}" hreflang="{{ code }}" href="?{{ app.request.query.all|merge({lang:code})|url_encode }}" {% if app.request.locale==code %}aria-current="true"{% endif %}>{{ label }}</a>
+{% endfor %}</nav>
+{% endset %}
 {% if app.user %}
 {% set route=app.request.attributes.get('_route') %}
 {% set routeSection=app.request.attributes.get('section') %}
@@ -24,8 +33,7 @@
 <aside class="sidebar">
 <div class="tabos-masthead">
 <a class="tabos-topbrand" href="{{ path('home') }}"><img src="{{ app.request.basePath }}/assets/midnight-travel.png" width="600" height="176" alt="Midnight Travel"><span>{{ 'Accounting'|ui }}</span></a>
-<div class="tabos-mast-actions">
-
+<div class="tabos-mast-actions"><div class="workspace-tools">{{ workspaceControls }}</div>
 <form class="logout" action="{{ path('logout') }}" method="post">{{ include('csrf.html.twig') }}<button>{{ 'Sign out'|ui }}</button></form>
 </div>
 </div>
@@ -66,8 +74,14 @@ const header=mobile.closest('.sidebar');
 if(window.ResizeObserver)new ResizeObserver(()=>document.documentElement.style.setProperty('--workspace-menu-height',header.offsetHeight+'px')).observe(header);
 const desktop=document.querySelector('.tabos-nav');
 const menus=[...desktop.querySelectorAll('details')];
+const fitMenu=m=>{
+  delete m.dataset.flip;
+  const box=m.querySelector(':scope > .tabos-options').getBoundingClientRect();
+  if(box.width&&(box.left<8||box.right>innerWidth-8))m.dataset.flip='';
+};
 const close=m=>{m.open=false;delete m.dataset.pinned;m.querySelectorAll('details[open]').forEach(close);};
-const open=m=>{[...m.parentElement.children].filter(d=>d!==m&&d.matches('details[open]')).forEach(close);m.open=true;};
+const open=m=>{[...m.parentElement.children].filter(d=>d!==m&&d.matches('details[open]')).forEach(close);m.open=true;fitMenu(m);};
+window.addEventListener('resize',()=>menus.filter(m=>m.open).forEach(fitMenu));
 for(const m of menus){
   const trigger=m.querySelector('summary');
   m.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')open(m);});
@@ -92,13 +106,7 @@ document.addEventListener('keydown',e=>{
 </script>
 {% endif %}
 <div class="shell">
-<header class="topbar">{% if app.user %}<strong>{{ 'Accounting system'|ui }}</strong>{% endif %}
-{% if app.user %}<button type="button" class="theme-toggle" aria-pressed="false" title="{{ 'Light sidebar'|ui }}" aria-label="{{ 'Light sidebar'|ui }}" onclick="var h=document.documentElement,l=h.dataset.theme!=='light';if(l)h.dataset.theme='light';else delete h.dataset.theme;this.setAttribute('aria-pressed',l);try{localStorage.setItem('theme',l?'light':'dark')}catch(e){}"></button>
-<script>document.querySelector('.theme-toggle').setAttribute('aria-pressed',document.documentElement.dataset.theme==='light')</script>{% endif %}
-{% if info.views is defined and info.views|length>1 %}<form class="view-currency" method="get">{% for k,v in app.request.query.all|filter((v,k)=>k!='in') %}{% if v is iterable %}{% for item in v %}{% if item is not iterable %}<input type="hidden" name="{{ k }}[]" value="{{ item }}">{% endif %}{% endfor %}{% else %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}<label>{{ 'Total in'|ui }} <select name="in" onchange="this.form.submit()">{% for c in info.views %}<option {{ info.view==c?'selected' }}>{{ c }}</option>{% endfor %}</select></label><noscript><button>{{ 'Show'|ui }}</button></noscript></form>{% endif %}
-<nav class="language" aria-label="English / العربية">{% for code,label in {'en':'English','ar':'العربية'} %}
-<a lang="{{ code }}" hreflang="{{ code }}" href="?{{ app.request.query.all|merge({lang:code})|url_encode }}" {% if app.request.locale==code %}aria-current="true"{% endif %}>{{ label }}</a>
-{% endfor %}</nav></header>
+{% if not app.user %}<header class="topbar">{{ workspaceControls }}</header>{% endif %}
 <main id="workspace" class="frame">
 {% if app.user %}<div class="document-brand print-only print-head"><img src="{{ app.request.basePath }}/assets/midnight-travel.png" alt="Midnight Travel"><div><strong><span lang="ar" dir="rtl">وكالة ميد نايت للسفر و السياحة</span></strong>{% if profile.address|default('') %}<div>{{ profile.address }}</div>{% endif %}{% if profile.contact|default('') %}<div>{{ profile.contact }}</div>{% endif %}</div></div>{% endif %}
 {% if not app.user %}<img class="login-logo" src="{{ app.request.basePath }}/assets/midnight-travel.png" alt="Midnight Travel">{% endif %}
