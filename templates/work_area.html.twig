@@ -52,7 +52,7 @@
 <nav class="tabs" aria-label="{{ 'Available actions'|ui }}">
 {% for key,label in operations %}<a href="{{ path('work_area',{branch:branch,section:section}|merge(key=='all'?{}:{action:key})) }}" {% if key==active %}aria-current="page"{% endif %}>{{ label|ui }}</a>{% endfor %}
 </nav>
-{% if safe and info.role!='viewer' %}<p id="add-cash">{{ 'Choose a safe, then choose where the money came from.'|ui }}</p>{% endif %}
+{% if safe and info.role!='viewer' and active in ['all','deposit'] %}<p id="add-cash">{{ 'Choose a safe, then choose where the money came from.'|ui }}</p>{% endif %}
 <div class="work-list">
 {% for a in directory %}
 <section class="card work-directory"><h2>{{ a.name }} · <bdi>{{ a.currency }}</bdi></h2>
