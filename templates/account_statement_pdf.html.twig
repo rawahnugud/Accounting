@@ -43,7 +43,9 @@ body{font-family:dejavusans;font-size:9pt;color:#334155;line-height:1.55}
 <td style="width:38%"><div class="label">{{ 'Statement period'|ui }}</div>{{ m.day(from) }} – {{ m.day(to) }}</td>
 <td style="text-align:{{ end }}"><div class="label">{{ 'Account currency'|ui }}</div><bdi>{{ account.currency }}</bdi></td></tr></table>
 <table class="figures"><tr>
-<td><div class="label">{{ 'Opening balance'|ui }}</div><strong>{{ s.bal(statement.opening,customer) }} <bdi>{{ account.currency }}</bdi></strong></td>
+<td style="width:27%"><div class="label">{{ 'Opening balance'|ui }}</div><strong>{{ s.bal(statement.opening,customer) }} <bdi>{{ account.currency }}</bdi></strong></td>
+<td style="width:23%"><div class="label">{{ inLabel }}</div><strong><bdi>{{ statement.debits }}</bdi></strong></td>
+<td style="width:23%"><div class="label">{{ outLabel }}</div><strong><bdi>{{ statement.credits }}</bdi></strong></td>
 <td style="text-align:{{ end }}"><div class="label">{{ (customer and statement.closing_minor>0?'Amount due':'Closing balance')|ui }}</div><strong class="closing-total">{{ s.bal(statement.closing,customer) }} <bdi>{{ account.currency }}</bdi></strong></td></tr></table>
 {% if ageing %}<table class="ageing"><tr>{% for label,v in {'0–30 days':ageing[0],'31–60 days':ageing[1],'61–90 days':ageing[2],'Over 90 days':ageing[3]} %}<td><div class="label">{{ label|ui }}</div><bdi>{{ v }}</bdi></td>{% endfor %}</tr></table>{% endif %}
 <table class="lines" repeat_header="1"><thead><tr><th style="width:{{ rtl?15:12 }}%">{{ 'Date'|ui }}</th><th>{{ 'Details'|ui }}</th><th class="num" style="width:13%">{{ inLabel }}</th><th class="num" style="width:13%">{{ outLabel }}</th><th class="num" style="width:15%">{{ 'Balance'|ui }}</th></tr></thead><tbody>

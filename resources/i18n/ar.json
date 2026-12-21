@@ -912,6 +912,8 @@
   "· Service fee": "· رسوم الخدمة",
   "Enter the supplier cost to record airline commission.": "أدخل تكلفة المورد لتسجيل عمولة شركة الطيران.",
   "Airline commission must be more than zero and less than the supplier cost.": "يجب أن تكون عمولة شركة الطيران أكبر من صفر وأقل من تكلفة المورد.",
+  "View PDF": "عرض PDF",
+  "Print": "طباعة",
   "Banks": "البنوك",
   "Cash Safe": "النقد والخزينة",
   "Staff & Salaries": "الموظفون والمرتبات",

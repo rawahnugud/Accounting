@@ -902,6 +902,9 @@ final class OfficeController extends AbstractController
                 rewind($file);
                 return new Response(stream_get_contents($file),200,['Content-Type'=>'text/csv; charset=utf-8','Content-Disposition'=>'attachment; filename="statement-'.$from.'-'.$to.'.csv"']);
             }
+            // Customers owing money get an ageing strip on screen and in the PDF.
+            $ageing=$statement && $account['group']==='Customer' && $statement['closing_minor']>0
+                ? (new AccountStatement($this->db))->ageing($branch,explode('@',$selected)[0],$account['currency'],$prec[$account['currency']],$to,$statement['closing_minor']) : null;
             // A real PDF file, so phones can save or share the statement without the print dialog. mPDF shapes Arabic and needs no browser.
             if ($query->get('download')==='pdf' && $statement) {
                 $rtl=$r->getLocale()==='ar';
@@ -910,13 +913,11 @@ final class OfficeController extends AbstractController
                 $pdf->SetDirectionality($rtl?'rtl':'ltr');
                 $pdf->SetTitle($this->language->label('Account statement').' · '.$account['name']);
                 $pdf->setFooter($this->pageFooter());
-                $ageing=$account['group']==='Customer' && $statement['closing_minor']>0
-                    ? (new AccountStatement($this->db))->ageing($branch,explode('@',$selected)[0],$account['currency'],$prec[$account['currency']],$to,$statement['closing_minor']) : null;
                 $pdf->WriteHTML($this->renderView('account_statement_pdf.html.twig',compact('info','account','from','to','today','statement','profile','rtl','ageing')+['logo'=>$this->getParameter('kernel.project_dir').'/public/assets/midnight-travel.png']));
-                return new Response($pdf->Output('','S'),200,['Content-Type'=>'application/pdf','Content-Disposition'=>'attachment; filename="statement-'.$from.'-'.$to.'.pdf"']);
+                return new Response($pdf->Output('','S'),200,['Content-Type'=>'application/pdf','Content-Disposition'=>($query->get('preview')?'inline':'attachment').'; filename="statement-'.$from.'-'.$to.'.pdf"']);
             }
             $quickScope=$balanceList ?: (isset($scopeGroups[strtolower($account['group'] ?? '')]) ? strtolower($account['group']) : '');
-            return $this->render('account_statement.html.twig',['branch'=>$link,'quickKinds'=>self::quickKinds('statement',$quickScope)]+compact('info','groups','account','selected','from','to','today','statement','profile','error','balances','balanceList','scopeLabel','prec','quickScope')+['totals'=>$totals ?? []]);
+            return $this->render('account_statement.html.twig',['branch'=>$link,'quickKinds'=>self::quickKinds('statement',$quickScope)]+compact('info','groups','account','selected','from','to','today','statement','profile','error','balances','ageing','balanceList','scopeLabel','prec','quickScope')+['totals'=>$totals ?? []]);
         }
         if ($section==='statements') {
             try {
