@@ -18,14 +18,14 @@
 {% if section=='dashboard' %}
 
 <section class="daily-work no-print" aria-labelledby="daily-work-title">
-<h2 id="daily-work-title">{{ 'Daily operations'|ui }}</h2>
+<div class="daily-work-head"><h2 id="daily-work-title">{{ 'Daily operations'|ui }}</h2><p>{{ 'Choose a task to get started.'|ui }}</p></div>
 <div class="task-links daily">
 {% if info.role!='viewer' %}
-{% for k in ['sale','receipt'] %}<a href="{{ path('task',{branch:branch,task:k|replace({'_':'-'})}) }}">{{ icon(k) }}{{ (tasks[k])|ui }}</a>{% endfor %}
-<a href="{{ path('work_area',{branch:branch,section:'cash-safe',action:'deposit'}) }}#add-cash">{{ icon('transfer') }}{{ 'Add cash'|ui }}</a>
+{% for k in ['sale','receipt'] %}<a{{ k=='sale' ? ' class="daily-primary"' }} href="{{ path('task',{branch:branch,task:k|replace({'_':'-'})}) }}">{{ icon(k) }}<span>{{ (tasks[k])|ui }}</span></a>{% endfor %}
+<a href="{{ path('work_area',{branch:branch,section:'cash-safe',action:'deposit'}) }}#add-cash">{{ icon('transfer') }}<span>{{ 'Add cash'|ui }}</span></a>
 {% endif %}
-<a href="{{ path('office',{branch:branch,section:'statement'}) }}">{{ icon('search') }}{{ 'Find a statement'|ui }}</a>
-{% if info.role=='viewer' %}<a href="{{ path('work_area',{branch:branch,section:'banks',action:'statement'}) }}">{{ icon('cash') }}{{ 'Bank statements'|ui }}</a>{% endif %}
+<a href="{{ path('office',{branch:branch,section:'statement'}) }}">{{ icon('search') }}<span>{{ 'Find a statement'|ui }}</span></a>
+{% if info.role=='viewer' %}<a href="{{ path('work_area',{branch:branch,section:'banks',action:'statement'}) }}">{{ icon('cash') }}<span>{{ 'Bank statements'|ui }}</span></a>{% endif %}
 </div>
 {% if info.role!='viewer' %}
 <details class="focus-disclosure daily-more"><summary>{{ 'More actions'|ui }}</summary>
@@ -46,6 +46,11 @@
 {% set customerOpen=aging|filter(o=>o.account starts with 'customer:' and o.outstanding_minor>0) %}
 {% set stale=today|date_modify('-30 days')|date('Y-m-d') %}
 {% set reports=path('office',{branch:branch,section:'reports'}) %}
+<section class="dashboard-totals no-print" aria-label="{{ 'Business figures'|ui }}">
+{% for label,target in {'Sales this month':monthly,'Receivables':reports,'Cash':reports} %}
+<a href="{{ target }}"><span>{{ label|ui }}</span><strong><bdi>{{ metrics[label] }} {{ info.view }}</bdi></strong></a>
+{% endfor %}
+</section>
 {# Recent sales and the figures fold away; each browser remembers whether each was left open. #}
 <div class="dashboard-secondary">
 <details class="board-more recent-sales" data-key="salesOpen"><summary>{{ icon('sale') }}{{ 'Recent sales'|ui }}</summary>
