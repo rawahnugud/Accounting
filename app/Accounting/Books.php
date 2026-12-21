@@ -204,11 +204,11 @@ final class Books
                 $f[$type]=(string)$record['id'];
             }
         }
-        // A refund or void starts from the original ticket: a blank price is the full original price, a void also returns the full
+        // A refund or void starts from the original ticket: a blank price (and no converted amount) is the full original price, a void also returns the full
         // supplier cost, and the supplier defaults to the original one.
         if ($kind==='refund' && ($was=$this->rows('SELECT details FROM documents WHERE branch_id=? AND id=?',[$this->branch,(int)($f['related'] ?? 0)])[0] ?? null)) {
             $was=json_decode($was['details'],true) ?: [];
-            if (trim((string)($f['amount'] ?? ''))==='' && ($was['amount'] ?? '')!=='') { $f['amount']=$was['amount']; $f['currency']=$was['source'] ?? ''; }
+            if (trim((string)($f['amount'] ?? ''))==='' && trim((string)($f['converted'] ?? ''))==='' && ($was['amount'] ?? '')!=='') { $f['amount']=$was['amount']; $f['currency']=$was['source'] ?? ''; }
             if (!empty($f['void']) && trim((string)($f['cost'] ?? ''))==='' && ($was['cost'] ?? '')!=='') { $f['cost']=$was['cost']; $f['cost_currency']=$was['cost_currency'] ?? ''; }
             if (empty($f['supplier']) && trim((string)($f['cost'] ?? ''))!=='') {
                 $f['supplier']=substr($this->rows("SELECT account FROM entries WHERE document_id=? AND account LIKE 'supplier:%'",[(int)$f['related']])[0]['account'] ?? '',9);

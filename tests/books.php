@@ -180,12 +180,14 @@ $back=$post('refund',$lifeDay+['customer'=>1,'related'=>$ticket,'amount'=>'','pe
 same($balance('customer:1')-$c0,-43000); same($balance('supplier:2')-$s0,40000);
 $meta=json_decode($db->query("SELECT details FROM documents WHERE id=$back")->fetchColumn(),true);
 same([$meta['credit'],$meta['penalty'],$meta['agency_fee']],['430.00','50.00','20.00']);
+$part=$post('refund',$lifeDay+['customer'=>1,'related'=>$ticket,'amount'=>'','converted'=>'10']);
+same((int)$db->query("SELECT native_minor FROM entries WHERE document_id=$part AND account='customer:1'")->fetchColumn(),-1000);
 $voided=$post('sale',$lifeDay+['customer'=>1,'supplier'=>2,'amount'=>'300','cost'=>'280','cost_currency'=>'USD','passenger'=>'Void me']);
 [$c0,$s0]=[$balance('customer:1'),$balance('supplier:2')];
 $void=$post('refund',$lifeDay+['customer'=>1,'related'=>$voided,'void'=>'1','amount'=>'']);
 same($balance('customer:1')-$c0,-30000); same($balance('supplier:2')-$s0,28000);
 same(json_decode($db->query("SELECT details FROM documents WHERE id=$void")->fetchColumn(),true)['void'],'1');
-same((new App\Accounting\AccountStatement($db))->read(1,'customer:1','USD',2,'2027-01-20','2027-01-20')['lines'][3]['operation'] ?? '','Ticket void');
+same(in_array('Ticket void',array_column((new App\Accounting\AccountStatement($db))->read(1,'customer:1','USD',2,'2027-01-20','2027-01-20')['lines'],'operation'),true),true);
 echo "PASS refund penalty, hidden agency fee and void\n";
 echo "PASS exchange-rate override on transfers and receipts, refunds keep ticket details, advances recovered at carrying value, dual-currency postings and report columns\n";
 $sdgCash=fn()=>$db->query("SELECT SUM(native_minor),SUM(base_minor) FROM ledger WHERE account='cash:2' AND day<='2027-01-31'")->fetch(PDO::FETCH_NUM);
