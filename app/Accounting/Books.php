@@ -204,6 +204,16 @@ final class Books
                 $f[$type]=(string)$record['id'];
             }
         }
+        // A refund or void starts from the original ticket: a blank price is the full original price, a void also returns the full
+        // supplier cost, and the supplier defaults to the original one.
+        if ($kind==='refund' && ($was=$this->rows('SELECT details FROM documents WHERE branch_id=? AND id=?',[$this->branch,(int)($f['related'] ?? 0)])[0] ?? null)) {
+            $was=json_decode($was['details'],true) ?: [];
+            if (trim((string)($f['amount'] ?? ''))==='' && ($was['amount'] ?? '')!=='') { $f['amount']=$was['amount']; $f['currency']=$was['source'] ?? ''; }
+            if (!empty($f['void']) && trim((string)($f['cost'] ?? ''))==='' && ($was['cost'] ?? '')!=='') { $f['cost']=$was['cost']; $f['cost_currency']=$was['cost_currency'] ?? ''; }
+            if (empty($f['supplier']) && trim((string)($f['cost'] ?? ''))!=='') {
+                $f['supplier']=substr($this->rows("SELECT account FROM entries WHERE document_id=? AND account LIKE 'supplier:%'",[(int)$f['related']])[0]['account'] ?? '',9);
+            }
+        }
         $party=function(string $type) use ($f):array {
             $a=$this->one('SELECT id,currency FROM parties WHERE branch_id=? AND kind=? AND id=?',[$this->branch,$type,$f[$type] ?? 0]);
             return [$type.':'.$a['id'],$a['currency']];
@@ -355,7 +365,24 @@ final class Books
             // Dual currency: revenue and cost keep the currency they were agreed in; base_minor still carries the USD value.
             $income=['sales',$source]; $expense=['service_cost',$costSource];
             $credit=$kind==='refund';
-            $pair($credit?$income:$client,$credit?$client:$income,$amount,$source);
+            $charged=$amount;
+            if ($credit) {
+                // The airline penalty and the agency fee stay out of the customer's credit. The agency fee is kept in sales and
+                // only staff see it: statements, invoices and printouts show the net credit.
+                $places=$this->rate($source,$day)['places'];
+                $less=0;
+                foreach (['penalty','agency_fee'] as $k) {
+                    if (trim($f[$k] ?? '')==='') { continue; }
+                    $less+=$minor=Amounts::parse($f[$k],$places);
+                    $meta[$k]=Amounts::format($minor,$places);
+                }
+                $net=Amounts::parse((string)$amount,$places)-$less;
+                if ($net<=0) { throw new DomainException('The penalty and agency fee use up the whole refund.'); }
+                $charged=Amounts::format($net,$places);
+                if ($less) { $meta['credit']=$charged; }
+                if (!empty($f['void'])) { $meta['void']='1'; }
+            }
+            $pair($credit?$income:$client,$credit?$client:$income,$charged,$source);
             $meta['source_rate']=$this->rate($source,$day)['rate'];
             if ($cost!=='' && Amounts::parse($cost,$this->rate($costSource,$day)['places'])>0) {
                 if (empty($f['supplier'])) { throw new DomainException('Select a supplier for the cost, or add a new supplier.'); }

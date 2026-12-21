@@ -859,5 +859,16 @@
   "Add workspace": "إضافة مساحة عمل",
   "Rename workspace": "تعديل اسم مساحة العمل",
   "Manage staff access": "إدارة صلاحيات الموظفين",
-  "Remove access": "إلغاء الصلاحية"
+  "Remove access": "إلغاء الصلاحية",
+  "Refund before deductions": "مبلغ الاسترداد قبل الخصومات",
+  "Refund or void": "استرداد أو إلغاء",
+  "Void (ticket cancelled)": "إلغاء (Void) التذكرة",
+  "Leave the amount blank for the full original price. A void with a blank supplier cost also returns the full original cost.": "اترك المبلغ فارغًا لاسترداد سعر البيع الأصلي كاملًا. وفي الإلغاء، يؤدي ترك تكلفة المورد فارغة إلى استرداد التكلفة الأصلية كاملة.",
+  "Airline penalty": "غرامة شركة الطيران",
+  "Penalty": "غرامة شركة الطيران",
+  "Taken off the customer credit. The customer sees it.": "تُخصم من رصيد العميل ويراها العميل.",
+  "Agency fee": "رسوم الوكالة",
+  "Taken off the customer credit. The customer only sees the net credit, never this fee.": "تُخصم من رصيد العميل. يرى العميل صافي المبلغ فقط ولا تظهر له هذه الرسوم.",
+  "Ticket void": "إلغاء تذكرة",
+  "The penalty and agency fee use up the whole refund.": "الغرامة ورسوم الوكالة تستهلك كامل مبلغ الاسترداد."
 }

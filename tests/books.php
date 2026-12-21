@@ -171,6 +171,22 @@ $usd=fn($id)=>(int)$db->query("SELECT base_minor FROM entries WHERE document_id=
 $plain=$post('receipt',['cash'=>2,'customer'=>91,'amount'=>'1000','pair'=>'100','day'=>'2027-01-12']);
 $rated=$post('receipt',['cash'=>2,'customer'=>91,'amount'=>'1000','pair'=>'100','override'=>'2000','day'=>'2027-01-12']);
 same($usd($rated),50); same($usd($plain)!==$usd($rated),true);
+// Refund with an airline penalty and a hidden agency fee; a void returns the full price and cost.
+$lifeDay=['day'=>'2027-01-20','currency'=>'USD'];
+$ticket=$post('sale',$lifeDay+['customer'=>1,'supplier'=>2,'amount'=>'500','cost'=>'450','cost_currency'=>'USD','passenger'=>'Life cycle']);
+[$c0,$s0]=[$balance('customer:1'),$balance('supplier:2')];
+denied(fn()=>$post('refund',$lifeDay+['customer'=>1,'related'=>$ticket,'penalty'=>'400','agency_fee'=>'100']));
+$back=$post('refund',$lifeDay+['customer'=>1,'related'=>$ticket,'amount'=>'','penalty'=>'50','agency_fee'=>'20','cost'=>'400','cost_currency'=>'USD']);
+same($balance('customer:1')-$c0,-43000); same($balance('supplier:2')-$s0,40000);
+$meta=json_decode($db->query("SELECT details FROM documents WHERE id=$back")->fetchColumn(),true);
+same([$meta['credit'],$meta['penalty'],$meta['agency_fee']],['430.00','50.00','20.00']);
+$voided=$post('sale',$lifeDay+['customer'=>1,'supplier'=>2,'amount'=>'300','cost'=>'280','cost_currency'=>'USD','passenger'=>'Void me']);
+[$c0,$s0]=[$balance('customer:1'),$balance('supplier:2')];
+$void=$post('refund',$lifeDay+['customer'=>1,'related'=>$voided,'void'=>'1','amount'=>'']);
+same($balance('customer:1')-$c0,-30000); same($balance('supplier:2')-$s0,28000);
+same(json_decode($db->query("SELECT details FROM documents WHERE id=$void")->fetchColumn(),true)['void'],'1');
+same((new App\Accounting\AccountStatement($db))->read(1,'customer:1','USD',2,'2027-01-20','2027-01-20')['lines'][3]['operation'] ?? '','Ticket void');
+echo "PASS refund penalty, hidden agency fee and void\n";
 echo "PASS exchange-rate override on transfers and receipts, refunds keep ticket details, advances recovered at carrying value, dual-currency postings and report columns\n";
 $sdgCash=fn()=>$db->query("SELECT SUM(native_minor),SUM(base_minor) FROM ledger WHERE account='cash:2' AND day<='2027-01-31'")->fetch(PDO::FETCH_NUM);
 [$native]=$sdgCash();
