@@ -196,3 +196,52 @@ html[dir] .staff .page-heading{background-image:none}
   .staff .task-picker .task-links>a,.staff .task-picker-groups>details>summary{font-size:.93rem}
   .task-picker-groups{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Apply the task picker's readable, compact density to the other workspace pages. */
+.staff{--menu-label-size:.96rem}
+.staff .page-heading{margin-block:.85rem .68rem;padding-block-end:.55rem}
+.staff .dashboard-context,.staff .page-intro{font-size:.88rem}
+.staff main .task-links{gap:.5rem;margin-block-end:.65rem}
+.staff main .task-links>a{
+  min-height:2.9rem;padding:.44rem .65rem;font-size:var(--menu-label-size);
+  line-height:1.45;justify-content:flex-start;text-align:start;border-radius:9px;box-shadow:none;
+}
+.staff main .task-links>a::after{display:none}
+.staff main .task-links>a>.icon{flex:none;width:1.75rem;height:1.75rem;padding:.37rem}
+.staff .daily-work .task-links.daily>a{min-height:3rem;font-size:var(--menu-label-size)}
+.staff .dashboard-secondary .board-more>summary{min-height:2.8rem;padding:.48rem .7rem;font-size:var(--menu-label-size)}
+.dashboard-totals a{padding-block:.5rem}
+.staff main :is(.page-links,.tabs,.report-tabs,.register-links){gap:.35rem;margin-block:.42rem .62rem}
+.staff main :is(.page-links,.tabs,.report-tabs,.register-links)>a{font-size:.92rem;min-height:2.5rem;padding:.36rem .65rem}
+.staff main .work-directory .work-card-head{gap:.45rem;margin-block-end:.35rem;padding-block-end:.44rem}
+.staff .work-card-head h2,.staff .work-directory h2{font-size:1.03rem}
+.staff .work-actions a,.staff .work-account,.staff .work-statement{font-size:var(--menu-label-size);min-height:2.55rem}
+.staff .work-directory details{padding-block:.16rem}
+.staff .work-directory details>summary{padding-block:.4rem}
+.staff main :is(.statement-downloads,.statement-filters,.quick-add,.more-periods,.report-more)>summary{
+  font-size:.9rem;min-height:2.5rem;
+}
+.staff main .statement-scope-tools,.staff main .statement-scope-tools .page-links{margin-block:0}
+.staff main .statement-actions{margin-block:.55rem .7rem}
+.staff main .balance-list details.idle>summary{font-size:.9rem}
+.staff main .scroll table:not(.stack) thead th,html[dir=rtl] .staff main .scroll table:not(.stack) thead th{
+  font-size:.88rem;letter-spacing:normal;padding-block:.42rem;
+}
+.staff main .scroll table:not(.stack) tbody td{padding-block:.42rem}
+.staff main .scroll table:not(.stack) tbody .icon-button{min-height:1.95rem}
+.staff main :is(.report-form,.statement-tools,.workspace-filter) label{font-size:.9rem}
+.staff main :is(.workspace-filter,.report-form,.statement-tools){margin-block-end:.65rem}
+@media (min-width:1061px){
+  .staff .tabos-nav .tabos-options :is(a,summary){font-size:.92rem;min-height:2.5rem;padding-block:.36rem}
+}
+@media (min-width:1191px){
+  .staff :is(.tabos-menu>summary,.tabos-dashboard){font-size:.91rem}
+}
+@media (max-width:1060px){
+  .staff .nav-more .nav-options .nav-entry{font-size:.9rem;min-height:2.6rem}
+  .staff .compact-nav>.nav-entry,.staff .compact-nav .nav-more>summary{font-size:.76rem}
+}
+@media (max-width:560px){
+  .staff{--menu-label-size:.92rem}
+  .staff main :is(.page-links,.tabs,.report-tabs,.register-links)>a{font-size:.87rem;min-height:2.6rem}
+}
