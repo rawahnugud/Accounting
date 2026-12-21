@@ -11,7 +11,7 @@
 <label>{{ 'Staff'|ui }}<select name="user"><option value="">{{ 'All staff'|ui }}</option>{% for u in users %}<option value="{{ u.id }}" {{ q.get('user')==u.id?'selected' }}>{{ u.name }}</option>{% endfor %}</select></label>
 <label>{{ 'From'|ui }}<input type="date" name="from" value="{{ q.get('from') }}"></label>
 <label>{{ 'Through'|ui }}<input type="date" name="to" value="{{ q.get('to') }}"></label>
-</div><button>{{ 'Apply filters'|ui }}</button></form>
+</div><button>{{ icon('filter') }}{{ 'Apply filters'|ui }}</button></form>
 <div class="scroll"><table class="activity"><thead><tr><th>{{ 'Time'|ui }}</th><th>{{ 'Staff'|ui }}</th><th>{{ 'Action'|ui }}</th><th>{{ 'Details'|ui }}</th><th></th></tr></thead>
 <tbody>{% for a in events %}<tr><td><time datetime="{{ a.created_at|replace({' ':'T'}) }}Z" data-utc><bdi>{{ a.created_at }} UTC</bdi></time></td><td>{{ a.name }}</td><td><span class="status {{ a.tab }}">{{ (actions[a.action]|default(a.action))|ui }}</span>{% if a.type is defined %} <strong>{{ a.type|ui }}</strong>{% endif %}</td><td><bdi>{{ a.detail }}</bdi></td><td>{% if a.branch %}<a href="{{ path('office',{branch:a.branch,section:'d',doc:a.doc}) }}" >{{ 'Open document'|ui }} D-{{ a.doc }}</a>{% endif %}</td></tr>
 {% else %}<tr><td colspan="5">{{ 'No activity matches these filters.'|ui }}</td></tr>{% endfor %}</tbody></table></div>
@@ -24,5 +24,5 @@ document.querySelectorAll('table.activity time[data-utc]').forEach(t=>{const whe
   t.textContent=when.toLocaleTimeString(locale,{hour:'numeric',minute:'2-digit'}); const key=day(when), row=t.closest('tr');
   if(key!==last){last=key; const head=document.createElement('tr'); head.className='day'; head.innerHTML='<th colspan="5"></th>'; head.firstChild.textContent=(names[key]?names[key]+' · ':'')+key; row.before(head);}});
 })();</script>
-{% if more %}<p><a class="button secondary" href="{{ path('activity',q.all|merge({before:events|last.id})) }}">{{ 'Show older activity'|ui }}</a></p>{% endif %}
+{% if more %}<p><a class="button secondary" href="{{ path('activity',q.all|merge({before:events|last.id})) }}">{{ icon('list') }}{{ 'Show older activity'|ui }}</a></p>{% endif %}
 {% endblock %}

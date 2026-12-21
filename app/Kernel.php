@@ -72,6 +72,7 @@ final class Kernel extends BaseKernel
         $services = $container->services()->defaults()->autowire()->autoconfigure();
         $services->set(\PDO::class, \PDO::class)->factory([Database::class, 'open']);
         $services->set(Language::class);
+        $services->set(Icons::class);
         $services->set(FormExpired::class);
         $services->set(SecurityHeaders::class);
         $services->set(StaffProvider::class);

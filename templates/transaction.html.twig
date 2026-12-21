@@ -1,16 +1,16 @@
 {% if not chosen %}
 {% set everyday=['sale','receipt','supplier_payment','transfer','balance_transfer'] %}
-<div class="task-links daily">{% for code in everyday %}<a href="{{ path('task',{branch:branch,task:code|replace({'_':'-'})}) }}">{{ tasks[code]|ui }}</a>{% endfor %}</div>
+<div class="task-links daily">{% for code in everyday %}<a href="{{ path('task',{branch:branch,task:code|replace({'_':'-'})}) }}">{{ icon(code) }}{{ tasks[code]|ui }}</a>{% endfor %}</div>
 {% for group,items in groups %}
 {% set extra=items|filter((label,code)=>code not in everyday and info.role!='viewer') %}
-{% if extra %}<details><summary>{{ group|ui }}</summary><div class="task-links">{% for code,label in extra %}<a href="{{ path('task',{branch:branch,task:code|replace({'_':'-'})}) }}">{{ label|ui }}</a>{% endfor %}</div></details>{% endif %}
+{% if extra %}<details><summary>{{ icon(group) }}{{ group|ui }}</summary><div class="task-links">{% for code,label in extra %}<a href="{{ path('task',{branch:branch,task:code|replace({'_':'-'})}) }}">{{ icon(code) }}{{ label|ui }}</a>{% endfor %}</div></details>{% endif %}
 {% endfor %}
 {% elseif preview %}
 <p><strong>{{ (chosen)|ui }}</strong> · {{ f.reference }} · {{ f.day }}</p>
 <p>{{ 'Check the accounts and amounts below, then confirm to save this transaction.'|ui }}</p>
 <div class="scroll"><table><tr><th>{{ 'Account'|ui }}</th><th>{{ 'Account movement'|ui }}</th><th>{{ 'Value in'|ui }} <bdi>{{ info.base }}</bdi></th></tr>{% for e in preview %}<tr><td>{{ names[e.account]|default(e.account) }}</td><td><bdi>{{ e.native }}</bdi> {{ e.currency }}</td><td><bdi>{{ e.base }}</bdi></td></tr>{% endfor %}</table></div>
 <form method="post">{{ include('csrf.html.twig') }}{% for k,v in f %}{% if k not in ['_token','mode'] %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
-<button name="mode" value="confirm">{{ 'Confirm posting'|ui }}</button> <button class="secondary" name="mode" value="edit">{{ 'Edit details'|ui }}</button>{% if f.amend|default(0) or f.back|default('') %} <a href="{{ f.back|default('') ? app.request.basePath~f.back : path('office',{branch:branch,section:'d',doc:f.amend}) }}">{{ 'Cancel'|ui }}</a>{% endif %}</form>
+<button name="mode" value="confirm">{{ icon('save') }}{{ 'Confirm posting'|ui }}</button> <button class="secondary" name="mode" value="edit">{{ icon('edit') }}{{ 'Edit details'|ui }}</button>{% if f.amend|default(0) or f.back|default('') %} <a href="{{ f.back|default('') ? app.request.basePath~f.back : path('office',{branch:branch,section:'d',doc:f.amend}) }}">{{ 'Cancel'|ui }}</a>{% endif %}</form>
 {% else %}
 {% set fields={
  sale:'customer supplier',reissue:'customer supplier',refund:'customer supplier',receipt:'customer cash',customer_refund:'customer cash',
@@ -65,7 +65,7 @@
 {# More passengers on the same booking: each row saves as its own sale under one reference and one invoice. #}
 <div data-passengers>{% for i in 2..99 %}{% if f['passenger'~i]|default('') %}{{ include('passenger_row.html.twig') }}{% endif %}{% endfor %}</div>
 <template id="passenger-row">{{ include('passenger_row.html.twig',{i:'N'}) }}</template>
-<button type="button" class="secondary" data-add-passenger>+ {{ 'Add passenger on this booking'|ui }}</button>
+<button type="button" class="secondary" data-add-passenger>{{ icon('plus') }}{{ 'Add passenger on this booking'|ui }}</button>
 {% endif %}
 {% if travel %}<div class="grid"><label data-rate>{{ 'Exchange rate'|ui }} ({{ 'units per 1'|ui }} <bdi>{{ info.base }}</bdi>) {{ '(optional)'|ui }}<input name="override" inputmode="decimal" value="{{ f.override|default('') }}"><small>{{ 'Enter the agreed rate when the price, the client account or the supplier account use different currencies. Leave blank to use the saved rate.'|ui }}</small></label>
 <label data-pair hidden>{{ 'Agreed rate'|ui }} <bdi data-pair-text></bdi> {{ '(optional)'|ui }}<input name="pair" inputmode="decimal" value="{{ f.pair|default('') }}"><small>{{ 'For two foreign currencies: what one unit of the first is worth in the second. The account is charged at exactly this rate; the saved rates are not changed.'|ui }}</small></label><label data-rate>{{ 'Converted amount in'|ui }} <bdi>{{ info.base }}</bdi> {{ '(optional)'|ui }}<input name="converted" inputmode="decimal" value="{{ f.converted|default('') }}"></label></div>{% endif %}
@@ -82,7 +82,7 @@
 <h2>{{ 'Summary'|ui }}</h2>
 {% if kind!='reverse' %}<dl>{% if travel %}<div><dt>{{ ({sale:'Selling price',reissue:'Additional selling price'}[kind]|default('Amount'))|ui }}</dt><dd data-sum="amount">—</dd></div><div><dt>{{ 'Supplier cost'|ui }}</dt><dd data-sum="cost">—</dd></div><div class="total"><dt>{{ 'Gross profit'|ui }}</dt><dd data-sum="profit">—</dd></div>
 {% else %}<div class="total"><dt>{{ 'Amount'|ui }}</dt><dd data-sum="amount">—</dd></div>{% endif %}</dl>{% endif %}
-<div class="actions"><button name="mode" value="save">{{ (f.amend|default(0)?'Save changes':(kind=='sale'?'Save sale':'Save transaction'))|ui }}</button><button class="secondary" name="mode" value="preview">{{ 'Check amounts before saving'|ui }}</button>{% if cancel %}<a href="{{ cancel }}">{{ 'Cancel'|ui }}</a>{% endif %}</div>
+<div class="actions"><button name="mode" value="save">{{ icon('save') }}{{ (f.amend|default(0)?'Save changes':(kind=='sale'?'Save sale':'Save transaction'))|ui }}</button><button class="secondary" name="mode" value="preview">{{ icon('check') }}{{ 'Check amounts before saving'|ui }}</button>{% if cancel %}<a href="{{ cancel }}">{{ 'Cancel'|ui }}</a>{% endif %}</div>
 </aside>
 </form>
 <script>

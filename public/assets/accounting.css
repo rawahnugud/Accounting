@@ -976,3 +976,10 @@ input:not([type]),input[type=text],input[type=search],textarea{unicode-bidi:plai
 @media screen and (hover:hover) and (min-width:641px) {
   .statement-table tr[data-line]:not(:hover):not(:focus-within) .row-actions{visibility:hidden}
 }
+/* Explanatory icons on task links, folds, buttons and form hints. */
+.icon{flex:none;width:1.1em;height:1.1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.task-links a>.icon{width:2.2rem;height:2.2rem;padding:.5rem;border-radius:var(--radius-sm);background:var(--rose);color:var(--wine)}
+.task-links a:has(>.icon){justify-content:flex-start}
+.task-links a:has(>.icon)::after{margin-inline-start:auto}
+summary>.icon{color:var(--wine)}
+.task-form label>small:not(:empty)::before,.setup-note::before,.report-note::before{content:"";display:inline-block;width:1.05em;height:1.05em;margin-inline-end:.35em;vertical-align:-.2em;background:currentColor;-webkit-mask:var(--info) center/contain no-repeat;mask:var(--info) center/contain no-repeat;--info:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4M12 8h.01'/%3E%3C/svg%3E")}
