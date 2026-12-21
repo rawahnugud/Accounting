@@ -74,6 +74,15 @@ with tempfile.TemporaryDirectory() as temp:
             home = call("/")
             assert "Recent sales" in home and 'data-key="boardOpen"' in home
             assert home.count('aria-label="Main navigation"') == 1
+            desktop=home.split('aria-label="Desktop navigation">',1)[1].split('</nav>',1)[0]
+            assert re.findall(r'data-section="([^"]+)"', desktop) == ["reports","chart","services","accounts","cash-safe","banks","staff"]
+            assert '/accounts?category=Equity' in desktop and '/banks?action=statement' in desktop
+            assert '/statement?list=customer' in desktop and '/statement?list=supplier' in desktop
+            assert ('/banks?action=deposit' in desktop) == (role != "viewer")
+            assert ('/cash-safe?action=withdrawal' in desktop) == (role != "viewer")
+            assert ('href="/sale"' in desktop) == (role != "viewer")
+            assert 'data-section="users"' not in desktop and 'href="/payroll"' not in desktop
+
             main_nav=home.split('aria-label="Main navigation">',1)[1].split('</nav>',1)[0]
             direct, more = main_nav.split('<details class="nav-more"',1)
             assert all(f'href="/{slug}"' in direct for slug in ("dashboard","accounts","banks","cash-safe"))
@@ -155,6 +164,10 @@ with tempfile.TemporaryDirectory() as temp:
         control = call("/settings")
         token = field(control,"_token")
         assert "Admin control panel" in control
+        desk=control.split('aria-label="Desktop navigation">',1)[1].split('</nav>',1)[0]
+        assert re.findall(r'data-section="([^"]+)"', desk)[-3:] == ["staff","users","control"]
+        assert 'href="/payroll"' in desk and 'setup=user' in desk
+
         assert 'href="/settings"' in control and 'href="/settings/activity"' in control
         assert 'href="/settings?category=Company%20and%20accounting%20settings"' in control
         assert 'nav-entry" data-mobile-current' in call("/reports")
@@ -276,6 +289,11 @@ with tempfile.TemporaryDirectory() as temp:
         assert ">Details<" in customer_copy and 'name="pnr"' in call("/sale")
         balances=call("/statement")
         assert "Net owed to us" in balances and re.search(r'href="/statement\?account=customer(?:%3A|:)1[^"]*"><span class="initials"[^>]*>[^<]*</span><span class="who">Client A',balances)
+        only_clients=call("/statement?list=customer").split('<div class="statement-balances">',1)[1]
+        assert "Net owed to us" in only_clients and "Cash on hand" not in only_clients and "Net we owe" not in only_clients
+        empty_supplier=call("/statement?list=supplier")
+        assert "Supplier balances" in empty_supplier and "Net owed to us" not in empty_supplier
+
         receipt=call("/receipt?customer=1&back=/statement?account=customer:1")
         assert re.search(r'<option value="1"[^>]*selected>Client A',receipt) and 'name="back" value="/statement?account=customer:1"' in receipt
         call(statement_url,dict(_token=token,external="580",side="Dr"),403)
