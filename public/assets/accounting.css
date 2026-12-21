@@ -1265,17 +1265,17 @@ html[data-theme=light] .nav-admin{border-color:var(--line)}
 .statement-paper footer .thanks{color:var(--wine);font-style:italic}
 .statement-paper footer .company{color:var(--ink);font-weight:600}
 @media screen{
-  .statement-paper .document-brand{display:block;padding-bottom:1rem}
-  .statement-paper .document-brand img{display:block;width:150px;margin-bottom:.35rem}
-  .statement-paper .document-brand>div{text-align:start;color:var(--muted);font-size:.85rem;line-height:1.55;max-width:55%}
-  .statement-paper .document-brand strong{display:block;font-size:1rem;color:var(--wine)}
-  .statement-paper>h2:first-of-type{position:absolute;top:clamp(1rem,2.5vw,2rem);inset-inline-end:clamp(1rem,2.5vw,2rem);max-width:45%;margin:.6rem 0 0;color:var(--wine);font-size:clamp(1.3rem,3vw,1.9rem);text-align:end}
+  .statement-letterhead .document-brand{display:block;padding:0;margin:0;border:0}
+  .statement-letterhead .document-brand img{display:block;width:clamp(108px,16vw,154px);margin-bottom:.22rem}
+  .statement-letterhead .document-brand>div{text-align:start;color:var(--muted);font-size:.82rem;line-height:1.5}
+  .statement-letterhead .document-brand strong{display:block;font-size:.86rem;color:var(--wine)}
+  .statement-letterhead h2{margin:0;color:var(--wine);font-size:clamp(1.2rem,2.8vw,1.85rem);text-align:end}
   .statement-figures{border-inline-start:0}
   .statement-figures .closing-figure strong{color:var(--wine);font-size:1.4rem}
 }
 @media screen and (max-width:640px){
   .statement-figures{grid-template-columns:1fr 1fr}
-  .statement-figures .closing-figure strong{font-size:1.15rem;white-space:nowrap}
+  .statement-figures .closing-figure strong{font-size:1.15rem}
   .statement-ageing{grid-template-columns:1fr 1fr}
   .statement-ageing>div:nth-child(3){border-inline-start:0}
   .statement-ageing>div:nth-child(n+3){border-top:1px solid var(--line)}
@@ -1299,6 +1299,48 @@ html[data-theme=light] .nav-admin{border-color:var(--line)}
   .statement-find{display:none}
 }
 
+
+/* Letterhead and totals match the downloadable statement, without absolute positioning. */
+.statement-letterhead{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:center;gap:.6rem;min-width:0}
+@media screen{
+  .statement-letterhead{padding-block-end:.8rem;margin-block-end:.85rem;border-block-end:2px solid var(--wine)}
+  .statement-letterhead h2,.statement-meta strong,.statement-totals strong{overflow-wrap:anywhere}
+  .statement-meta{gap:.45rem 1rem}
+  .statement-totals{align-items:stretch;gap:.45rem;background:none;padding:0;border:0}
+  .statement-totals>div{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:.6rem .7rem;border:1px solid var(--line);border-radius:8px;background:#faf8fa}
+  .statement-totals>div.closing-figure{background:var(--rose);border-color:var(--rose-2);text-align:start}
+  .statement-totals small{white-space:normal}
+  .statement-table .opening>td{background:#f8f5f8}
+  .statement-table tbody.month>tr[data-line]:nth-child(odd)>td{background:#faf8fa}
+  .statement-table .closing>*{background:var(--rose);color:var(--ink);border-block-start:1px solid var(--rose-2)}
+  .statement-table td.details .what{font-weight:600}
+  .statement-table td.details .refs{color:var(--muted)}
+  .staff main .statement-actions .statement-downloads{margin-block:0}
+  .statement-scope-tools{display:flex;flex-wrap:wrap;align-items:start;gap:.45rem}
+  .staff main .statement-scope-tools>:is(details,nav){margin:0}
+  .statement-scope-tools>details[open]{flex-basis:100%;order:1}
+  .statement-scope-tools>nav{margin-inline-start:auto!important}
+  .statement-paper .balance-note{margin:.8rem 0;color:var(--wine)}
+}
+@media screen and (max-width:640px){
+  .statement-actions>.statement-find{flex-basis:100%;max-width:none}
+  .statement-table .line{display:block}
+  .statement-table .line .refs{max-width:100%}
+}
+@media screen and (min-width:641px){
+  .statement-table th.num{min-width:6.3rem}
+}
+@media print{
+  body:has(.statement-letterhead){min-height:0}
+  .statement-letterhead{display:table;width:100%;margin:0 0 4mm;padding:0 0 3mm;border-bottom:1pt solid #85144b;break-inside:avoid}
+  .statement-paper .statement-letterhead>.document-brand{display:table-cell;width:60%;border:0;margin:0;padding:0}
+  .statement-letterhead>h2{display:table-cell;width:40%;color:#85144b;font-size:16pt;text-align:end;vertical-align:middle;margin:0}
+  .statement-totals{background:#f7f4f7}
+  .statement-table td:first-child{white-space:normal}
+  .statement-table td{padding:1.2mm 2mm}
+  .statement-table td.details{min-width:0}
+  .statement-table tr[data-line][hidden]{display:table-row!important}
+  .statement-table #no-match{display:none!important}
 /* Finishing layer: calmer surfaces, clearer depth and steadier alignment on every screen.
    Colours, menus and navigation order stay as they are. */
 input[type=hidden]{display:none!important}
