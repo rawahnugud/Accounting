@@ -34,6 +34,11 @@ pass('templates load accounts, openings with sides, a sale with ticket details, 
 
 same($m->load([['transactions.csv',$transactions]],true)['documents'],0); same($count(),6);
 pass('loading the same file again is recognised and adds nothing');
+// A file from before the commission column existed is recognised the same way.
+$old=implode("\n",array_map(function(string $line) use ($transactions):string { $cells=str_getcsv($line); unset($cells[array_search('commission',str_getcsv(strtok(substr($transactions,3),"\n")),true)]); return implode(',',array_map(fn($c)=>'"'.str_replace('"','""',$c).'"',$cells)); },array_filter(explode("\n",substr($transactions,3)),'strlen')));
+same(str_contains(strtok($old,"\n"),'commission'),false);
+same($m->load([['transactions.csv',$old]],true)['documents'],0); same($count(),6);
+pass('a file without the commission column is still recognised as already loaded');
 
 $bad=str_replace('2026-01-07','2026-13-07',$transactions);
 $result=$m->load([['transactions.csv',$bad]],true);

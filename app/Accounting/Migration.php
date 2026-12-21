@@ -194,6 +194,8 @@ final class Migration
     /** One key per distinct row; identical rows in one file are told apart by how often they repeat. */
     private function key(array $row): string
     {
+        // A blank commission column (added later) keeps the identity older files had, so re-importing them still finds their postings.
+        if (($row['commission'] ?? '')==='') { unset($row['commission']); }
         $sig=json_encode($row,JSON_THROW_ON_ERROR);
         $n=$this->seen[$sig]=($this->seen[$sig] ?? 0)+1;
         return (string)Uuid::v5(Uuid::fromString(self::NAMESPACE),"$this->branch|$sig|$n");
@@ -226,7 +228,7 @@ final class Migration
         $kind=strtolower($r['type']);
         if (!in_array($kind,self::KINDS,true)) { throw new DomainException('Type must be one of: '.implode(', ',self::KINDS).'.'); }
         $f=['kind'=>$kind,'day'=>self::day($r['date']),'reference'=>$r['reference'],'request_key'=>$key,'side'=>strtolower($r['side']),'amount'=>$r['amount'],
-            'currency'=>strtoupper($r['currency']),'cost'=>$r['cost'],'cost_currency'=>strtoupper($r['cost_currency']),'commission'=>$r['commission'],'override'=>$r['rate']];
+            'currency'=>strtoupper($r['currency']),'cost'=>$r['cost'],'cost_currency'=>strtoupper($r['cost_currency']),'override'=>$r['rate']]+($r['commission']!=='' ? ['commission'=>$r['commission']] : []);
         foreach (self::DETAILS as $k) { $f[$k]=$r[$k]; }
         foreach (['customer','supplier','creditor','bank'] as $type) {
             if ($r[$type]==='') { continue; }

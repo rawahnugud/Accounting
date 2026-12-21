@@ -209,10 +209,9 @@ final class Books
         if ($kind==='refund' && ($was=$this->rows('SELECT details FROM documents WHERE branch_id=? AND id=?',[$this->branch,(int)($f['related'] ?? 0)])[0] ?? null)) {
             $was=json_decode($was['details'],true) ?: [];
             if (trim((string)($f['amount'] ?? ''))==='' && trim((string)($f['converted'] ?? ''))==='' && ($was['amount'] ?? '')!=='') { $f['amount']=$was['amount']; $f['currency']=$was['source'] ?? ''; }
-            if (!empty($f['void']) && trim((string)($f['cost'] ?? ''))==='' && ($was['cost'] ?? '')!=='') {
-                $f['cost']=$was['cost']; $f['cost_currency']=$was['cost_currency'] ?? '';
-                if (trim((string)($f['commission'] ?? ''))==='' && ($was['commission'] ?? '')!=='') { $f['commission']=$was['commission']; }
-            }
+            if (!empty($f['void']) && trim((string)($f['cost'] ?? ''))==='' && ($was['cost'] ?? '')!=='') { $f['cost']=$was['cost']; $f['cost_currency']=$was['cost_currency'] ?? ''; }
+            // A void returns the original commission too, whether or not staff typed the supplier cost.
+            if (!empty($f['void']) && trim((string)($f['commission'] ?? ''))==='' && ($was['commission'] ?? '')!=='') { $f['commission']=$was['commission']; }
             if (empty($f['supplier']) && trim((string)($f['cost'] ?? ''))!=='') {
                 $f['supplier']=substr($this->rows("SELECT account FROM entries WHERE document_id=? AND account LIKE 'supplier:%'",[(int)$f['related']])[0]['account'] ?? '',9);
             }
@@ -222,7 +221,8 @@ final class Books
         $priced=[];
         if (in_array($kind,['sale','reissue'],true)) {
             $currency=($f['cost_currency'] ?? '') ?: (($f['currency'] ?? '') ?: $base);
-            $places=$this->rate($currency,$day)['places'];
+            // Only the currency's decimals are needed here; the exchange rate (or the document's override) is resolved later.
+            $places=(int)$this->one('SELECT decimals FROM currencies WHERE code=?',[$currency])['decimals'];
             // A fee is an amount in the cost currency, or a percentage of what it is added to.
             $fee=function(string $value,int $of) use ($places):int {
                 $value=str_replace('٪','%',Amounts::clean($value));
