@@ -77,6 +77,12 @@ with tempfile.TemporaryDirectory() as temp:
             desktop=home.split('aria-label="Desktop navigation">',1)[1].split('</nav>',1)[0]
             assert re.findall(r'data-section="([^"]+)"', desktop) == ["reports","chart","services","accounts","cash-safe","banks","staff"]
             assert '/accounts?category=Equity' in desktop and '/banks?action=statement' in desktop
+            assert re.search(r'class="tabos-dashboard" href="/dashboard"\s+aria-current="page"', desktop)
+            assert desktop.index('class="tabos-dashboard"') < desktop.index('data-section="reports"')
+            assert '/ledger?history=sales' in desktop and '/ledger?history=refunds' in desktop
+            assert '/ledger?history=bank-in' in desktop and '/ledger?history=safe-out' in desktop
+            assert 'value="payroll"' not in call("/ledger?history=payroll")
+
             assert '/statement?list=customer' in desktop and '/statement?list=supplier' in desktop
             assert ('/banks?action=deposit' in desktop) == (role != "viewer")
             assert ('/cash-safe?action=withdrawal' in desktop) == (role != "viewer")
@@ -105,7 +111,7 @@ with tempfile.TemporaryDirectory() as temp:
             assert 'account=cash:1' in banks and 'account=cash:2' not in banks
             if role == "viewer":
                 assert 'href="/transfer?destination=1"' not in call("/banks?action=deposit")
-                assert "Bank deposit" not in banks and 'href="/cash-safe?action=deposit#add-cash"' not in home
+                assert "/banks?action=deposit" not in banks and 'href="/cash-safe?action=deposit#add-cash"' not in home
                 assert "Payroll and staff settings are available to administrators." in call("/staff-salaries")
             else:
                 bank_in=call("/banks?action=deposit")
@@ -245,6 +251,15 @@ with tempfile.TemporaryDirectory() as temp:
                            reference="Office test",mode="confirm",kind=kind)
             call("/new",dict(payload,**values))
         entry("receipt",cash="1",customer="1",amount="5")
+        bank_in=call("/ledger?history=bank-in")
+        assert re.search(r'href="/d/2\?back=',bank_in) and 'value="bank-in" selected' in bank_in
+        assert "Client A" in bank_in.split('<table class="journal">',1)[1]  # Both sides of the entry are retained.
+        assert 'href="/d/2?' not in call("/ledger?history=safe-out")
+        sales_only=call("/ledger?history=sales")
+        assert 'href="/d/1?' in sales_only and 'href="/d/2?' not in sales_only
+        assert "D-2" in call("/export?history=bank-in") and "D-2" not in call("/export?history=safe-out")
+        assert 'href="/dashboard?branch=2"' in call("/reports?branch=2")
+
         # Matching is retired: the endpoint is gone, and deleting a document removes any old allocation on it.
         call("/matches",dict(_token=token),404)
         conn.execute("INSERT INTO matches(branch_id,account,debit_doc,credit_doc,amount_minor,user_id,request_key,debit_base,credit_base) VALUES (1,'customer:1',1,2,500,2,?,500,500)",(str(uuid.uuid4()),))

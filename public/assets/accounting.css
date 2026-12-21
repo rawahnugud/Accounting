@@ -1007,3 +1007,9 @@ html[data-theme=light] .nav-admin{border-color:var(--line)}
   .tabos-nav :is(a,summary):focus-visible{outline:2px solid currentColor;outline-offset:-3px}
 }
 @media print{.tabos-nav,.tabos-masthead{display:none!important}}
+
+@media screen and (min-width:1061px){
+  .tabos-dashboard{display:grid;justify-items:center;align-content:center;gap:.18rem;min-height:3.7rem;padding:.4rem .78rem;margin-inline-end:.3rem;background:var(--wine);color:#fff;font-size:.85rem;font-weight:700;text-decoration:none;white-space:nowrap}
+  .tabos-dashboard .icon{width:1.18rem;height:1.18rem}
+  .tabos-dashboard:hover,.tabos-dashboard[aria-current]{background:var(--paper);color:var(--wine)}
+}
