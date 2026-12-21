@@ -38,8 +38,11 @@
 {% else %}{% for field in (kind=='reverse'?[]:(travel?['customer']:accounts)) %}{{ include('account_field.html.twig') }}{% endfor %}{% endif %}
 {% if travel %}<label>{{ 'Service'|ui }}<select name="service"><option value="">{{ 'Choose service'|ui }}</option>{% if f.service|default('') and f.service not in services|map(s=>s.name) %}<option value="{{ f.service }}" selected>{{ f.service|ui }}</option>{% endif %}{% for s in services %}<option value="{{ s.name }}" {{ f.service|default('')==s.name?'selected' }}>{{ s.name|ui }}</option>{% endfor %}</select></label>
 {% endif %}
-{% if kind!='reverse' %}<label>{{ (kind=='sale'?'Selling price':(kind=='reissue'?'Additional selling price':'Amount'))|ui }}{% if 'cash' in accounts or kind=='balance_transfer' %} <bdi data-cash-currency></bdi>{% endif %}{% if currencyPicker %}<span class="joined">{% endif %}<input name="amount" inputmode="decimal" value="{{ f.amount|default('') }}" {{ not travel and kind!='payroll'?'required' }}>{% if currencyPicker %}<select name="currency" aria-label="{{ 'Amount currency'|ui }}">{% for code,n in prec %}<option {{ f.currency|default(info.base)==code?'selected' }}>{{ code }}</option>{% endfor %}</select></span>{% endif %}<small>{{ (kind=='payroll'?'Leave blank to use the employee’s saved salary.':'')|ui }}</small></label>
-{% if kind=='balance_transfer' %}<label data-rate>{{ 'To amount'|ui }} <bdi data-to-currency></bdi> {{ '(optional)'|ui }}<input name="to_amount" inputmode="decimal" value="{{ f.to_amount|default('') }}"><small>{{ 'Enter the agreed amount in the To account currency, or leave blank to convert at the rate.'|ui }}</small></label>
+{% if kind!='reverse' %}<label>{{ (kind=='sale'?'Selling price':(kind=='reissue'?'Additional selling price':(kind=='refund'?'Refund before deductions':'Amount')))|ui }}{% if 'cash' in accounts or kind=='balance_transfer' %} <bdi data-cash-currency></bdi>{% endif %}{% if currencyPicker %}<span class="joined">{% endif %}<input name="amount" inputmode="decimal" value="{{ f.amount|default('') }}" {{ not travel and kind!='payroll'?'required' }}>{% if currencyPicker %}<select name="currency" aria-label="{{ 'Amount currency'|ui }}">{% for code,n in prec %}<option {{ f.currency|default(info.base)==code?'selected' }}>{{ code }}</option>{% endfor %}</select></span>{% endif %}<small>{{ (kind=='payroll'?'Leave blank to use the employee’s saved salary.':'')|ui }}</small></label>
+{% if kind=='refund' %}<label>{{ 'Refund or void'|ui }}<select name="void"><option value="">{{ 'Refund'|ui }}</option><option value="1" {{ f.void|default('') ? 'selected' }}>{{ 'Void (ticket cancelled)'|ui }}</option></select><small>{{ 'Leave the amount blank for the full original price. A void with a blank supplier cost also returns the full original cost.'|ui }}</small></label>
+<label>{{ 'Airline penalty'|ui }} {{ '(optional)'|ui }}<input name="penalty" inputmode="decimal" value="{{ f.penalty|default('') }}"><small>{{ 'Taken off the customer credit. The customer sees it.'|ui }}</small></label>
+<label>{{ 'Agency fee'|ui }} {{ '(optional)'|ui }}<input name="agency_fee" inputmode="decimal" value="{{ f.agency_fee|default('') }}"><small>{{ 'Taken off the customer credit. The customer only sees the net credit, never this fee.'|ui }}</small></label>
+{% endif %}{% if kind=='balance_transfer' %}<label data-rate>{{ 'To amount'|ui }} <bdi data-to-currency></bdi> {{ '(optional)'|ui }}<input name="to_amount" inputmode="decimal" value="{{ f.to_amount|default('') }}"><small>{{ 'Enter the agreed amount in the To account currency, or leave blank to convert at the rate.'|ui }}</small></label>
 {% endif %}{% endif %}
 {% if travel %}{{ dateRef }}</div></section>
 <section class="form-section"><h2><span>2</span>{{ 'Supplier'|ui }} <small>{{ '(optional)'|ui }}</small></h2><div class="grid">
@@ -140,6 +143,8 @@ document.querySelectorAll('.task-form select[name=customer],.task-form select[na
             if (amount!==null) { amount+=a ?? firstAmount; }
             if (cost!==null || c!==null) { cost=(cost || 0)+(c ?? firstCost ?? 0); }
         });
+        // A refund's penalty and agency fee come off the customer's credit.
+        if (el.penalty && amount!==null) { amount-=(number(el.penalty.value) || 0)+(number(el.agency_fee.value) || 0); }
         sum('amount',amount===null ? '—' : money(amount,currency));
         sum('cost',cost===null ? '—' : '− '+money(cost,costCurrency));
         if (amount===null) { sum('profit','—'); }

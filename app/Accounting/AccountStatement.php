@@ -49,7 +49,7 @@ final class AccountStatement
             $related=json_decode($row['related_details'] ?? '{}',true) ?: [];
             $lines[]=['day'=>$row['day'],'number'=>$row['label'] ?: $row['document'],'reference'=>$row['reference'],
                 'doc'=>$row['doc_id'] && !$row['reversed'] && !in_array($row['kind'],['reverse','allocation_fx','revaluation'],true) ? (int)$row['doc_id'] : 0,
-                'operation'=>Books::TYPES[$row['kind']] ?? ucfirst(str_replace('_',' ',$row['kind'])),
+                'operation'=>!empty($details['void']) ? 'Ticket void' : Books::TYPES[$row['kind']] ?? ucfirst(str_replace('_',' ',$row['kind'])),
                 'pnr'=>($details['pnr'] ?? '') ?: ($related['pnr'] ?? ''), 'ticket'=>($details['ticket'] ?? '') ?: ($related['ticket'] ?? ''),
                 'passenger'=>($details['passenger'] ?? '') ?: ($related['passenger'] ?? ''),
                 'note'=>$details['note'] ?? '',
