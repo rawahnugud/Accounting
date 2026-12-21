@@ -584,6 +584,33 @@ with tempfile.TemporaryDirectory() as temp:
         client = admin
         assert "Overdraws bank or safe" in call("/")
         print("PASS overdrafts need approval from staff and warn administrators")
+        original_docs=conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]
+        def quick(url,**values):
+            page=call(url)
+            assert 'name="action" value="quick-add"' in page
+            return call("/settings",dict(_token=field(page,"_token"),action="quick-add",**values))
+        new_client = quick("/statement?list=customer",branch=1,quick_page="statement",quick_scope="customer",kind="customer",
+                           name="Quick sample client",currency="USD",**{"from":"2026-01-01","to":"2026-01-31"})
+        assert "Saved." in new_client and "Quick sample client" in new_client and 'name="list" value="customer"' in new_client
+        assert 'value="2026-01-01"' in new_client and "Opening balance" in new_client
+        new_bank = quick("/banks?branch=2&action=deposit",branch=2,quick_page="banks",quick_view="deposit",kind="bank",
+                         name="Quick sample bank",currency="USD")
+        assert "Saved." in new_bank and "Quick sample bank" in new_bank and "<details open>" in new_bank
+        assert conn.execute("SELECT branch_id,kind,currency FROM cash_accounts WHERE name='Quick sample bank'").fetchone()==(2,"bank","USD")
+        assert "Quick sample bank" not in call("/banks")
+        assert "Saved." in quick("/cash-safe",branch=1,quick_page="cash-safe",kind="safe",name="Quick sample safe",currency="USD")
+        assert "Saved." in quick("/services",branch=1,quick_page="services",kind="service",name="Quick sample service")
+        assert "Saved." in quick("/staff-salaries",branch=1,quick_page="staff-salaries",kind="employee",name="Quick sample employee",currency="USD")
+        assert 'name="action" value="quick-add"' not in call("/statement?list=expenses")
+        assert conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]==original_docs
+        assert conn.execute("SELECT count(*) FROM audit_events WHERE detail LIKE '%Quick sample%'").fetchone()[0]>=5
+        client=seller
+        page=call("/statement?list=customer")
+        assert 'name="action" value="quick-add"' not in page
+        call("/settings",dict(_token=field(page,"_token"),action="quick-add",branch=1,quick_page="statement",quick_scope="customer",kind="customer",name="Not saved",currency="USD"),403)
+        client=admin
+        print("PASS contextual Quick Add, statement/date return, branch, audit and role restrictions")
+
         client = request.build_opener(request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         page = call("/login")
         for _ in range(8):
