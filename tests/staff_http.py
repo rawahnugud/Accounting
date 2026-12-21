@@ -261,6 +261,15 @@ with tempfile.TemporaryDirectory() as temp:
         assert "Fields marked with an asterisk are required." in sale_page and 'class="form-summary"' in sale_page
         assert 'name="mode" value="save"' in sale_page and 'name="mode" value="preview"' in sale_page
         assert '<details class="form-section focus-disclosure optional-notes">' in sale_page
+        assert 'class="entry-heading"' in sale_page and 'with-summary entry-form' in sale_page
+        pricing = sale_page.split('<details class="entry-options">',1)[1].split('</details>',1)[0]
+        assert "Pricing details and reference" in pricing
+        assert all(f'name="{name}"' in pricing for name in ('reference','service_fee','system_price','supplier_fee','commission'))
+        assert ' required' not in pricing and 'name="cost"' not in pricing
+        reopened = call("/new",{**data,"mode":"edit","service_fee":"3%"})
+        assert '<details class="entry-options" open>' in reopened and 'value="3%"' in reopened
+        for path in ('/receipt','/transfer','/payroll','/fee'):
+            assert 'with-summary entry-form' in call(path)
         reverse_page=call("/reverse")
         assert '<input name="note" required' in reverse_page and 'optional-notes' not in reverse_page
         selected_statement=call("/statement?account=cash:1&list=bank")
@@ -438,7 +447,7 @@ with tempfile.TemporaryDirectory() as temp:
 
         assert 'تحصيل دفعة من عميل' in call("/dashboard")
         form_ar = call("/sale")
-        assert 'سعر البيع' in form_ar and 'name="kind" value="sale"' in form_ar
+        assert 'تفاصيل التسعير والمرجع' in form_ar and 'سعر البيع' in form_ar and 'name="kind" value="sale"' in form_ar
         assert 'لوحة الإدارة' in call("/settings")
         assert 'القيمة' in call("/reports")
         assert 'lang="en" dir="ltr"' in call("/?lang=en")

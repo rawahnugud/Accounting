@@ -1131,3 +1131,54 @@ html[data-theme=light] .nav-admin{border-color:var(--line)}
   .staff .task-form.with-summary{padding-bottom:calc(var(--summary-height,8rem) + .45rem)}
   .form-summary{padding:.45rem .65rem calc(.45rem + env(safe-area-inset-bottom))}
 }
+
+/* Entry screens: a clear task title, short rows, and a quieter review rail. */
+@media screen {
+  .staff #workspace:has(.entry-heading)>.context{display:none}
+  .staff .page-heading:has(~ .entry-heading){position:absolute;width:1px;height:1px;min-height:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0;padding:0}
+  .entry-heading{display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap;margin:1rem 0 .72rem}
+  .entry-heading-title{display:flex;align-items:center;gap:.6rem;min-width:0}
+  .entry-heading-title h2{font-size:clamp(1.16rem,2vw,1.6rem);line-height:1.3;margin:0;color:var(--ink)}
+  .entry-heading .back-link{margin:0}
+  .staff .entry-form.with-summary{gap:1rem}
+  .entry-form .form-main{padding:0;background:none;border:0;box-shadow:none}
+  .entry-form .required-hint{margin:0 0 .4rem;padding-inline:.2rem;color:var(--muted)}
+  .entry-form .form-section,.task-form:not(.with-summary){margin:0;padding:.85rem .95rem;background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 6px rgba(45,21,35,.035)}
+  .entry-form .form-section+.form-section{margin-block-start:.55rem}
+  .entry-form .form-section>h2{margin:0 0 .65rem;padding-block-end:.55rem;border-block-end:1px solid var(--line);font-size:.97rem}
+  .entry-form .form-section>h2>span{border-radius:7px;width:1.45rem;height:1.45rem}
+  .staff .entry-form .grid,.staff .task-form:not(.with-summary) .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));align-items:start;gap:.65rem .9rem}
+  .staff .entry-form .form-section>.grid,.staff .entry-form .entry-options>.grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .entry-form .grid>p,.entry-form .grid>.check{grid-column:1/-1;margin:0}
+  .task-form label>small:empty{display:none}
+  .task-form :is(input:not([type=checkbox],[type=radio],[type=hidden]),select,textarea){min-height:2.55rem}
+  .task-form :is(input,select,textarea):focus-visible{outline:2px solid var(--wine);outline-offset:2px}
+  .entry-form .joined{width:100%}
+  .entry-form .joined>select{width:4.65rem;min-width:0}
+  .entry-form .joined>input{width:0}
+  .entry-form .entry-rates:not(:has(label:not([hidden]))){display:none}
+  .entry-form .entry-options{margin:.72rem 0 0;padding:0;background:none;border:1px solid var(--line);box-shadow:none;border-radius:8px}
+  .entry-form .entry-options>summary,.entry-form .optional-notes>summary{font-weight:600;color:var(--wine);cursor:pointer;min-height:2.5rem}
+  .entry-form .entry-options>summary{padding:.55rem .7rem}
+  .entry-form .entry-options>.grid{padding:.75rem;border-block-start:1px solid var(--line)}
+  .entry-form .optional-notes{padding-block:0}
+  .entry-form .optional-notes[open]{padding-block-end:.7rem}
+  .entry-form .form-summary{border-block-start:1px solid var(--line);box-shadow:0 2px 9px rgba(45,21,35,.05)}
+  .entry-form .form-summary .total{border:0;border-radius:8px;background:var(--rose);padding:.4rem .55rem}
+  .entry-form .entry-review-button{background:transparent;border-color:transparent;color:var(--wine)}
+  .entry-form .entry-review-button:hover{background:var(--rose)}
+}
+@media screen and (max-width:1050px) {
+  .staff .entry-form .form-section>.grid,.staff .entry-form .entry-options>.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media screen and (max-width:520px) {
+  .staff .entry-form .form-section>.grid,.staff .entry-form .entry-options>.grid{grid-template-columns:minmax(0,1fr)}
+  .entry-form .form-section,.task-form:not(.with-summary){padding-inline:.72rem}
+  .entry-form .form-summary .total{padding:.25rem .45rem}
+}
+@media screen {
+  .entry-form .entry-fee-caption{margin-inline-start:.45rem;color:var(--muted);font-size:.81rem;font-weight:500}
+}
+@media screen and (min-width:1150px) {
+  .staff .entry-form .entry-pricing>.grid{grid-template-columns:minmax(0,1.35fr) repeat(3,minmax(0,1fr))}
+}
