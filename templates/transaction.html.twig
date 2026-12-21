@@ -1,10 +1,13 @@
 {% if not chosen %}
 {% set everyday=['sale','receipt','supplier_payment','transfer','balance_transfer'] %}
-<div class="task-links daily">{% for code in everyday %}<a href="{{ path('task',{branch:branch,task:code|replace({'_':'-'})}) }}">{{ icon(code) }}{{ tasks[code]|ui }}</a>{% endfor %}</div>
+<div class="task-picker no-print">
+<div class="task-links daily">{% for code in everyday %}<a href="{{ path('task',{branch:branch,task:code|replace({'_':'-'})}) }}">{{ icon(code) }}<span>{{ tasks[code]|ui }}</span></a>{% endfor %}</div>
+<div class="task-picker-groups">
 {% for group,items in groups %}
 {% set extra=items|filter((label,code)=>code not in everyday and info.role!='viewer') %}
 {% if extra %}<details><summary>{{ icon(group) }}{{ group|ui }}</summary><div class="task-links">{% for code,label in extra %}<a href="{{ path('task',{branch:branch,task:code|replace({'_':'-'})}) }}">{{ icon(code) }}{{ label|ui }}</a>{% endfor %}</div></details>{% endif %}
 {% endfor %}
+</div></div>
 {% elseif preview %}
 <section class="card entry-review" aria-labelledby="posting-review-title">
 <div class="workspace-block-title"><span class="workspace-icon">{{ icon('check') }}</span><div><h2 id="posting-review-title">{{ (chosen)|ui }}</h2><p>{% if f.reference %}{{ f.reference }} · {% endif %}<bdi>{{ f.day }}</bdi></p></div></div>
