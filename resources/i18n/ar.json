@@ -991,5 +991,10 @@
   "Record a sale or refund, or find an existing entry.": "سجّل بيعاً أو استرداداً، أو ابحث عن عملية سابقة.",
   "Choose an account and date range.": "اختر الحساب والفترة المطلوبة.",
   "Report filters": "خيارات التقرير",
-  "Choose a period and which figures to show.": "اختر الفترة والبيانات المطلوب عرضها."
+  "Choose a period and which figures to show.": "اختر الفترة والبيانات المطلوب عرضها.",
+  "Back to this section": "العودة إلى هذا القسم",
+  "All account statements": "جميع كشوفات الحسابات",
+  "No accounts or balances to show in this section.": "لا توجد حسابات أو أرصدة للعرض في هذا القسم.",
+  "All reports": "جميع التقارير",
+  "Report options": "خيارات التقرير"
 }

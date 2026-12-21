@@ -5,6 +5,7 @@
 {% endmacro %}
 {% block content %}
 {% import _self as links %}
+{% set here=app.request.pathInfo~(app.request.queryString?'?'~app.request.queryString:'') %}
 {% set workspaceGuides={
 'accounts':['list','Choose a category or open a statement.'],
 'banks':['cash','Choose a bank or start with the action you need.'],
@@ -17,7 +18,7 @@
 <nav class="page-links" aria-label="{{ 'Account shortcuts'|ui }}">
 <a href="#chart-of-accounts">{{ icon('list') }} {{ 'Chart of accounts'|ui }}</a>
 <a href="{{ path('office',{branch:branch,section:'ledger'}) }}">{{ icon('statement') }} {{ 'Daily journal'|ui }}</a>
-<a href="{{ path('office',{branch:branch,section:'statement'}) }}">{{ icon('search') }} {{ 'Account statement'|ui }}</a>
+<a href="{{ path('office',{branch:branch,section:'statement',list:category|lower}) }}">{{ icon('search') }} {{ 'Account statement'|ui }}</a>
 </nav>
 
 <nav class="tabs" aria-label="{{ 'Account categories'|ui }}">
@@ -26,7 +27,7 @@
 <section class="card work-directory" id="chart-of-accounts"><h2>{{ category|ui }}</h2>
 {% if category in ['Assets','Liabilities'] %}<p>{{ 'Customer and supplier accounts may appear under both headings. Their balance determines how they are reported.'|ui }}</p>{% endif %}
 {% for key,a in directory %}
-<a class="work-account" href="{{ path('office',{branch:branch,section:'statement',account:key}) }}"><span>{{ a.name }}</span><bdi>{{ a.currency }}</bdi></a>
+<a class="work-account" href="{{ path('office',{branch:branch,section:'statement',account:key,list:category|lower}) }}"><span>{{ a.name }}</span><bdi>{{ a.currency }}</bdi></a>
 {% else %}<p>{{ 'No accounts in this section yet.'|ui }}</p>{% endfor %}
 </section>
 {% elseif section=='services' %}
@@ -36,7 +37,7 @@
 {{ links.task(branch,task,label) }}
 {% endfor %}
 {% endif %}
-<a href="{{ path('office',{branch:branch,section:'statement'}) }}">{{ 'Account statement'|ui }}</a>
+<a href="{{ path('office',{branch:branch,section:'statement',list:'customer'}) }}">{{ 'Account statement'|ui }}</a>
 <a href="{{ path('office',{branch:branch,section:'ledger'}) }}">{{ 'Daily journal'|ui }}</a>
 </div>
 {% elseif section=='staff-salaries' %}
@@ -52,6 +53,9 @@
 {% else %}<p>{{ 'Payroll and staff settings are available to administrators.'|ui }}</p>{% endif %}
 {% else %}
 {% set safe=section=='cash-safe' %}
+{% set desk=safe?'safe':'bank' %}
+{% set cashParams={desk:desk,desk_field:'cash',back:here} %}
+{% set toParams={desk:desk,desk_field:'destination',back:here} %}
 {% set operations={'all':'All accounts','deposit':safe?'Cash receipt':'Bank deposit','withdrawal':safe?'Cash payment':'Bank withdrawal','statement':'Account statement'} %}
 {% set active=app.request.query.get('action','all') %}
 {% if info.role=='viewer' %}{% set operations={'all':'All accounts','statement':'Account statement'} %}{% endif %}
@@ -63,22 +67,22 @@
 <div class="work-list">
 {% for a in directory %}
 <section class="card work-directory"><div class="work-card-head"><span class="workspace-icon">{{ icon(safe?'payroll':'cash') }}</span><h2>{{ a.name }}</h2><bdi class="work-currency">{{ a.currency }}</bdi></div>
-{% if active in ['all','statement'] %}<p><a href="{{ path('office',{branch:branch,section:'statement',account:'cash:'~a.id}) }}">{{ 'Account statement'|ui }}</a></p>{% endif %}
+{% if active in ['all','statement'] %}<p><a href="{{ path('office',{branch:branch,section:'statement',account:'cash:'~a.id,list:desk}) }}">{{ 'Account statement'|ui }}</a></p>{% endif %}
 {% if info.role!='viewer' and active in ['all','deposit'] %}
 <details{{ active=='deposit'?' open' }}><summary>{{ operations.deposit|ui }}</summary>
 <div class="work-actions">
-{{ links.task(branch,'transfer','Transfer in from another bank or safe',{destination:a.id}) }}
-{{ links.task(branch,'receipt','Receive a customer payment',{cash:a.id}) }}
-{% if info.role=='admin' %}{{ links.task(branch,'deposit','Record an owner contribution',{cash:a.id}) }}{% endif %}
+{{ links.task(branch,'transfer','Transfer in from another bank or safe',{destination:a.id}|merge(toParams)) }}
+{{ links.task(branch,'receipt','Receive a customer payment',{cash:a.id}|merge(cashParams)) }}
+{% if info.role=='admin' %}{{ links.task(branch,'deposit','Record an owner contribution',{cash:a.id}|merge(cashParams)) }}{% endif %}
 </div></details>
 {% endif %}
 {% if info.role!='viewer' and active in ['all','withdrawal'] %}
 <details{{ active=='withdrawal'?' open' }}><summary>{{ operations.withdrawal|ui }}</summary>
 <div class="work-actions">
-{{ links.task(branch,'transfer','Transfer out to another bank or safe',{cash:a.id}) }}
-{{ links.task(branch,'supplier-payment','Pay a supplier',{cash:a.id}) }}
-{{ links.task(branch,'fee','Record a fee or expense',{cash:a.id}) }}
-{% if info.role=='admin' %}{{ links.task(branch,'withdrawal','Record an owner withdrawal',{cash:a.id}) }}{% endif %}
+{{ links.task(branch,'transfer','Transfer out to another bank or safe',{cash:a.id}|merge(cashParams)) }}
+{{ links.task(branch,'supplier-payment','Pay a supplier',{cash:a.id}|merge(cashParams)) }}
+{{ links.task(branch,'fee','Record a fee or expense',{cash:a.id}|merge(cashParams)) }}
+{% if info.role=='admin' %}{{ links.task(branch,'withdrawal','Record an owner withdrawal',{cash:a.id}|merge(cashParams)) }}{% endif %}
 </div></details>
 {% endif %}
 </section>

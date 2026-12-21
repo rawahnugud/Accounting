@@ -1,6 +1,10 @@
 {# One account picker on the operation form; expects field, kind, travel, cash, parties, f. #}
 {% set isCash=field in ['cash','destination'] %}
 {% set options=isCash?cash:parties|filter(p=>p.kind==field) %}
+{% set desk=app.request.query.get('desk','') %}
+{% if isCash and desk in ['bank','safe'] and app.request.query.get('desk_field')==field %}
+{% set options=options|filter(a=>a.kind==desk) %}
+{% endif %}
 {% set optional=kind=='opening_party' or (travel and field=='supplier') %}
 <label>{{ (isCash?(field=='destination'?'To bank or safe':(kind=='transfer'?'From bank or safe':'Bank or safe')):field|capitalize)|ui }}{{ (optional?' (optional)')|ui }}
 <select name="{{ field }}" {{ optional?'':'required' }}><option value="">{{ 'Choose an account'|ui }}</option>{% for a in options %}<option value="{{ a.id }}" data-currency="{{ a.currency }}"{% if a.fee|default('') %} data-fee="{{ a.fee }}"{% endif %} {{ f[field]|default('')==a.id?'selected' }}>{{ a.name }} · {{ a.currency }}</option>{% endfor %}{% if kind=='sale' and field in ['customer','supplier'] %}<option value="new" {{ f[field]|default('')=='new'?'selected' }}>{{ (field=='customer'?'Add a new client':'Add a new supplier')|ui }}</option>{% endif %}</select>
