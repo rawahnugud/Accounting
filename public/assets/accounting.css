@@ -553,14 +553,52 @@ main nav.tabs a[aria-current]{background:var(--wine);color:#fff;box-shadow:0 1px
 }
 @media screen and (max-width:900px){.statement-tools .grid{grid-template-columns:1fr 1fr}}
 @media screen and (max-width:520px){.statement-tools .grid{grid-template-columns:1fr}}
-/* General ledger: one header row per document, then its lines with separate debit and credit columns. */
-.journal tr.journal-doc>td{padding-top:.9rem;border-bottom:0;background:var(--paper)}
+/* General ledger: each entry is its own tbody, a header row (date, number, type, reference, actions) over its account lines.
+   Amounts sit at the end of their columns; credit lines are indented, as in a paper journal. */
+.journal-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem 1rem;margin:1.6rem 0 .8rem}
+.journal-bar h2{margin:0}
+.journal-bar .page-links>button{margin:0}
+.journal-bar .page-links>a{gap:.4rem}
+.journal-bar .icon{width:1rem;height:1rem}
+.journal{table-layout:fixed}
+.journal thead th:first-child{width:auto}
+.journal thead th:not(:first-child){width:12.5rem}
+.journal tr>:not(:first-child){text-align:end;white-space:nowrap}
+.journal tr.journal-doc>td{padding:.7rem 1rem;border-bottom:1px solid var(--line);background:var(--thead)}
+.journal tr.journal-doc>td>div{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .75rem;text-align:start;white-space:normal}
+.journal .journal-day{min-width:5.6rem;color:var(--muted);font-size:.84rem}
+.journal tr.journal-doc a{padding:.05rem .55rem;border:1px solid var(--rose-2);border-radius:99px;background:var(--paper);color:var(--wine);font-size:.8rem;font-weight:600;text-decoration:none}
+.journal tr.journal-doc a:hover{border-color:var(--wine);background:var(--wine);color:#fff}
 .journal tr.journal-doc strong{color:var(--ink)}
-.journal tr.journal-doc span{color:var(--muted)}
-.journal tr.journal-line>td{padding-block:.3rem;border-bottom:0;font-size:.85rem}
-.journal tr.journal-line+tr.journal-doc>td{border-top:1px solid var(--line)}
-.journal tr>:nth-child(n+4):nth-child(-n+6){text-align:end;white-space:nowrap}
-.journal tr.journal-line:hover>td{background:transparent}
+.journal tr.journal-doc span{color:var(--muted);font-size:.84rem}
+.journal tr.journal-doc .no-print{margin-inline-start:auto}
+.journal tr.journal-line>td{padding-block:.45rem;border-bottom:0;font-size:.88rem;color:var(--ink)}
+.journal tr.journal-line:last-child>td{padding-bottom:.85rem;border-bottom:1px solid var(--line-2)}
+.journal :is(tr.journal-line>td,thead th):first-child{padding-inline-start:calc(1rem + 5.6rem + .75rem)}
+.journal tr.journal-line.credit>td:first-child{padding-inline-start:calc(3rem + 5.6rem + .75rem)}
+.journal tr.journal-line small{font-size:.72rem;letter-spacing:.02em}
+.journal tr.journal-line>td:nth-child(4){color:var(--muted)}
+.journal tbody.journal-entry:hover>tr>td{background:#fbf7f9}
+.journal-empty{padding:2rem 1rem;text-align:center!important;color:var(--muted)}
+.account-totals tr>:nth-child(n+3){text-align:end;white-space:nowrap}
+/* Phones: no column headings; each line is its account name with its amount beside it, labelled Debit or Credit, and the converted value below. */
+@media screen and (max-width:640px){
+  .journal,.journal>tbody,.journal tr.journal-doc,.journal tr.journal-doc>td{display:block}
+  .journal>thead{display:none}
+  .journal tr.journal-doc>td{padding:.6rem .9rem}
+  .journal .journal-day{min-width:0}
+  .journal tr.journal-line{display:grid;grid-template-columns:1fr auto;gap:0 .75rem;padding:.4rem .9rem}
+  .journal tr.journal-line:last-child{padding-bottom:.75rem;border-bottom:1px solid var(--line-2)}
+  .journal tr.journal-line>td{display:block;padding:0!important;border:0!important;background:none!important}
+  .journal tr.journal-line>td:empty{display:none}
+  .journal tr.journal-line.credit>td:first-child{padding-inline-start:1.25rem!important}
+  .journal tr.journal-line>td[data-label]::before{content:attr(data-label)" ";color:var(--muted);font-size:.75rem}
+  .journal tr.journal-line>td:nth-child(4){grid-column:2;font-size:.78rem}
+  .journal tr.journal-line>td.same{display:none}
+  .journal tr.journal-line>td[data-view]::before{content:"≈ "}
+  .journal tr.journal-line>td[data-view]::after{content:" " attr(data-view);font-size:.72rem}
+}
+@media print{.journal tr.journal-line>td:first-child{padding-inline-start:1.5rem}.journal tr.journal-line.credit>td:first-child{padding-inline-start:3rem}.journal tbody.journal-entry{break-inside:avoid}}
 @media screen{.account-totals .scroll{margin-bottom:1.25rem}}
 /* Filter forms on one row: fields share the width and the button sits at the end. */
 @media screen and (min-width:1100px){
@@ -609,10 +647,9 @@ main div.scroll table.activity:not(.stack) tr>:is(td,th):nth-child(4){text-align
   main .page-links>a,.report-periods button{display:inline-flex;align-items:center;min-height:2.1rem;padding:.3rem .95rem;border:1px solid var(--line-2);border-radius:99px;background:var(--paper);color:var(--body);font-size:.84rem;font-weight:500;text-decoration:none}
   main .page-links>a:hover,.report-periods button:hover{border-color:var(--wine);background:var(--rose);color:var(--wine)}
   main .page-links>button{margin-inline-end:.5rem}
-  .journal tr.journal-doc>td{background:var(--thead)}
-  .journal tr.journal-doc>td:first-child{box-shadow:inset 3px 0 var(--wine)}
-  html[dir=rtl] .journal tr.journal-doc>td:first-child{box-shadow:inset -3px 0 var(--wine)}
-  .journal tr.journal-doc a,.recent-sales td:first-child>a{padding:.05rem .5rem;border-radius:99px;background:var(--rose);color:var(--wine);font-size:.8rem;font-weight:600;text-decoration:none}
+  .journal tr.journal-doc>td{box-shadow:inset 3px 0 var(--wine)}
+  html[dir=rtl] .journal tr.journal-doc>td{box-shadow:inset -3px 0 var(--wine)}
+  .recent-sales td:first-child>a{padding:.05rem .5rem;border-radius:99px;background:var(--rose);color:var(--wine);font-size:.8rem;font-weight:600;text-decoration:none}
   .activity tbody tr:not(.day):hover>td{background:#fbf7f9}
   .activity td:last-child a{display:inline-block;padding:.15rem .65rem;border:1px solid var(--line-2);border-radius:99px;font-size:.78rem;font-weight:600;color:var(--wine);text-decoration:none;white-space:nowrap}
   .activity td:last-child a:hover{border-color:var(--wine);background:var(--rose)}
