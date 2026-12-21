@@ -167,6 +167,22 @@ final class OfficeController extends AbstractController
         return $this->render('overview.html.twig',compact('rows','totals'));
     }
 
+    private static function quickKinds(string $page,string $scope=''): array
+    {
+        return match($page) {
+            'banks'=>['bank'], 'cash-safe'=>['safe'], 'services'=>['customer','supplier','service'],
+            'staff-salaries'=>['employee'],
+            'statement','accounts'=>match($scope) {
+                'bank','safe','customer','supplier'=>[$scope],
+                'assets'=>['customer','supplier','bank','safe'],
+                'liabilities'=>['customer','supplier','creditor','employee'],
+                ''=>['customer','supplier','bank','safe','creditor','employee'],
+                default=>[],
+            },
+            default=>[],
+        };
+    }
+
     public function control(Request $r): Response
     {
         $u=$this->identity();
@@ -175,6 +191,32 @@ final class OfficeController extends AbstractController
             $this->csrf($r);
             $f=$r->request->all();
             if (array_filter($f,'is_array')) { throw new HttpException(422,'Invalid form fields.'); }
+            $quick=($f['action'] ?? '')==='quick-add';
+            $quickRoute=''; $quickParams=[]; $newId=null;
+            if ($quick) {
+                $page=(string)($f['quick_page'] ?? '');
+                $scope=(string)($f['quick_scope'] ?? '');
+                $kind=(string)($f['kind'] ?? '');
+                $branch=(int)($f['branch'] ?? 0);
+                if (!in_array($kind,self::quickKinds($page,$scope),true) || !$this->rows('SELECT id FROM branches WHERE id=?',[$branch])) {
+                    throw new HttpException(422,'Check the selected record.');
+                }
+                $f['action']=match($kind) {'bank','safe'=>'cash','service'=>'service category',default=>'party'};
+                $quickRoute=$page==='statement'?'office':'work_area';
+                $quickParams=['branch'=>$this->homeBranch($u)===$branch ? 0 : $branch,'section'=>$page];
+                if ($page==='statement') {
+                    if ($scope!=='') { $quickParams['list']=$scope; }
+                    foreach (['from','to'] as $date) {
+                        if (!empty($f[$date])) {
+                            try { $quickParams[$date]=Books::date((string)$f[$date]); } catch (DomainException) {}
+                        }
+                    }
+                } elseif ($page==='accounts' && in_array($scope,['assets','liabilities'],true)) {
+                    $quickParams['category']=ucfirst($scope);
+                } elseif (in_array($page,['banks','cash-safe'],true) && in_array($f['quick_view'] ?? '',['deposit','withdrawal','statement'],true)) {
+                    $quickParams['action']=$f['quick_view'];
+                }
+            }
             if (($f['action'] ?? '')==='rerate') {
                 // Each re-posted document runs in its own transaction inside Corrections.
                 try {
@@ -188,13 +230,20 @@ final class OfficeController extends AbstractController
             $this->db->exec('BEGIN IMMEDIATE');
             try {
                 $detail=$this->setup($f,(int)$u['id']);
+                if ($quick && $quickRoute==='office') { $newId=$this->db->lastInsertId(); }
                 $this->db->prepare('INSERT INTO audit_events(user_id,action,detail) VALUES (?,?,?)')->execute([$u['id'],$f['action'],$detail]);
                 $this->db->exec('COMMIT');
                 $this->addFlash('message','Saved.');
             } catch (\Throwable $e) {
                 $this->db->exec('ROLLBACK');
                 if (!$e instanceof DomainException && !$e instanceof \PDOException) { throw $e; }
+                $newId=null;
                 $this->addFlash('error',$e instanceof DomainException?$e->getMessage():'Check the selected records and duplicate values.');
+                if ($quick) { $this->addFlash('quick_input',array_intersect_key($f,array_flip(['name','currency','kind','detail']))); }
+            }
+            if ($quick) {
+                if ($newId!==null) { $quickParams['account']=($f['action']==='cash'?'cash':$f['kind']).':'.$newId; }
+                return $this->redirectToRoute($quickRoute,$quickParams);
             }
             $setup=(string)$r->query->get('setup','');
             return $this->redirectToRoute('control',$setup!=='' ? ['setup'=>$setup,'branch'=>(int)($f['branch'] ?? 0),'kind'=>($f['kind'] ?? 'customer')] : []);
@@ -583,6 +632,7 @@ final class OfficeController extends AbstractController
             [(int)$u['is_admin'],$u['id'],$branch,(int)$u['is_admin']]);
         if (!$scope) { throw $this->createNotFoundException(); }
         $info=$scope[0];
+        $info['workspace_id']=$branch;
         if ($u['is_admin']) { $info['role']='admin'; }
         $books=new Books($this->db,$branch,(int)$u['id']);
         $f=[]; $preview=null; $duplicate=false;
@@ -718,13 +768,13 @@ final class OfficeController extends AbstractController
         $parties=$this->rows('SELECT p.*,s.fee FROM parties p LEFT JOIN supplier_fees s ON s.party_id=p.id WHERE p.branch_id=? ORDER BY p.kind,p.name',[$branch]);
         $cash=$this->rows('SELECT * FROM cash_accounts WHERE branch_id=? ORDER BY name',[$branch]);
         if ($section==='services') {
-            return $this->render('work_area.html.twig',['branch'=>$link]+compact('section','info'));
+            return $this->render('work_area.html.twig',['branch'=>$link,'quickKinds'=>self::quickKinds($section)]+compact('section','info','prec'));
         }
 
         if (in_array($section,['banks','cash-safe','staff-salaries'],true)) {
             $kind=$section==='banks' ? 'bank' : 'safe';
             $directory=array_filter($cash,static fn($account)=>$account['kind']===$kind);
-            return $this->render('work_area.html.twig',['branch'=>$link]+compact('section','info','directory'));
+            return $this->render('work_area.html.twig',['branch'=>$link,'quickKinds'=>self::quickKinds($section)]+compact('section','info','directory','prec'));
         }
         // Every screen shows totals in one chosen currency: the reporting currency or any currency with a rate.
         // ?in=SDG picks it and the session remembers it. Amounts already in that currency stay as they are;
@@ -781,7 +831,7 @@ final class OfficeController extends AbstractController
                 $category=$query->get('category','');
                 if (!isset($chart[$category])) { $category='Assets'; }
                 $directory=array_filter($accounts,static fn($a,$key)=>$byCategory($a,$key,$category),ARRAY_FILTER_USE_BOTH);
-                return $this->render('work_area.html.twig',['branch'=>$link,'section'=>'accounts']+compact('info','chart','category','directory'));
+                return $this->render('work_area.html.twig',['branch'=>$link,'section'=>'accounts','quickKinds'=>self::quickKinds('accounts',strtolower($category))]+compact('info','chart','category','directory','prec'));
             }
             $balanceList=$query->get('list','');
             $scopeGroups=['bank'=>['Bank','Bank accounts'],'safe'=>['Safe','Cash accounts'],
@@ -865,7 +915,8 @@ final class OfficeController extends AbstractController
                 $pdf->WriteHTML($this->renderView('account_statement_pdf.html.twig',compact('info','account','from','to','today','statement','profile','rtl','ageing')+['logo'=>$this->getParameter('kernel.project_dir').'/public/assets/midnight-travel.png']));
                 return new Response($pdf->Output('','S'),200,['Content-Type'=>'application/pdf','Content-Disposition'=>'attachment; filename="statement-'.$from.'-'.$to.'.pdf"']);
             }
-            return $this->render('account_statement.html.twig',['branch'=>$link]+compact('info','groups','account','selected','from','to','today','statement','profile','error','balances','balanceList','scopeLabel')+['totals'=>$totals ?? []]);
+            $quickScope=$balanceList ?: (isset($scopeGroups[strtolower($account['group'] ?? '')]) ? strtolower($account['group']) : '');
+            return $this->render('account_statement.html.twig',['branch'=>$link,'quickKinds'=>self::quickKinds('statement',$quickScope)]+compact('info','groups','account','selected','from','to','today','statement','profile','error','balances','balanceList','scopeLabel','prec','quickScope')+['totals'=>$totals ?? []]);
         }
         if ($section==='statements') {
             try {

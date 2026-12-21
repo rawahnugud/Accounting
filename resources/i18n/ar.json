@@ -996,5 +996,15 @@
   "All account statements": "جميع كشوفات الحسابات",
   "No accounts or balances to show in this section.": "لا توجد حسابات أو أرصدة للعرض في هذا القسم.",
   "All reports": "جميع التقارير",
-  "Report options": "خيارات التقرير"
+  "Report options": "خيارات التقرير",
+  "Quick add": "إضافة سريعة",
+  "Add a client": "إضافة عميل",
+  "Add a supplier": "إضافة مورّد",
+  "Add a bank": "إضافة بنك",
+  "Add a cash safe": "إضافة خزينة",
+  "Add a creditor": "إضافة دائن",
+  "Add an employee": "إضافة موظف",
+  "Record type": "نوع السجل",
+  "Add a record without leaving this section. This does not post a transaction.": "أضف سجلاً من نفس القسم. الإضافة لا تسجّل أي حركة مالية.",
+  "Save new record": "حفظ السجل الجديد"
 }

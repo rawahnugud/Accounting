@@ -4,6 +4,7 @@
 {% block content %}
 {% set here=app.request.pathInfo~(app.request.queryString?'?'~app.request.queryString:'') %}
 {% set listParam=balanceList?{list:balanceList}:{} %}
+{{ include('quick_add.html.twig',{quickPage:'statement'}) }}
 <form class="statement-tools card" method="get">{% if branch %}<input type="hidden" name="branch" value="{{ branch }}">{% endif %}{% if balanceList %}<input type="hidden" name="list" value="{{ balanceList }}">{% endif %}<div class="workspace-block-title"><span class="workspace-icon">{{ icon('statement') }}</span><div><h2>{{ 'Find a statement'|ui }}</h2><p>{{ 'Choose an account and date range.'|ui }}</p></div></div>
 <div class="grid"><label id="statement-search" hidden>{{ 'Find account by name'|ui }}<input type="search" id="account-search" autocomplete="off"></label><label>{{ 'Account'|ui }}<select id="statement-account" name="account" required>
 <option value="">{{ 'Choose an account'|ui }}</option>

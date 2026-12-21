@@ -1,0 +1,30 @@
+{% if info.role=='admin' and quickKinds %}
+{% set labels={customer:'Add a client',supplier:'Add a supplier',bank:'Add a bank',safe:'Add a cash safe',creditor:'Add a creditor',employee:'Add an employee',service:'Add service category'} %}
+{% set typeLabels={customer:'Customer',supplier:'Supplier',bank:'Bank',safe:'Safe',creditor:'Creditor',employee:'Employee',service:'Service category'} %}
+{% set retry=app.flashes('quick_input')|first|default({}) %}
+{% set only=quickKinds|length==1 ? quickKinds|first : '' %}
+<details class="card quick-add no-print"{{ retry?' open' }}>
+<summary>{{ icon('plus') }} {{ (only?labels[only]:'Quick add')|ui }}</summary>
+<form method="post" action="{{ path('control') }}" class="quick-add-form">
+{{ include('csrf.html.twig') }}
+<input type="hidden" name="action" value="quick-add">
+<input type="hidden" name="branch" value="{{ info.workspace_id }}">
+<input type="hidden" name="quick_page" value="{{ quickPage }}">
+{% if quickScope|default('') %}<input type="hidden" name="quick_scope" value="{{ quickScope }}">{% endif %}
+{% if quickView|default('') %}<input type="hidden" name="quick_view" value="{{ quickView }}">{% endif %}
+{% if quickPage=='statement' %}<input type="hidden" name="from" value="{{ from }}"><input type="hidden" name="to" value="{{ to }}">{% endif %}
+<p>{{ 'Add a record without leaving this section. This does not post a transaction.'|ui }}</p>
+<div class="grid">
+{% if only %}<input type="hidden" name="kind" value="{{ only }}">{% else %}
+<label>{{ 'Record type'|ui }}<select name="kind" required>{% for key in quickKinds %}<option value="{{ key }}"{{ retry.kind|default('')==key?' selected' }}>{{ typeLabels[key]|ui }}</option>{% endfor %}</select></label>
+{% endif %}
+<label>{{ 'Name'|ui }}<input name="name" maxlength="200" value="{{ retry.name|default('') }}" required></label>
+{% if only!='service' %}<label data-quick-currency>{{ 'Currency'|ui }}<select name="currency" required>{% for code in prec|keys %}<option{{ code==retry.currency|default(info.base)?' selected' }}>{{ code }}</option>{% endfor %}</select></label>{% endif %}
+</div>
+<button type="submit">{{ icon('save') }} {{ 'Save new record'|ui }}</button>
+</form>
+{% if 'service' in quickKinds and not only %}
+<script>(()=>{const form=document.currentScript.previousElementSibling,input=form.elements.kind,currency=form.querySelector('[data-quick-currency]');const sync=()=>{const skip=input.value==='service';currency.hidden=skip;form.elements.currency.disabled=skip;};input.addEventListener('change',sync);sync();})();</script>
+{% endif %}
+</details>
+{% endif %}

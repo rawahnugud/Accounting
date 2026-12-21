@@ -1067,3 +1067,14 @@ html[data-theme=light] .nav-admin{border-color:var(--line)}
   .daily-work .task-links a::after{display:none}
 }
 @media print{.workspace-filter>.workspace-block-title,.area-intro{display:none!important}}
+
+@media screen{
+  .staff .quick-add{margin:0 0 .8rem;padding:0}
+  .staff .quick-add>summary{padding:.6rem .85rem;color:var(--wine);font-weight:700}
+  .quick-add>summary::before{order:5;margin-inline-start:auto}
+  .quick-add .quick-add-form{margin:.6rem .85rem .8rem}
+  .quick-add-form p{color:var(--muted);font-size:.84rem;margin:0 0 .55rem}
+  .quick-add-form .grid{align-items:end}
+  .quick-add-form button{margin-top:.65rem}
+  .quick-add-form [hidden]{display:none}
+}
