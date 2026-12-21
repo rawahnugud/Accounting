@@ -9,12 +9,13 @@
 {% set kind=f.kind|default(app.request.query.get('task','')) %}
 {% set chosen=tasks[kind]|default('') %}
 {% set title=section=='dashboard'?'Dashboard':(section=='post'?(preview?'Review transaction':(chosen?:'Choose a task')):(doc?((types[doc.kind]|default(doc.kind))|ui)~' '~(doc.label ?: 'D-'~doc.id):'General ledger')) %}
+{% set choosing=section=='post' and not chosen and not payment %}
 {% block page_icon %}{% if section=='dashboard' %}<span class="workspace-icon no-print" aria-hidden="true">{{ icon('home') }}</span>{% endif %}{% endblock %}
-{% block page_context %}{% if section=='dashboard' %}<p class="context dashboard-context no-print">{{ info.company }} <span>{{ info.view }}</span></p>{% endif %}{% endblock %}
+{% block page_context %}{% if section=='dashboard' or choosing %}<p class="context dashboard-context no-print">{{ info.company }} <span>{{ info.view }}</span></p>{% endif %}{% endblock %}
 {% block print_meta %}{% if doc %}<dl class="print-only print-meta"><dt>{{ 'Date'|ui }}</dt><dd><bdi>{{ doc.day }}</bdi></dd><dt>{{ 'Recorded by'|ui }}</dt><dd>{{ doc.staff }}</dd>{% if doc.voided %}<dt>{{ 'Status'|ui }}</dt><dd class="deleted">{{ 'Deleted'|ui }}</dd>{% endif %}</dl>{% endif %}{% endblock %}
 {% block content %}
 {% set here=app.request.pathInfo~(app.request.queryString?'?'~app.request.queryString:'') %}
-{% if not doc and section!='dashboard' %}<p class="context">{{ info.company }} <span>{{ info.view }}</span></p>{% endif %}
+{% if not doc and section!='dashboard' and not choosing %}<p class="context">{{ info.company }} <span>{{ info.view }}</span></p>{% endif %}
 {% if section=='dashboard' %}
 
 <section class="daily-work no-print" aria-labelledby="daily-work-title">
