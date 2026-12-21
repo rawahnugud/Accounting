@@ -297,6 +297,8 @@ main>ul>li{padding:1rem 1.25rem;background:var(--paper);border-radius:var(--radi
 @media print{
   @page{size:A4}
   :root,body{background:#fff;color:#26282a}
+  /* Restored: the line that hides menus, buttons and row actions on paper was lost in the navigation redesign. */
+  .sidebar,.topbar,.language,.mobile-nav,.skip,nav,form,button,.actions,summary,.no-print,.focus-disclosure,.quick-add,
   .daily,.register-links,.task-links,.setup-note,.unfinished,.internal-check,.statement-tools,.screen-context,
   .page-heading:has(~ .statement-paper){display:none!important}
   .staff .shell{margin:0}.frame{padding:0;max-width:none}
@@ -1240,6 +1242,7 @@ html[data-theme=light] .nav-admin{border-color:var(--line)}
 }
 @media screen and (min-width:1061px) and (max-width:1200px) {
   .staff :is(.tabos-menu>summary,.tabos-dashboard){padding-inline:.48rem}
+}
 /* Statement preview: the paper on screen reads like the PDF, with one tidy row of export buttons. */
 .statement-actions .push{margin-inline-start:auto}
 .statement-actions{gap:.5rem}
@@ -1247,7 +1250,9 @@ html[data-theme=light] .nav-admin{border-color:var(--line)}
 .statement-actions a.button.secondary{background:transparent;color:var(--ink);border:1px solid rgba(18,20,27,.2)}
 .statement-actions a.button.secondary:hover{background:rgba(18,20,27,.05);color:var(--ink)}
 .statement-table tr>td:first-child{white-space:nowrap}
-.statement-find{display:block;max-width:26rem;margin:0 0 1rem}
+.statement-actions{align-items:center;margin:.75rem 0 1rem}
+.statement-actions>.statement-find{flex:1 1 16rem;max-width:24rem;margin:0}
+.staff .statement-actions .statement-downloads>summary{min-height:2.3rem;display:flex;align-items:center;gap:.35rem}
 .statement-paper{position:relative}
 .statement-figures{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem}
 .statement-figures .closing-figure{text-align:end}
@@ -1270,6 +1275,7 @@ html[data-theme=light] .nav-admin{border-color:var(--line)}
 }
 @media screen and (max-width:640px){
   .statement-figures{grid-template-columns:1fr 1fr}
+  .statement-figures .closing-figure strong{font-size:1.15rem;white-space:nowrap}
   .statement-ageing{grid-template-columns:1fr 1fr}
   .statement-ageing>div:nth-child(3){border-inline-start:0}
   .statement-ageing>div:nth-child(n+3){border-top:1px solid var(--line)}
