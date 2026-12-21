@@ -5,7 +5,14 @@
 {% endmacro %}
 {% block content %}
 {% import _self as links %}
-<p class="context">{{ info.company }} · {{ info.name }}</p>
+{% set workspaceGuides={
+'accounts':['list','Choose a category or open a statement.'],
+'banks':['cash','Choose a bank or start with the action you need.'],
+'cash-safe':['payroll','Choose a safe or start with cash in, cash out or a statement.'],
+'staff-salaries':['user','Manage salaries, advances and leave using existing permissions.'],
+'services':['sale','Record a sale or refund, or find an existing entry.'],
+} %}
+<div class="workspace-block-title area-intro"><span class="workspace-icon">{{ icon(workspaceGuides[section][0]) }}</span><div><p class="workspace-eyebrow">{{ info.company }} · {{ info.name }}</p><p>{{ workspaceGuides[section][1]|ui }}</p></div></div>
 {% if section=='accounts' %}
 <nav class="page-links" aria-label="{{ 'Account shortcuts'|ui }}">
 <a href="#chart-of-accounts">{{ icon('list') }} {{ 'Chart of accounts'|ui }}</a>
@@ -55,7 +62,7 @@
 {% if safe and info.role!='viewer' and active in ['all','deposit'] %}<p id="add-cash">{{ 'Choose a safe, then choose where the money came from.'|ui }}</p>{% endif %}
 <div class="work-list">
 {% for a in directory %}
-<section class="card work-directory"><h2>{{ a.name }} · <bdi>{{ a.currency }}</bdi></h2>
+<section class="card work-directory"><div class="work-card-head"><span class="workspace-icon">{{ icon(safe?'payroll':'cash') }}</span><h2>{{ a.name }}</h2><bdi class="work-currency">{{ a.currency }}</bdi></div>
 {% if active in ['all','statement'] %}<p><a href="{{ path('office',{branch:branch,section:'statement',account:'cash:'~a.id}) }}">{{ 'Account statement'|ui }}</a></p>{% endif %}
 {% if info.role!='viewer' and active in ['all','deposit'] %}
 <details{{ active=='deposit'?' open' }}><summary>{{ operations.deposit|ui }}</summary>

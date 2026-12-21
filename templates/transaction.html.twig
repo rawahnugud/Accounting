@@ -6,11 +6,13 @@
 {% if extra %}<details><summary>{{ icon(group) }}{{ group|ui }}</summary><div class="task-links">{% for code,label in extra %}<a href="{{ path('task',{branch:branch,task:code|replace({'_':'-'})}) }}">{{ icon(code) }}{{ label|ui }}</a>{% endfor %}</div></details>{% endif %}
 {% endfor %}
 {% elseif preview %}
-<p><strong>{{ (chosen)|ui }}</strong> · {{ f.reference }} · {{ f.day }}</p>
+<section class="card entry-review">
+<div class="workspace-block-title"><span class="workspace-icon">{{ icon('check') }}</span><div><h2>{{ (chosen)|ui }}</h2><p>{% if f.reference %}{{ f.reference }} · {% endif %}<bdi>{{ f.day }}</bdi></p></div></div>
 <p>{{ 'Check the accounts and amounts below, then confirm to save this transaction.'|ui }}</p>
 <div class="scroll"><table><tr><th>{{ 'Account'|ui }}</th><th>{{ 'Account movement'|ui }}</th><th>{{ 'Value in'|ui }} <bdi>{{ info.base }}</bdi></th></tr>{% for e in preview %}<tr><td>{{ names[e.account]|default(e.account) }}</td><td><bdi>{{ e.native }}</bdi> {{ e.currency }}</td><td><bdi>{{ e.base }}</bdi></td></tr>{% endfor %}</table></div>
-<form method="post">{{ include('csrf.html.twig') }}{% for k,v in f %}{% if k not in ['_token','mode'] %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+<form class="actions review-actions" method="post">{{ include('csrf.html.twig') }}{% for k,v in f %}{% if k not in ['_token','mode'] %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
 <button name="mode" value="confirm">{{ icon('save') }}{{ 'Confirm posting'|ui }}</button> <button class="secondary" name="mode" value="edit">{{ icon('edit') }}{{ 'Edit details'|ui }}</button>{% if f.amend|default(0) or f.back|default('') %} <a href="{{ f.back|default('') ? app.request.basePath~f.back : path('office',{branch:branch,section:'d',doc:f.amend}) }}">{{ 'Cancel'|ui }}</a>{% endif %}</form>
+</section>
 {% else %}
 {% set fields={
  sale:'customer supplier',reissue:'customer supplier',refund:'customer supplier',receipt:'customer cash',customer_refund:'customer cash',
@@ -24,6 +26,7 @@
 {% if cancel %}<a class="back-link" href="{{ cancel }}">{{ 'Back'|ui }}</a>{% else %}<a class="back-link" href="{{ path('office',{branch:branch,section:'new'}) }}">{{ 'Choose a different task'|ui }}</a>{% endif %}
 <form class="card task-form with-summary" method="post">{{ include('csrf.html.twig') }}
 <div class="form-main">
+<div class="workspace-block-title form-workspace-head"><span class="workspace-icon">{{ icon(kind) }}</span><div><p class="workspace-eyebrow">{{ 'Transaction workspace'|ui }}</p><p>{{ 'Fields marked with an asterisk are required.'|ui }}</p></div></div>
 {% if f.amend|default(0) %}<h2>{{ 'Amend document'|ui }} D-{{ f.amend }}</h2><input type="hidden" name="amend" value="{{ f.amend }}">{% endif %}{% if f.back|default('') %}<input type="hidden" name="back" value="{{ f.back }}">{% endif %}
 <input type="hidden" name="kind" value="{{ kind }}">{% if f.side|default('') %}<input type="hidden" name="side" value="{{ f.side }}">{% endif %}<input type="hidden" name="request_key" value="{{ f.request_key|default(key) }}">
 {% if kind=='opening_party' %}<p>{{ 'Choose either a customer or a supplier.'|ui }}</p>{% endif %}
@@ -31,7 +34,7 @@
 {% set dateRef %}<label>{{ 'Transaction date'|ui }}<input type="date" name="day" value="{{ f.day|default(today) }}" required></label>
 <label>{{ 'Reference'|ui }}<input name="reference" maxlength="160" placeholder="{{ 'Generated if blank'|ui }}" value="{{ f.reference|default('') }}"></label>{% endset %}
 {% set currencyPicker=kind not in ['reverse','balance_transfer'] and 'cash' not in accounts %}
-<section class="form-section"><h2><span>1</span>{{ (travel?'Customer and price':'Details')|ui }}</h2>
+<section class="form-section"><h2><span>1</span>{{ (travel?'Customer and price':(kind=='reverse'?'Details':'Accounts and amount'))|ui }}</h2>
 <div class="grid">
 {% if kind=='balance_transfer' %}<p>{{ 'The From account is credited and the To account is debited, for example when a client pays a supplier or creditor directly.'|ui }}</p>
 {% for field,label in {from:'From account',to:'To account'} %}<label>{{ label|ui }}<select name="{{ field }}" required><option value="">{{ 'Choose an account'|ui }}</option>{% for group in ['customer','supplier','creditor','employee'] %}{% set options=parties|filter(p=>p.kind==group) %}{% if options %}<optgroup label="{{ group|capitalize|ui }}">{% for a in options %}<option value="{{ group }}:{{ a.id }}" data-currency="{{ a.currency }}" {{ f[field]|default('')==group~':'~a.id?'selected' }}>{{ a.name }} · {{ a.currency }}</option>{% endfor %}</optgroup>{% endif %}{% endfor %}</select></label>{% endfor %}
@@ -86,7 +89,7 @@
 </section>
 </div>
 <aside class="form-summary">
-<h2>{{ 'Summary'|ui }}</h2>
+<h2>{{ icon('statement') }} {{ 'Summary'|ui }}</h2>
 {% if kind!='reverse' %}<dl>{% if travel %}<div><dt>{{ ({sale:'Selling price',reissue:'Additional selling price'}[kind]|default('Amount'))|ui }}</dt><dd data-sum="amount">—</dd></div><div><dt>{{ 'Supplier cost'|ui }}</dt><dd data-sum="cost">—</dd></div><div class="total"><dt>{{ 'Gross profit'|ui }}</dt><dd data-sum="profit">—</dd></div>
 {% else %}<div class="total"><dt>{{ 'Amount'|ui }}</dt><dd data-sum="amount">—</dd></div>{% endif %}</dl>{% endif %}
 <div class="actions"><button name="mode" value="save">{{ icon('save') }}{{ (f.amend|default(0)?'Save changes':(kind=='sale'?'Save sale':'Save transaction'))|ui }}</button><button class="secondary" name="mode" value="preview">{{ icon('check') }}{{ 'Check amounts before saving'|ui }}</button>{% if cancel %}<a href="{{ cancel }}">{{ 'Cancel'|ui }}</a>{% endif %}</div>
@@ -100,6 +103,8 @@ document.querySelectorAll('.task-form select[name=customer],.task-form select[na
 });
 (function() {
     const form=document.querySelector('.task-form'), el=form.elements, accounts=['customer','supplier','creditor','employee','cash','destination','from','to'].filter(n=>el[n]);
+    const summary=form.querySelector('.form-summary');
+    if(summary&&window.ResizeObserver)new ResizeObserver(()=>form.style.setProperty('--summary-height',summary.offsetHeight+'px')).observe(summary);
     const currencyOf=name=>{ const o=el[name] && el[name].selectedOptions[0]; return o && o.dataset.currency; };
     let remembered=null; try { remembered=localStorage.getItem('mt-cash-{{ branch }}'); } catch (e) {}
     // Pick the only account, or the bank or safe used last time on this device.

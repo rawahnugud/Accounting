@@ -974,5 +974,22 @@
   "Find or print entries": "عرض أو طباعة العمليات",
   "Jobs and salaries": "الوظائف والمرتبات",
   "Add employee": "إضافة موظف",
-  "Sales reports": "تقارير المبيعات"
+  "Sales reports": "تقارير المبيعات",
+  "Daily operations": "العمليات اليومية",
+  "Browse balances and account statements.": "اطّلع على الأرصدة وكشوف الحسابات.",
+  "Start an entry or look up a balance without opening the menu.": "سجّل عملية أو راجع رصيداً مباشرة من هنا.",
+  "Bank statements": "كشوفات البنوك",
+  "Find an entry": "البحث في العمليات",
+  "Search by ticket, PNR or reference, or narrow the list by date and transaction type.": "ابحث برقم التذكرة أو الحجز أو المرجع، أو حدّد التاريخ ونوع العملية.",
+  "Transaction workspace": "تسجيل العملية",
+  "Fields marked with an asterisk are required.": "الحقول المعلّمة بنجمة مطلوبة.",
+  "Accounts and amount": "الحسابات والمبلغ",
+  "Choose a category or open a statement.": "اختر تصنيف الحساب أو افتح كشف الحساب.",
+  "Choose a bank or start with the action you need.": "اختر البنك أو ابدأ بالعملية المطلوبة.",
+  "Choose a safe or start with cash in, cash out or a statement.": "اختر الخزينة أو ابدأ بالاستلام أو الصرف أو كشف الحساب.",
+  "Manage salaries, advances and leave using existing permissions.": "تابع المرتبات والسلف والإجازات حسب الصلاحيات.",
+  "Record a sale or refund, or find an existing entry.": "سجّل بيعاً أو استرداداً، أو ابحث عن عملية سابقة.",
+  "Choose an account and date range.": "اختر الحساب والفترة المطلوبة.",
+  "Report filters": "خيارات التقرير",
+  "Choose a period and which figures to show.": "اختر الفترة والبيانات المطلوب عرضها."
 }
