@@ -104,7 +104,8 @@ document.querySelectorAll('.task-form select[name=customer],.task-form select[na
     let remembered=null; try { remembered=localStorage.getItem('mt-cash-{{ branch }}'); } catch (e) {}
     // Pick the only account, or the bank or safe used last time on this device.
     accounts.forEach(function(name) {
-        const select=el[name], real=[...select.options].filter(o=>o.value && o.value!=='new');
+        const select=el[name], other=name==='cash' ? el.destination?.value : (name==='destination' ? el.cash?.value : '');
+        const real=[...select.options].filter(o=>o.value && o.value!=='new' && o.value!==other);
         if (select.value) { return; }
         if (real.length===1) { select.value=real[0].value; }
         else if (name==='cash' && real.some(o=>o.value===remembered)) { select.value=remembered; }
