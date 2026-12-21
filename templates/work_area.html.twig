@@ -69,7 +69,24 @@
 <nav class="tabs" aria-label="{{ 'Available actions'|ui }}">
 {% for key,label in operations %}<a href="{{ path('work_area',{branch:branch,section:section}|merge(key=='all'?{}:{action:key})) }}" {% if key==active %}aria-current="page"{% endif %}>{{ label|ui }}</a>{% endfor %}
 </nav>
-{% if safe and info.role!='viewer' and active in ['all','deposit'] %}<p id="add-cash">{{ 'Choose a safe, then choose where the money came from.'|ui }}</p>{% endif %}
+{% if safe and active=='deposit' %}
+{% set sourceActions={'receipt':['Customer payment','receipt','cash',cashParams],'transfer':['Transfer from a bank or another safe','transfer','destination',toParams]} %}
+{% if info.role=='admin' %}{% set sourceActions=sourceActions|merge({owner:['Owner contribution','deposit','cash',cashParams]}) %}{% endif %}
+<section id="add-cash" class="cash-intake" aria-labelledby="cash-intake-heading">
+<h2 id="cash-intake-heading">{{ 'Where did the cash come from?'|ui }}</h2>
+<div class="cash-sources">
+{% for key, action in sourceActions %}
+<details name="cash-source" class="cash-source"><summary>{{ icon(action[1]) }} {{ action[0]|ui }}</summary>
+<p>{{ 'Choose the receiving safe'|ui }}</p>
+<div class="work-actions">
+{% for a in directory %}
+<a href="{{ path('task',{branch:branch,task:action[1]}|merge({(action[2]):a.id})|merge(action[3])) }}"><span>{{ a.name }}</span> <bdi>{{ a.currency }}</bdi></a>
+{% else %}<p>{{ 'No accounts in this section yet.'|ui }}</p>{% endfor %}
+</div>
+</details>
+{% endfor %}
+</div></section>
+{% else %}
 <div class="work-list">
 {% for a in directory %}
 <section class="card work-directory"><div class="work-card-head"><span class="workspace-icon">{{ icon(safe?'payroll':'cash') }}</span><h2>{{ a.name }}</h2><bdi class="work-currency">{{ a.currency }}</bdi></div>
@@ -94,6 +111,7 @@
 </section>
 {% else %}<p>{{ 'No accounts in this section yet.'|ui }}</p>{% endfor %}
 </div>
+{% endif %}
 
 {% endif %}
 {% endblock %}
