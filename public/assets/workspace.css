@@ -113,59 +113,59 @@ html[dir] .staff .page-heading{background-image:none}
   .dashboard-totals strong{font-size:.88rem}
 }
 
-/* Entry pages: short input rows, clear section boundaries and a reachable action rail. */
-.staff #workspace:has(.entry-form,.entry-review,.linked-payment-form){max-width:71rem;padding-inline:clamp(.75rem,2.4vw,1.65rem)}
-.staff .entry-heading{align-items:end}
-.entry-heading-title small{display:block;margin:0 0 .13rem;color:var(--muted);font-size:.75rem;font-weight:600}
-.staff .entry-heading-title .workspace-icon{width:3rem;height:3rem;border-radius:12px}
-.staff .entry-form .form-main{padding:.9rem clamp(.8rem,2vw,1.15rem);box-shadow:none}
-.staff .entry-form .required-hint{margin:0;padding:0 0 .55rem;border-block-end:1px solid var(--line)}
-.staff .entry-form .entry-step{display:grid;grid-template-columns:minmax(0,1fr);gap:.55rem;margin:0;padding:.85rem 0;scroll-margin-top:calc(var(--workspace-menu-height,6rem) + 1rem)}
-.staff .entry-form .entry-step>h2{align-items:baseline;flex-wrap:wrap;align-content:start;gap:.35rem;margin:0;font-size:.98rem;font-weight:700}
-.staff .entry-form .entry-step>h2 span{align-self:center;background:#f4e8ef;border:0;color:var(--wine)}
-.staff .entry-form .entry-step>h2 small{margin-inline-start:.2rem}
-.staff .entry-form .entry-step:target>h2{color:var(--wine)}
-.entry-fields{min-width:0}
-.staff .entry-form .entry-fields .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.62rem .85rem;align-items:start}
+/* Quiet forms: one surface, no sidebar, soft fields, a single action footer. */
+.staff #workspace:has(.entry-form,.entry-review,.linked-payment-form){max-width:50rem;padding-inline:clamp(.75rem,2.4vw,1.5rem)}
+.staff .entry-heading{margin-block:1.25rem .65rem;align-items:baseline}
+.staff .entry-heading-title h2{font-size:clamp(1.3rem,2.2vw,1.65rem);font-weight:700}
+.staff .entry-heading .back-link{min-height:2.25rem;padding:.3rem 0;background:none;border:0;box-shadow:none;color:var(--muted)}
+.staff .entry-heading .back-link:hover{color:var(--wine);text-decoration:underline}
+.staff main .entry-form.with-summary{display:block;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:none;margin:0;padding:0}
+.staff .entry-form .form-main{padding:.65rem clamp(.85rem,2.8vw,1.5rem);border:0;border-radius:14px;background:#fff;box-shadow:none}
+.staff .entry-form .required-hint{margin:0;padding:0 0 .22rem;text-align:end;color:var(--muted)}
+.staff .entry-form .form-section.entry-step{display:block;margin:0;padding:.7rem 0 .95rem;scroll-margin-top:calc(var(--workspace-menu-height,6rem) + .85rem)}
+.staff .entry-form .form-section.entry-step:first-of-type{padding-block-start:.38rem}
+.staff .entry-form .entry-step>h2{display:block;margin:0 0 .55rem;padding:0;border:0;font-size:.94rem;color:#544a50;font-weight:680}
+.staff .entry-form .entry-step>h2 small{margin-inline-start:.25rem}
+.staff .entry-form .entry-fields .grid,.staff main .linked-payment-form .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.58rem .83rem;align-items:start}
 .staff .entry-form .entry-fields :is(.grid+.grid,[data-passengers]:not(:empty),[data-add-passenger]){margin-block-start:.55rem}
-.staff .entry-form .entry-fields label{font-weight:650}
+.staff .entry-form .entry-fields label,.staff main .linked-payment-form label{font-weight:580;color:#443c40}
 .staff .entry-form .entry-fields label small{font-weight:400}
 .staff .entry-form .entry-fields :is(input,select,textarea):not([type=hidden],[type=checkbox],[type=radio]),
-.staff main :is(.quick-add-form,.workspace-filter,.report-form,.statement-tools,.linked-payment-form,details:not(.statement-filters) > form) :is(input,select,textarea):not([type=hidden],[type=checkbox],[type=radio]){
-  min-height:2.7rem;border-color:var(--line-2);border-radius:8px;background-color:#fff;
+.staff main :is(.quick-add-form,.workspace-filter,.report-form,.statement-tools,.linked-payment-form,.settings-entry-form) :is(input,select,textarea):not([type=hidden],[type=checkbox],[type=radio]){
+  min-height:2.6rem;border-color:#ded7d9;border-radius:8px;background-color:#fbfaf9;
 }
-.staff .entry-form .entry-fields :is(input,select,textarea):focus{border-color:var(--wine)}
+.staff .entry-form .entry-fields .joined{border-color:#ded7d9;background:#fbfaf9}
 .staff .entry-form .entry-fields .joined>:is(input,select){border-radius:0}
-.staff .entry-form .entry-options{margin-block-start:.65rem;background:#faf8f9}
-.staff .entry-form .entry-options summary{font-size:.86rem}
-.staff .entry-form .optional-notes>summary{min-height:2.6rem;padding:0;color:var(--wine)}
+.staff .entry-form .entry-fields .joined>select{border-inline-start-color:#ded7d9}
+.staff .entry-form .entry-fields :is(input,select,textarea):focus{border-color:var(--wine);background-color:#fff}
+.staff .entry-form .entry-options{margin-block-start:.52rem;border:0;border-radius:0;background:none}
+.staff .entry-form .entry-options summary,.staff .entry-form .optional-notes>summary{padding:.3rem 0;color:var(--muted);min-height:2.35rem;font-size:.84rem}
+.staff .entry-form .entry-options>.grid{padding-inline:0}
+.staff .entry-form .form-section.optional-notes{margin:0;padding-inline:0;border:0;border-radius:0;box-shadow:none;background:none}
+.staff .entry-form .optional-notes[open] textarea{margin-inline:0;width:100%}
 .staff .entry-form .entry-correction{display:grid;gap:.55rem}
 .staff .entry-form .entry-correction>label{margin:0}
-.staff .entry-form .form-summary{box-shadow:none}
-.entry-jumps{margin:0 0 .75rem;padding:0 0 .65rem;border-block-end:1px solid var(--line)}
-.entry-jumps ol{list-style:none;display:grid;gap:.16rem;margin:0;padding:0}
-.entry-jumps a{display:flex;align-items:center;gap:.5rem;min-height:2.1rem;padding:.26rem .35rem;border-radius:7px;color:var(--body);text-decoration:none;font-size:.84rem;font-weight:600}
-.entry-jumps a:hover{background:var(--rose);color:var(--wine)}
-.entry-jumps a span{display:grid;place-items:center;width:1.25rem;height:1.25rem;border-radius:6px;background:var(--rose);color:var(--wine);font-size:.7rem}
-.staff .entry-form .form-summary .actions :is(button,a){font-weight:650}
-.staff main :is(.linked-payment-form,.entry-review){border:1px solid var(--line);border-radius:var(--radius);padding:clamp(.8rem,2vw,1.15rem);box-shadow:none}
-.staff main .linked-payment-form .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.72rem .85rem}
-.staff main :is(.report-form,.statement-tools,.workspace-filter,.linked-payment-form,.quick-add-form) label{font-weight:600}
+.staff .entry-form .form-summary{position:static;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.55rem;padding:.62rem clamp(.85rem,2.8vw,1.5rem);background:#faf8f7;border:0;border-block-start:1px solid var(--line);border-radius:0 0 14px 14px;box-shadow:none}
+.staff .entry-form .form-summary dl{display:flex;flex-wrap:wrap;gap:.35rem .65rem;margin:0;min-width:0}
+.staff .entry-form .form-summary dl>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:.08rem .4rem;padding:0;margin:0;background:none;font-size:.8rem}
+.staff .entry-form .form-summary .total{border:0}
+.staff .entry-form .form-summary .actions{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:.35rem;margin:0;margin-inline-start:auto}
+.staff .entry-form .form-summary .actions button{min-height:2.5rem}
+.staff .entry-form .form-summary .actions button.secondary{border:0;padding-inline:.65rem}
+.staff main :is(.linked-payment-form,.entry-review){border:1px solid var(--line);border-radius:14px;padding:clamp(.85rem,2.8vw,1.5rem);box-shadow:none}
 .staff main :is(.linked-payment-form,.quick-add-form,.report-form) .actions{padding-block-start:.5rem;border-block-start:1px solid var(--line)}
-.staff main :is(.report-form,.statement-tools,.workspace-filter) .workspace-block-title h2{font-weight:700}
-@media (min-width:960px){
-  .staff .entry-form .entry-step{grid-template-columns:minmax(7.5rem,1fr) minmax(0,3.15fr);gap:.75rem}
-}
-@media (max-width:900px){
-  .entry-jumps{display:none}
-}
-@media (max-width:525px){
-  .staff .entry-form .entry-fields .grid,.staff main .linked-payment-form .grid{grid-template-columns:minmax(0,1fr)}
-  .staff .entry-heading-title .workspace-icon{width:2.5rem;height:2.5rem}
-  .staff .entry-form .form-summary .actions button{min-height:2.6rem}
-}
 .staff main .settings-entry-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.65rem .8rem;max-width:38rem;align-items:start}
 .staff main .settings-entry-form label{margin:0;font-weight:600}
 .staff main .settings-entry-form :is(p,fieldset,label:has(textarea),button){grid-column:1/-1}
 .staff main .settings-entry-form p{margin:0;color:var(--muted);font-size:.85rem}
 .staff main .settings-entry-form button{justify-self:start}
+@media (max-width:650px){
+  .staff main .entry-form.with-summary{margin-block-end:calc(var(--summary-height,3.7rem) + .6rem)}
+  .staff .entry-form .form-summary{position:fixed;inset:auto 0 0;display:flex;z-index:4;border-radius:0;background:#fff;padding-block-end:calc(.62rem + env(safe-area-inset-bottom));box-shadow:0 -2px 9px rgba(48,25,33,.06)}
+  .staff .entry-form .form-summary dl>div:not(.total){display:none}
+  .staff .entry-form .form-summary .actions{margin:0;flex:1;justify-content:flex-end}
+}
+@media (max-width:510px){
+  .staff .entry-form .entry-fields .grid,.staff main .linked-payment-form .grid{grid-template-columns:minmax(0,1fr)}
+}
+.staff .entry-form .entry-fields .booking-options{grid-column:1/-1;margin:0}
