@@ -1342,3 +1342,53 @@ html[data-theme=light] .nav-admin{border-color:var(--line)}
   .statement-table tr[data-line][hidden]{display:table-row!important}
   .statement-table #no-match{display:none!important}
 }
+
+/* Finishing layer: calmer surfaces, clearer depth and steadier alignment on every screen.
+   Colours, menus and navigation order stay as they are. */
+input[type=hidden]{display:none!important}
+@media screen{
+  body.staff{
+    --page:#f5f3f7;--line:#e7e1ea;
+    --shadow:0 1px 2px rgba(42,22,49,.04),0 3px 12px rgba(42,22,49,.05);
+    --shadow-lg:0 12px 32px rgba(42,22,49,.14);
+    background:radial-gradient(1100px 360px at 50% -140px,rgba(133,20,75,.07),transparent 70%) no-repeat,var(--page);
+  }
+  .staff main{font-variant-numeric:tabular-nums}
+  /* Top bar under the menu: one quiet line, not a second header. */
+  .staff .topbar{background:rgba(255,255,255,.72);backdrop-filter:saturate(1.4) blur(6px);box-shadow:none;border-block-end:1px solid var(--line)}
+  .staff .topbar strong{font-size:.86rem;font-weight:600;color:var(--muted)}
+  .staff .theme-toggle,.staff .language{background:#f1edf3}
+  /* Page title: bigger, with room to breathe. */
+  .staff .page-heading{border-block-end-color:transparent;background:linear-gradient(90deg,var(--line),transparent) bottom/100% 1px no-repeat}
+  .staff .page-heading h1,.entry-heading-title h2{letter-spacing:-.01em}
+  html[dir=rtl] .staff .page-heading{background-image:linear-gradient(270deg,var(--line),transparent)}
+  .staff .page-heading>.workspace-icon,.entry-heading-title .workspace-icon{background:linear-gradient(135deg,var(--rose),#fff);box-shadow:inset 0 0 0 1px var(--rose-2)}
+  /* Surfaces: one radius, one hairline, one soft shadow. */
+  .staff main>:is(.card:not(.entry-form),.scroll,details),.staff main :is(.daily-work,.workspace-filter,.report-form,.statement-tools,.dashboard-secondary>.board-more),.staff .entry-form .form-section,.staff .form-summary{border:1px solid var(--line);box-shadow:var(--shadow)}
+  .staff main details>summary:hover{background:#fbf8fc}
+  .staff main .daily-work{border-inline-start:3px solid var(--wine)}
+  /* Buttons and fields. */
+  .staff button:not(.secondary,.theme-toggle,[class*=link],[class*=icon],table button),.staff a.button:not(.secondary){box-shadow:0 1px 2px rgba(90,14,51,.18);transition:background .15s,box-shadow .15s,transform .1s}
+  .staff button:active,.staff a.button:active{transform:translateY(1px)}
+  .staff main :is(input,select,textarea):not([type=checkbox],[type=radio]){border-color:#dcd3e0;background-color:#fff;transition:border-color .15s,box-shadow .15s}
+  .staff main :is(input,select,textarea):not([type=checkbox],[type=radio]):hover{border-color:#c9bccf}
+  .staff main :is(input,select,textarea):focus{border-color:var(--wine);box-shadow:0 0 0 3px rgba(133,20,75,.12)}
+  /* Tables: lighter header labels, gentle row hover. */
+  .staff main .scroll table:not(.stack) thead th{font-size:.76rem;font-weight:650;letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
+  html[dir=rtl] .staff main .scroll table:not(.stack) thead th{letter-spacing:0;font-size:.82rem}
+  .staff main .scroll table:not(.stack) tbody tr:hover>td{background-color:#fbf7fa}
+}
+@media screen and (min-width:1061px){
+  .staff .tabos-masthead{min-height:3.5rem;padding-block:.35rem}
+  .staff .tabos-topbrand img{width:132px}
+  .staff .tabos-mast-actions .logout button{margin:0;background:transparent;border:1px solid var(--rose-2);box-shadow:none}
+  .staff .tabos-mast-actions .logout button:hover{background:var(--rose)}
+  .staff .tabos-nav{background:linear-gradient(180deg,#6b1140 0%,var(--deep) 100%);box-shadow:0 6px 18px -8px rgba(58,8,32,.55)}
+  .staff :is(.tabos-menu>summary,.tabos-dashboard){color:rgba(255,255,255,.88);font-weight:550;transition:background .15s,color .15s}
+  .staff :is(.tabos-menu:not([open],[data-current])>summary,.tabos-dashboard:not([aria-current])):hover{background:rgba(255,255,255,.12);color:#fff}
+  .staff :is(.tabos-menu[data-current]>summary,.tabos-menu[open]>summary,.tabos-dashboard[aria-current]){background:#fff;color:var(--wine);box-shadow:0 2px 6px rgba(30,4,16,.25)}
+  .staff .tabos-nav .tabos-options{padding:.4rem;border-color:var(--line);box-shadow:var(--shadow-lg)}
+}
+@media screen and (max-width:1060px){
+  .staff .sidebar{box-shadow:0 4px 14px -6px rgba(58,8,32,.35)}
+}
