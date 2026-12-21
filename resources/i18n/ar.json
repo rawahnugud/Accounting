@@ -913,7 +913,7 @@
   "Enter the supplier cost to record airline commission.": "أدخل تكلفة المورد لتسجيل عمولة شركة الطيران.",
   "Airline commission must be more than zero and less than the supplier cost.": "يجب أن تكون عمولة شركة الطيران أكبر من صفر وأقل من تكلفة المورد.",
   "Banks": "البنوك",
-  "Cash Safe": "الخزينة",
+  "Cash Safe": "النقد والخزينة",
   "Staff & Salaries": "الموظفون والمرتبات",
   "Administration": "الإدارة",
   "Account categories": "أقسام الحسابات",
@@ -933,5 +933,14 @@
   "Payroll and staff settings are available to administrators.": "المرتبات وإعدادات الموظفين متاحة للإدارة فقط.",
   "Customer and supplier accounts may appear under both headings. Their balance determines how they are reported.": "قد تظهر حسابات العملاء والمورّدين في القسمين، ويحدد الرصيد تصنيفها في التقارير.",
   "Home": "الرئيسية",
-  "More": "المزيد"
+  "More": "المزيد",
+  "Services": "الخدمات",
+  "Reports": "التقارير",
+  "Chart of accounts": "الدليل المحاسبي",
+  "Daily journal": "قيود اليومية",
+  "Account shortcuts": "اختصارات الحسابات",
+  "New sales invoice": "فاتورة مبيعات جديدة",
+  "Cash receipt": "استلام النقد",
+  "Cash payment": "صرف النقد",
+  "Available actions": "العمليات المتاحة"
 }

@@ -957,9 +957,29 @@ html[data-theme=light] .nav-entry{color:var(--body)}
 html[data-theme=light] .nav-entry:hover,html[data-theme=light] .nav-entry[aria-current],html[data-theme=light] .nav-more>summary[data-current],html[data-theme=light] .nav-more[open]>summary{color:var(--wine);background:var(--soft)}
 html[data-theme=light] .nav-more .nav-options{background:var(--paper)}
 html[data-theme=light] .nav-admin{border-color:var(--line)}
-@media(max-width:860px){
-  .sidebar{display:block;padding:0}
-  .sidebar>.brand{display:none}
+/* Familiar, horizontal desktop sections; the phone keeps four destinations and More. */
+.nav-mobile-only{display:none}
+#chart-of-accounts{scroll-margin-top:6rem}
+@media screen and (min-width:1061px){
+  .staff .shell{margin-inline-start:0}
+  .sidebar{position:sticky;inset-block-start:0;width:100%;flex-direction:row;align-items:center;overflow:visible;padding:.15rem 1rem;gap:.75rem}
+  .sidebar>.brand{padding:.15rem .5rem;margin:0;border:0}
+  .sidebar>.brand img,html[data-theme=light] .sidebar>.brand img{width:116px;height:34px}
+  .sidebar>.brand img{padding-inline-start:116px}
+  html[data-theme=light] .sidebar>.brand img{padding:0;object-fit:contain}
+  .sidebar>.brand span{display:none}
+  .compact-nav{display:flex;align-items:center;gap:.1rem;padding:0}
+  .compact-nav>.nav-entry,.nav-more>summary{padding-inline:.48rem;white-space:nowrap;gap:.32rem}
+  .nav-more{position:relative}
+  .nav-more .nav-options{position:absolute;inset-inline-end:0;inset-block-start:100%;width:17rem;max-height:75vh;overflow:auto;padding:.35rem;background:var(--night);box-shadow:var(--shadow-lg)}
+  html[data-theme=light] .nav-more .nav-options{border:1px solid var(--line)}
+  .staff .topbar{position:static}
+}
+@media screen and (max-width:1060px){
+  .staff .shell{margin-inline-start:0}
+  .sidebar{position:sticky;inset-block-start:0;width:100%;overflow:visible;display:block;padding:0}
+  .sidebar>.brand,.compact-nav>.nav-desktop-only{display:none}
+  .nav-options .nav-mobile-only{display:flex}
   .compact-nav{grid-template-columns:repeat(5,minmax(0,1fr));gap:.15rem;padding:.15rem .35rem}
   .compact-nav-basic{grid-template-columns:repeat(2,minmax(0,1fr))}
   .compact-nav>.nav-entry,.nav-more>summary{justify-content:center;flex-direction:column;gap:.2rem;padding:.25rem .12rem;min-height:3rem;font-size:.72rem;text-align:center}
@@ -967,4 +987,7 @@ html[data-theme=light] .nav-admin{border-color:var(--line)}
   .nav-more[open]{position:static}
   .nav-more .nav-options{position:absolute;inset-inline-end:.35rem;inset-block-start:100%;width:min(19rem,calc(100% - .7rem));max-height:65vh;overflow:auto;overscroll-behavior:contain;margin:.2rem 0 0;padding:.35rem;background:var(--night);box-shadow:var(--shadow-lg)}
   html[data-theme=light] .nav-more .nav-options{border:1px solid var(--line)}
+  .nav-more>summary[data-mobile-current]{background:rgba(244,182,210,.16);color:#fff}
+  html[data-theme=light] .nav-more>summary[data-mobile-current]{color:var(--wine);background:var(--soft)}
+  .staff .topbar{position:static}
 }

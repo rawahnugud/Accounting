@@ -77,24 +77,39 @@ with tempfile.TemporaryDirectory() as temp:
             main_nav=home.split('aria-label="Main navigation">',1)[1].split('</nav>',1)[0]
             direct, more = main_nav.split('<details class="nav-more"',1)
             assert all(f'href="/{slug}"' in direct for slug in ("dashboard","accounts","banks","cash-safe"))
-            assert 'href="/staff-salaries"' in more and 'href="/statement"' in more
+            assert all(f'href="/{slug}"' in direct and f'href="/{slug}"' in more for slug in ('services','staff-salaries','reports'))
+            assert 'href="/statement"' in more
             assert ('href="/new"' in more) == (role != "viewer")
             assert 'href="/settings"' not in more
 
             call("/branches/2",status=404)
             call("/banks?branch=2",status=404)
+            call("/services?branch=2",status=404)
+            services = call("/services")
+            taskhub = services.split('<main id="workspace"',1)[1]
+            assert ('href="/sale"' in taskhub and 'href="/refund"' in taskhub) == (role != "viewer")
+            assert 'href="/statement"' in taskhub and 'href="/ledger"' in taskhub
+            assert "Chart of accounts" in call("/accounts") and "Daily journal" in call("/accounts")
+            assert "Account balances" in call("/reports")
+
             banks = call("/banks")
             assert 'account=cash:1' in banks and 'account=cash:2' not in banks
             if role == "viewer":
-                assert "Bank deposit" not in banks and 'href="/cash-safe#add-cash"' not in home
+                assert 'href="/transfer?destination=1"' not in call("/banks?action=deposit")
+                assert "Bank deposit" not in banks and 'href="/cash-safe?action=deposit#add-cash"' not in home
                 assert "Payroll and staff settings are available to administrators." in call("/staff-salaries")
             else:
+                bank_in=call("/banks?action=deposit")
+                assert "<details open>" in bank_in and '/transfer?destination=1' in bank_in and '/transfer?cash=1' not in bank_in
+                bank_out=call("/banks?action=withdrawal")
+                assert "<details open>" in bank_out and '/transfer?cash=1' in bank_out and '/transfer?destination=1' not in bank_out
+                assert '/statement?account=cash:1' in call("/banks?action=statement")
                 assert "Bank deposit" in banks and "Bank withdrawal" in banks and "Record an owner contribution" not in banks
-                for url, name, value in [("/transfer?destination=1","destination",1),("/transfer?cash=1","cash",1),("/transfer?destination=2","destination",2),("/receipt?cash=2","cash",2),("/supplier-payment?cash=1","cash",1)]:
+                for url, name, value in [("/transfer?destination=1","destination",1),("/transfer?cash=1","cash",1),("/transfer?destination=2","destination",2),("/receipt?cash=2","cash",2),("/supplier-payment?cash=1","cash",1),("/fee?cash=2","cash",2)]:
                     html = call(url)
                     picker = re.search(r'<select name="'+name+r'"[^>]*>(.*?)</select>',html,re.S)[1]
                     assert re.search(r'<option value="'+str(value)+r'"[^>]*selected',picker), url
-                assert 'href="/cash-safe#add-cash"' in home
+                assert 'href="/cash-safe?action=deposit#add-cash"' in home
             assert "Account statement" in call("/statement?account=cash:1")
             assert "Account statement" in call("/statement?account=cash:2")
 
@@ -142,7 +157,7 @@ with tempfile.TemporaryDirectory() as temp:
         assert "Admin control panel" in control
         assert 'href="/settings"' in control and 'href="/settings/activity"' in control
         assert 'href="/settings?category=Company%20and%20accounting%20settings"' in control
-        assert 'nav-entry" data-current' in call("/reports")
+        assert 'nav-entry" data-mobile-current' in call("/reports")
 
         assert "Record an owner contribution" in call("/banks")
         assert "Record an owner withdrawal" in call("/banks")
@@ -154,7 +169,11 @@ with tempfile.TemporaryDirectory() as temp:
         assert re.search(r'href="/accounts"\s+aria-current="page"',chart)
         arabic_banks = call("/banks?lang=ar")
         assert 'lang="ar" dir="rtl"' in arabic_banks and 'إيداع بنكي' in arabic_banks
-        assert 'إضافة نقد' in call("/cash-safe")
+        assert 'استلام النقد' in call("/cash-safe") and 'صرف النقد' in call("/cash-safe")
+        assert 'إضافة نقد' in call("/dashboard")
+        assert 'الدليل المحاسبي' in call("/accounts") and 'قيود اليومية' in call("/accounts")
+        assert 'فاتورة مبيعات جديدة' in call("/services")
+
         call("/dashboard?lang=en")
         assert conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]==0
 
