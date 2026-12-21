@@ -613,7 +613,7 @@ final class OfficeController extends AbstractController
         if ($section==='post' && $r->isMethod('GET') && !$f) {
             foreach (['customer','supplier'] as $k) { if ($r->query->getInt($k)) { $f[$k]=(string)$r->query->getInt($k); } }
             $task=$r->query->get('task');
-            $cashFields=$task==='transfer' ? ['cash','destination'] : (in_array($task,['receipt','supplier_payment','deposit','withdrawal'],true) ? ['cash'] : []);
+            $cashFields=$task==='transfer' ? ['cash','destination'] : (in_array($task,['receipt','supplier_payment','deposit','withdrawal','fee'],true) ? ['cash'] : []);
             if (!in_array($task,Books::ADMIN_TYPES,true) || $info['role']==='admin') {
                 foreach ($cashFields as $field) {
                     $id=$r->query->getInt($field);
@@ -717,6 +717,10 @@ final class OfficeController extends AbstractController
         $prec=array_column($this->rows('SELECT * FROM currencies'),'decimals','code');
         $parties=$this->rows('SELECT p.*,s.fee FROM parties p LEFT JOIN supplier_fees s ON s.party_id=p.id WHERE p.branch_id=? ORDER BY p.kind,p.name',[$branch]);
         $cash=$this->rows('SELECT * FROM cash_accounts WHERE branch_id=? ORDER BY name',[$branch]);
+        if ($section==='services') {
+            return $this->render('work_area.html.twig',['branch'=>$link]+compact('section','info'));
+        }
+
         if (in_array($section,['banks','cash-safe','staff-salaries'],true)) {
             $kind=$section==='banks' ? 'bank' : 'safe';
             $directory=array_filter($cash,static fn($account)=>$account['kind']===$kind);
