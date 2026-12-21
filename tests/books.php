@@ -287,3 +287,10 @@ $before=$balance('customer:1');
 $book->transact($fx);
 same($balance('customer:1')-$before,500);
 echo "PASS extra passengers keep the agreed rate from a converted amount\n";
+// A hotel sale keeps its own booking details, and its dates must run forward.
+$hotel=$post('sale',['customer'=>1,'amount'=>'10','service'=>'Hotel','hotel'=>'Hilton','location'=>'Jeddah','check_in'=>'2030-02-01','check_out'=>'2030-02-04','pnr'=>'H77','day'=>'2030-01-04']);
+$details=json_decode($db->query("SELECT details FROM documents WHERE id=$hotel")->fetchColumn(),true);
+same([$details['service'],$details['hotel'],$details['location'],$details['check_in'],$details['check_out'],$details['pnr']],['Hotel','Hilton','Jeddah','2030-02-01','2030-02-04','H77']);
+denied(fn()=>$book->transact(form('sale',['customer'=>1,'amount'=>'10','service'=>'Hotel','check_in'=>'2030-02-04','check_out'=>'2030-02-01','day'=>'2030-01-04'])));
+denied(fn()=>$book->transact(form('sale',['customer'=>1,'amount'=>'10','service'=>'Visa','check_in'=>'1/2/2030','day'=>'2030-01-04'])));
+echo "PASS a hotel sale saves its hotel, city and stay dates\n";
