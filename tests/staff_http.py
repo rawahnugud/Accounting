@@ -74,6 +74,22 @@ with tempfile.TemporaryDirectory() as temp:
             home = call("/")
             assert "Recent sales" in home and 'data-key="boardOpen"' in home
             call("/branches/2",status=404)
+            call("/banks?branch=2",status=404)
+            banks = call("/banks")
+            assert 'account=cash:1' in banks and 'account=cash:2' not in banks
+            if role == "viewer":
+                assert "Bank deposit" not in banks and 'href="/cash-safe#add-cash"' not in home
+                assert "Payroll and staff settings are available to administrators." in call("/staff-salaries")
+            else:
+                assert "Bank deposit" in banks and "Bank withdrawal" in banks and "Record an owner contribution" not in banks
+                for url, name, value in [("/transfer?destination=1","destination",1),("/transfer?cash=1","cash",1),("/transfer?destination=2","destination",2),("/receipt?cash=2","cash",2),("/supplier-payment?cash=1","cash",1)]:
+                    html = call(url)
+                    picker = re.search(r'<select name="'+name+r'"[^>]*>(.*?)</select>',html,re.S)[1]
+                    assert re.search(r'<option value="'+str(value)+r'"[^>]*selected',picker), url
+                assert 'href="/cash-safe#add-cash"' in home
+            assert "Account statement" in call("/statement?account=cash:1")
+            assert "Account statement" in call("/statement?account=cash:2")
+
             page = call("/branches/1")
             form = {"source":"1","destination":"2","amount":"40.05","_token":field(page,"_token")}
             if role == "viewer":
@@ -116,6 +132,20 @@ with tempfile.TemporaryDirectory() as temp:
         control = call("/settings")
         token = field(control,"_token")
         assert "Admin control panel" in control
+        assert "Record an owner contribution" in call("/banks")
+        assert "Record an owner withdrawal" in call("/banks")
+        assert "Pay a salary" in call("/staff-salaries") and "Employee salary terms" in call("/staff-salaries")
+        for group, account in [("Assets","cash:1"),("Expenses","service_cost"),("Revenue","sales"),("Equity","equity")]:
+            chart = call("/accounts?category="+group)
+            assert f'<h2>{group}</h2>' in chart and f'account={account}' in chart
+        assert "<h2>Liabilities</h2>" in call("/accounts?category=Liabilities")
+        assert re.search(r'href="/accounts"\s+aria-current="page"',chart)
+        arabic_banks = call("/banks?lang=ar")
+        assert 'lang="ar" dir="rtl"' in arabic_banks and 'إيداع بنكي' in arabic_banks
+        assert 'إضافة نقد' in call("/cash-safe")
+        call("/dashboard?lang=en")
+        assert conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]==0
+
         assert "Who saved, edited, deleted" not in control and "Leave register" not in control
         for category, label in [("Company and accounting settings","Who saved, edited, deleted"),("Staff and permissions","Leave register")]:
             assert label in call("/settings?"+parse.urlencode({"category":category}))

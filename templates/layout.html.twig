@@ -5,25 +5,31 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#85144b">
 <title>{{ title|ui }} · {{ 'Midnight Travel Accounting'|ui }}</title>
-<link rel="stylesheet" href="{{ app.request.basePath }}/assets/accounting.css?v=47">
+<link rel="stylesheet" href="{{ app.request.basePath }}/assets/accounting.css?v=48">
 <link rel="icon" href="{{ app.request.basePath }}/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="{{ app.request.basePath }}/assets/favicon.png"><link rel="apple-touch-icon" href="{{ app.request.basePath }}/assets/apple-touch-icon.png">
 <script>try{if(localStorage.getItem('theme')!=='dark')document.documentElement.dataset.theme='light'}catch(e){}</script>
 </head>
 <body class="{{ app.user ? 'staff' : 'guest' }}">
 <a class="skip" href="#workspace">{{ 'Skip to content'|ui }}</a>
 {% set areas={'home':'Dashboard'} %}
-{% if app.user and is_granted('ROLE_ADMIN') %}{% set areas=areas|merge({'control':'Admin control panel','activity':'Activity log'}) %}{% endif %}
 {% if app.user %}{% set navigation %}
 <nav class="primary" aria-label="{{ 'Main navigation'|ui }}">{% for route,label in areas %}
 <a href="{{ path(route) }}" {% if app.request.attributes.get('_route')==route or (route=='home' and section|default('')=='dashboard') %}aria-current="page"{% endif %}>{{ label|ui }}</a>
 {% endfor %}</nav>
 {% if (branch is defined and info is defined) or is_granted('ROLE_ADMIN') %}{% set nav_branch=info is defined ? branch : 0 %}
 <nav class="primary branch-nav" aria-label="{{ 'Main navigation'|ui }}">
+{% set workAreas={'accounts':'Accounts','banks':'Banks','cash-safe':'Cash Safe','staff-salaries':'Staff & Salaries'} %}
+{% for area,label in workAreas %}<a href="{{ path('work_area',{branch:nav_branch,section:area}) }}" {% if app.request.attributes.get('_route')=='work_area' and app.request.attributes.get('section')==area %}aria-current="page"{% endif %}>{{ label|ui }}</a>{% endfor %}
+
 <a href="{{ path('office',{branch:nav_branch,section:'statement'}) }}" {% if app.request.query.get('view')=='statement' %}aria-current="page"{% endif %}>{{ 'Account statements'|ui }}</a>
 {% for page,label in {'post':'Record transaction','report':'General ledger','statements':'Management reports'} %}
 {% if page!='post' or (info.role ?? 'admin')!='viewer' %}<a href="{{ path('office',{branch:nav_branch,section:{'post':'new','report':'ledger','statements':'reports'}[page]}) }}" {% if app.request.attributes.get('section')==page and app.request.query.get('view')!='statement' %}aria-current="page"{% endif %}>{{ label|ui }}</a>{% endif %}
 {% endfor %}</nav>
 {% endif %}
+{% if is_granted('ROLE_ADMIN') %}<nav class="primary branch-nav" aria-label="{{ 'Administration'|ui }}">
+<a href="{{ path('control') }}" {% if app.request.attributes.get('_route')=='control' and not app.request.query.has('category') %}aria-current="page"{% endif %}>{{ 'Administration'|ui }}</a>
+<a href="{{ path('control',{category:'Company and accounting settings'}) }}" {% if app.request.attributes.get('_route')=='control' and app.request.query.get('category')=='Company and accounting settings' %}aria-current="page"{% endif %}>{{ 'Settings'|ui }}</a>
+<a href="{{ path('activity') }}" {% if app.request.attributes.get('_route')=='activity' %}aria-current="page"{% endif %}>{{ 'Activity log'|ui }}</a></nav>{% endif %}
 <form class="logout" action="{{ path('logout') }}" method="post">{{ include('csrf.html.twig') }}<button>{{ 'Sign out'|ui }}</button></form>
 {% endset %}
 <aside class="sidebar">

@@ -572,11 +572,11 @@ final class OfficeController extends AbstractController
         $link=$branch===$home?0:$branch;
         // Short addresses carry the task or document in the path: /sale, /d/5, /edit/5, /statement.
         $slug=$section; $doc=(string)$r->attributes->get('doc','');
-        $section=['new'=>'post','edit'=>'post','d'=>'report','ledger'=>'report','statement'=>'report','reports'=>'statements'][$slug] ?? $slug;
-        $r->attributes->set('section',$section);
+        $section=['new'=>'post','edit'=>'post','d'=>'report','ledger'=>'report','statement'=>'report','accounts'=>'report','reports'=>'statements'][$slug] ?? $slug;
+        if ($r->attributes->get('_route')!=='work_area') { $r->attributes->set('section',$section); }
         if ($r->attributes->has('task')) { $r->query->set('task',str_replace('-','_',$r->attributes->get('task'))); }
         if ($slug==='edit') { $r->query->set('amend',$doc); } elseif ($doc!=='') { $r->query->set('doc',$doc); }
-        if ($slug==='statement') { $r->query->set('view','statement'); }
+        if (in_array($slug,['statement','accounts'],true)) { $r->query->set('view','statement'); }
         $scope=$this->rows("SELECT b.name,c.reporting_currency AS base,c.name AS company,
             CASE WHEN CAST(? AS INTEGER)=1 THEN 'admin' ELSE s.role END AS role FROM branches b JOIN companies c ON c.id=b.company_id
             LEFT JOIN branch_staff s ON s.branch_id=b.id AND s.user_id=? WHERE b.id=? AND (CAST(? AS INTEGER)=1 OR s.user_id IS NOT NULL)",
@@ -612,6 +612,14 @@ final class OfficeController extends AbstractController
         // A statement's Record receipt or Pay supplier link opens the form with that account chosen, and Cancel returns to the statement.
         if ($section==='post' && $r->isMethod('GET') && !$f) {
             foreach (['customer','supplier'] as $k) { if ($r->query->getInt($k)) { $f[$k]=(string)$r->query->getInt($k); } }
+            $task=$r->query->get('task');
+            $cashFields=$task==='transfer' ? ['cash','destination'] : (in_array($task,['receipt','supplier_payment','deposit','withdrawal'],true) ? ['cash'] : []);
+            if (!in_array($task,Books::ADMIN_TYPES,true) || $info['role']==='admin') {
+                foreach ($cashFields as $field) {
+                    $id=$r->query->getInt($field);
+                    if ($id && $this->rows('SELECT id FROM cash_accounts WHERE branch_id=? AND id=?',[$branch,$id])) { $f[$field]=(string)$id; }
+                }
+            }
             $from=(string)$r->query->get('from','');
             if (preg_match('/^(customer|supplier|creditor|employee):\d+$/D',$from)) { $f['from']=$from; }
             if ($back!=='') { $f['back']=$back; }
@@ -709,6 +717,11 @@ final class OfficeController extends AbstractController
         $prec=array_column($this->rows('SELECT * FROM currencies'),'decimals','code');
         $parties=$this->rows('SELECT p.*,s.fee FROM parties p LEFT JOIN supplier_fees s ON s.party_id=p.id WHERE p.branch_id=? ORDER BY p.kind,p.name',[$branch]);
         $cash=$this->rows('SELECT * FROM cash_accounts WHERE branch_id=? ORDER BY name',[$branch]);
+        if (in_array($section,['banks','cash-safe','staff-salaries'],true)) {
+            $kind=$section==='banks' ? 'bank' : 'safe';
+            $directory=array_filter($cash,static fn($account)=>$account['kind']===$kind);
+            return $this->render('work_area.html.twig',['branch'=>$link]+compact('section','info','directory'));
+        }
         // Every screen shows totals in one chosen currency: the reporting currency or any currency with a rate.
         // ?in=SDG picks it and the session remembers it. Amounts already in that currency stay as they are;
         // others convert their booked reporting value at the rate on $asOf (today, or a report's end date). Nothing posted changes.
@@ -750,6 +763,20 @@ final class OfficeController extends AbstractController
                 foreach (array_unique([$info['base'],...($glCurrencies[$key] ?? [])]) as $c) {
                     $accounts[$c===$info['base']?$key:"$key@$c"]=['group'=>'General ledger','name'=>$label,'currency'=>$c];
                 }
+            }
+            if ($slug==='accounts') {
+                // Customers/suppliers can be assets or liabilities; FX can be a gain or a loss.
+                $chart=[
+                    'Assets'=>['cash','customer','supplier','advance'],
+                    'Liabilities'=>['customer','supplier','creditor','employee'],
+                    'Expenses'=>['service_cost','salary_expense','expense','fx'],
+                    'Revenue'=>['sales','commission','fx'],
+                    'Equity'=>['equity'],
+                ];
+                $category=$query->get('category','');
+                if (!isset($chart[$category])) { $category='Assets'; }
+                $directory=array_filter($accounts,static fn($a,$key)=>in_array(preg_split('/[:@]/',$key,2)[0],$chart[$category],true),ARRAY_FILTER_USE_BOTH);
+                return $this->render('work_area.html.twig',['branch'=>$link,'section'=>'accounts']+compact('info','chart','category','directory'));
             }
             $groups=[];
             foreach ($accounts as $key=>$item) { $groups[$item['group']][$key]=$item; }
