@@ -768,20 +768,33 @@ final class OfficeController extends AbstractController
                     $accounts[$c===$info['base']?$key:"$key@$c"]=['group'=>'General ledger','name'=>$label,'currency'=>$c];
                 }
             }
+            // Customers/suppliers can be assets or liabilities; FX can be a gain or a loss.
+            $chart=[
+                'Assets'=>['cash','customer','supplier','advance'],
+                'Liabilities'=>['customer','supplier','creditor','employee'],
+                'Expenses'=>['service_cost','salary_expense','expense','fx'],
+                'Revenue'=>['sales','commission','fx'],
+                'Equity'=>['equity'],
+            ];
+            $byCategory=static fn($a,$key,$category)=>in_array(preg_split('/[:@]/',$key,2)[0],$chart[$category],true);
             if ($slug==='accounts') {
-                // Customers/suppliers can be assets or liabilities; FX can be a gain or a loss.
-                $chart=[
-                    'Assets'=>['cash','customer','supplier','advance'],
-                    'Liabilities'=>['customer','supplier','creditor','employee'],
-                    'Expenses'=>['service_cost','salary_expense','expense','fx'],
-                    'Revenue'=>['sales','commission','fx'],
-                    'Equity'=>['equity'],
-                ];
                 $category=$query->get('category','');
                 if (!isset($chart[$category])) { $category='Assets'; }
-                $directory=array_filter($accounts,static fn($a,$key)=>in_array(preg_split('/[:@]/',$key,2)[0],$chart[$category],true),ARRAY_FILTER_USE_BOTH);
+                $directory=array_filter($accounts,static fn($a,$key)=>$byCategory($a,$key,$category),ARRAY_FILTER_USE_BOTH);
                 return $this->render('work_area.html.twig',['branch'=>$link,'section'=>'accounts']+compact('info','chart','category','directory'));
             }
+            $balanceList=$query->get('list','');
+            $scopeGroups=['bank'=>['Bank','Bank accounts'],'safe'=>['Safe','Cash accounts'],
+                'customer'=>['Customer','Customer balances'],'supplier'=>['Supplier','Supplier balances']];
+            $chartScopes=array_combine(array_map('strtolower',array_keys($chart)),array_keys($chart));
+            $scopeLabel='';
+            if (isset($scopeGroups[$balanceList])) {
+                [$scopeGroup,$scopeLabel]=$scopeGroups[$balanceList];
+                $accounts=array_filter($accounts,static fn($a)=>$a['group']===$scopeGroup);
+            } elseif (isset($chartScopes[$balanceList])) {
+                $scopeLabel=$chartScopes[$balanceList];
+                $accounts=array_filter($accounts,static fn($a,$key)=>$byCategory($a,$key,$scopeLabel),ARRAY_FILTER_USE_BOTH);
+            } else { $balanceList=''; }
             $groups=[];
             foreach ($accounts as $key=>$item) { $groups[$item['group']][$key]=$item; }
             $selected=$query->get('account','');
@@ -796,9 +809,7 @@ final class OfficeController extends AbstractController
                 $to=$period==='last'?$month->modify('-1 day')->format('Y-m-d'):$today;
             }
             $statement=null; $error=null; $account=$accounts[$selected] ?? null; $balances=[];
-            $balanceList=$query->get('list','');
-            if (!in_array($balanceList,['customer','supplier'],true)) { $balanceList=''; }
-            if (!$account) {
+            if (!$account && !isset($chartScopes[$balanceList])) {
                 // With no account chosen, list who owes us, whom we owe and every bank or safe, each linking to its statement.
                 $held=[]; $last=[]; $totals=[];
                 foreach ($this->rows("SELECT account,SUM(native_minor) AS native,MAX(day) AS last FROM ledger WHERE branch_id=? AND (account LIKE 'customer:%' OR account LIKE 'supplier:%' OR account LIKE 'cash:%') GROUP BY account",[$branch]) as $row) { $held[$row['account']]=(int)$row['native']; $last[$row['account']]=$row['last']; }
@@ -806,7 +817,7 @@ final class OfficeController extends AbstractController
                 $labels=['customer'=>['Owes us','In credit'],'supplier'=>['Paid ahead','We owe'],'cash'=>['','Overdrawn']];
                 foreach ($accounts as $key=>$item) {
                     $kind=explode(':',$key)[0]; $n=$held[$key] ?? 0;
-                    if (!in_array($kind,['customer','supplier','cash'],true) || ($balanceList!=='' && $kind!==$balanceList) || ($kind!=='cash' && $n===0)) { continue; }
+                    if (!in_array($kind,['customer','supplier','cash'],true) || ($kind!=='cash' && $n===0)) { continue; }
                     $balances[$kind][]=$item+['key'=>$key,'minor'=>$n,'amount'=>Amounts::display($kind==='cash' ? $n : abs($n),$prec[$item['currency']]),'side'=>$n>0?'debit':($n<0?'credit':''),
                         'label'=>$n ? $labels[$kind][$n>0 ? 0 : 1] : '','last'=>$last[$key] ?? null];
                     $totals[$kind][$item['currency']]=($totals[$kind][$item['currency']] ?? 0)+($kind==='supplier' ? -$n : $n);
@@ -854,7 +865,7 @@ final class OfficeController extends AbstractController
                 $pdf->WriteHTML($this->renderView('account_statement_pdf.html.twig',compact('info','account','from','to','today','statement','profile','rtl','ageing')+['logo'=>$this->getParameter('kernel.project_dir').'/public/assets/midnight-travel.png']));
                 return new Response($pdf->Output('','S'),200,['Content-Type'=>'application/pdf','Content-Disposition'=>'attachment; filename="statement-'.$from.'-'.$to.'.pdf"']);
             }
-            return $this->render('account_statement.html.twig',['branch'=>$link]+compact('info','groups','account','selected','from','to','today','statement','profile','error','balances','balanceList')+['totals'=>$totals ?? []]);
+            return $this->render('account_statement.html.twig',['branch'=>$link]+compact('info','groups','account','selected','from','to','today','statement','profile','error','balances','balanceList','scopeLabel')+['totals'=>$totals ?? []]);
         }
         if ($section==='statements') {
             try {
@@ -888,6 +899,9 @@ final class OfficeController extends AbstractController
             if ($query->has('cols')) { $currencies=array_values(array_intersect($currencies,(array)$query->all()['cols'])); }
             $sections=['profit','performance','sheet','aging','flows','exposure'];
             $shown=$query->has('show') ? array_values(array_intersect($sections,(array)$query->all()['show'])) : $sections;
+            $focus=$query->get('focus','');
+            if (in_array($focus,$sections,true)) { $shown=[$focus]; } else { $focus=''; }
+
             $netNative=[];
             foreach ($report['dual']['profit'] as $byCurrency) { foreach ($byCurrency as $c=>$v) { $netNative[$c]=($netNative[$c] ?? 0)+$v; } }
             $report['dual']['net']=['Net profit'=>$netNative];
@@ -917,7 +931,7 @@ final class OfficeController extends AbstractController
                 $row['base']=Amounts::display($row['base'],$prec[$view]);
             } unset($row);
             $profile=$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [];
-            return $this->render('statements.html.twig',compact('cards','report','profile','info','from','to','names','netProfit','currencies','allCurrencies','sections','shown','filter')+['branch'=>$link]);
+            return $this->render('statements.html.twig',compact('cards','report','profile','info','from','to','names','netProfit','currencies','allCurrencies','sections','shown','filter','focus')+['branch'=>$link]);
         }
         $where=['branch_id=?']; $args=[$branch];
         foreach (['from'=>'day>=?','to'=>'day<=?','account'=>'account=?','user'=>'user_id=?','doc'=>"number='D-'||?",'number'=>'number=?'] as $key=>$clause) {

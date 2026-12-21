@@ -2,7 +2,8 @@
 <a href="{{ path('work_area',{branch:branch,section:section}|merge(extras)) }}">{{ label|ui }}</a>
 {% endmacro %}
 {% macro office(section,label,branch,fragment='',extras={}) %}
-<a href="{{ path('office',{branch:branch,section:section}|merge(extras)) }}{{ fragment ? '#'~fragment : '' }}">{{ label|ui }}</a>
+{% set params=section=='reports' and fragment starts with 'report-' ? {focus:fragment|slice(7)} : {} %}
+<a href="{{ path('office',{branch:branch,section:section}|merge(params)|merge(extras)) }}{{ fragment ? '#'~fragment : '' }}">{{ label|ui }}</a>
 {% endmacro %}
 {% macro task(task,label,branch) %}
 <a href="{{ path('task',{branch:branch,task:task}) }}">{{ label|ui }}</a>
@@ -26,8 +27,6 @@
 {{ link.area('cash-safe','Cash balances',navBranch,{action:'statement'}) }}
 {{ link.area('banks','Bank balances',navBranch,{action:'statement'}) }}
 {{ link.office('reports','Balance sheet',navBranch,'report-sheet') }}
-{{ link.office('reports','Profit and loss',navBranch,'report-profit') }}
-
 </div></details>
 {{ link.office('reports','Profit and loss',navBranch,'report-profit') }}
 {{ link.office('reports','Management reports',navBranch) }}
@@ -54,7 +53,7 @@
 </div></details>
 {{ link.office('reports','Sales reports',navBranch,'report-performance') }}
 {{ link.area('services','Services',navBranch) }}
-{{ link.office('statement','Account statement',navBranch) }}
+{{ link.office('statement','Account statement',navBranch,'',{list:'customer'}) }}
 </div></details>
 <details class="tabos-menu" data-section="accounts"{{ routeSection=='report'?' data-current' }}>{{ link.heading('Accounts','statement') }}<div class="tabos-options">
 {{ link.area('accounts','Chart of accounts',navBranch) }}

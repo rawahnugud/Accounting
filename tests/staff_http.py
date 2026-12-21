@@ -105,7 +105,7 @@ with tempfile.TemporaryDirectory() as temp:
             services = call("/services")
             taskhub = services.split('<main id="workspace"',1)[1]
             assert ('href="/sale"' in taskhub and 'href="/refund"' in taskhub) == (role != "viewer")
-            assert 'href="/statement"' in taskhub and 'href="/ledger"' in taskhub
+            assert 'href="/statement?list=customer"' in taskhub and 'href="/ledger"' in taskhub
             assert "Chart of accounts" in call("/accounts") and "Daily journal" in call("/accounts")
             assert "Account balances" in call("/reports")
 
@@ -129,6 +129,24 @@ with tempfile.TemporaryDirectory() as temp:
                 assert 'href="/cash-safe?action=deposit#add-cash"' in home
             assert "Account statement" in call("/statement?account=cash:1")
             assert "Account statement" in call("/statement?account=cash:2")
+            bank_statement = call("/statement?account=cash:1&list=bank")
+            bank_picker = bank_statement.split('id="statement-account"',1)[1].split('</select>',1)[0]
+            assert 'value="cash:1"' in bank_picker and 'value="cash:2"' not in bank_picker and 'value="sales"' not in bank_picker
+            assert 'name="list" value="bank"' in bank_statement and 'list=bank' in bank_statement.split("Download PDF",1)[0]
+            safe_picker = call("/statement?list=safe").split('id="statement-account"',1)[1].split('</select>',1)[0]
+            assert 'value="cash:2"' in safe_picker and 'value="cash:1"' not in safe_picker
+            call("/statement?account=cash:2&list=bank",status=404)
+            revenue_picker = call("/statement?list=revenue").split('id="statement-account"',1)[1].split('</select>',1)[0]
+            assert 'value="sales"' in revenue_picker and 'value="expense"' not in revenue_picker
+            focused_report = call("/reports?focus=sheet&show[]=profit")
+            assert '<h2 id="report-sheet">' in focused_report and '<h2 id="report-profit">' not in focused_report
+            assert 'name="focus" value="sheet"' in focused_report and 'report-kpis' not in focused_report
+            if role != "viewer":
+                scoped_form=call("/transfer?destination=1&desk=bank&desk_field=destination")
+                source=scoped_form.split('name="cash"',1)[1].split('</select>',1)[0]
+                destination=scoped_form.split('name="destination"',1)[1].split('</select>',1)[0]
+                assert 'value="2"' in source and 'value="2"' not in destination and 'value="1"' in destination
+
 
             page = call("/branches/1")
             form = {"source":"1","destination":"2","amount":"40.05","_token":field(page,"_token")}
@@ -317,6 +335,9 @@ with tempfile.TemporaryDirectory() as temp:
         assert "Net owed to us" in only_clients and "Cash on hand" not in only_clients and "Net we owe" not in only_clients
         empty_supplier=call("/statement?list=supplier")
         assert "Supplier balances" in empty_supplier and "Net owed to us" not in empty_supplier
+        supplier_options=empty_supplier.split('id="statement-account"',1)[1].split('</select>',1)[0]
+        assert 'value="customer:1"' not in supplier_options and 'value="supplier:' in supplier_options
+
 
         receipt=call("/receipt?customer=1&back=/statement?account=customer:1")
         assert re.search(r'<option value="1"[^>]*selected>Client A',receipt) and 'name="back" value="/statement?account=customer:1"' in receipt
