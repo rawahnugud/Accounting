@@ -983,3 +983,55 @@ input:not([type]),input[type=text],input[type=search],textarea{unicode-bidi:plai
 .task-links a:has(>.icon)::after{margin-inline-start:auto}
 summary>.icon{color:var(--wine)}
 .task-form label>small:not(:empty)::before,.setup-note::before,.report-note::before{content:"";display:inline-block;width:1.05em;height:1.05em;margin-inline-end:.35em;vertical-align:-.2em;background:currentColor;-webkit-mask:var(--info) center/contain no-repeat;mask:var(--info) center/contain no-repeat;--info:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4M12 8h.01'/%3E%3C/svg%3E")}
+/* Statement preview: the paper on screen reads like the PDF, with one tidy row of export buttons. */
+.statement-actions .push{margin-inline-start:auto}
+.statement-actions{gap:.5rem}
+.statement-actions .button{display:inline-flex;align-items:center;gap:.45rem}
+.statement-actions a.button.secondary{background:transparent;color:var(--ink);border:1px solid rgba(18,20,27,.2)}
+.statement-actions a.button.secondary:hover{background:rgba(18,20,27,.05);color:var(--ink)}
+.statement-table tr>td:first-child{white-space:nowrap}
+.statement-find{display:block;max-width:26rem;margin:0 0 1rem}
+.statement-paper{position:relative}
+.statement-figures{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem}
+.statement-figures .closing-figure{text-align:end}
+.statement-ageing{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:var(--radius-sm);margin:0 0 1rem;text-align:center}
+.statement-ageing>div{padding:.5rem}
+.statement-ageing>div+div{border-inline-start:1px solid var(--line)}
+.statement-ageing .due bdi{color:var(--wine);font-weight:700}
+.statement-pay{margin-top:1.25rem;background:var(--thead);padding:.9rem 1.2rem;border-radius:var(--radius-sm);line-height:1.6}
+.statement-paper footer p{margin:.15rem 0}
+.statement-paper footer .thanks{color:var(--wine);font-style:italic}
+.statement-paper footer .company{color:var(--ink);font-weight:600}
+@media screen{
+  .statement-paper .document-brand{display:block;padding-bottom:1rem}
+  .statement-paper .document-brand img{display:block;width:150px;margin-bottom:.35rem}
+  .statement-paper .document-brand>div{text-align:start;color:var(--muted);font-size:.85rem;line-height:1.55;max-width:55%}
+  .statement-paper .document-brand strong{display:block;font-size:1rem;color:var(--wine)}
+  .statement-paper>h2:first-of-type{position:absolute;top:clamp(1rem,2.5vw,2rem);inset-inline-end:clamp(1rem,2.5vw,2rem);max-width:45%;margin:.6rem 0 0;color:var(--wine);font-size:clamp(1.3rem,3vw,1.9rem);text-align:end}
+  .statement-figures{border-inline-start:0}
+  .statement-figures .closing-figure strong{color:var(--wine);font-size:1.4rem}
+}
+@media screen and (max-width:640px){
+  .statement-figures{grid-template-columns:1fr 1fr}
+  .statement-ageing{grid-template-columns:1fr 1fr}
+  .statement-ageing>div:nth-child(3){border-inline-start:0}
+  .statement-ageing>div:nth-child(n+3){border-top:1px solid var(--line)}
+  .statement-actions .push{display:none}
+  /* A month heading is one tappable line: the month, its entry count and the balance at month end. */
+  .statement-table tr.month-head{display:flex;align-items:center;gap:.6rem;background:var(--thead);padding:.55rem .7rem}
+  .statement-table tr.month-head>td{padding:0;background:none}
+  .statement-table tr.month-head>td:nth-child(3),.statement-table tr.month-head>td:nth-child(4){display:none}
+  .statement-table tr.month-head>td:nth-child(5){margin-inline-start:auto}
+  .statement-table tr.month-head>td:nth-child(5)::before{display:none}
+  .statement-table tr.opening{display:flex;gap:.6rem;padding:.55rem .7rem}
+  .statement-table tr.opening>td{padding:0}
+  .statement-table tr.opening>td.num{margin-inline-start:auto}
+}
+@media print{
+  .statement-figures strong{font-size:11pt}
+  .statement-figures .closing-figure strong{font-size:13pt;color:#681339}
+  .statement-ageing{border:.5pt solid #e6e7e8;border-radius:0;font-size:8.5pt}
+  .statement-ageing>div+div{border-inline-start:.5pt solid #e6e7e8}
+  .statement-pay{background:#f3f2ed;border-radius:0;font-size:8.5pt;break-inside:avoid}
+  .statement-find{display:none}
+}
