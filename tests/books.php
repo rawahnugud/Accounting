@@ -324,6 +324,11 @@ denied(fn()=>$book->transact(form('sale',['customer'=>920,'amount'=>'550','commi
 denied(fn()=>$book->transact(form('sale',['customer'=>920,'supplier'=>921,'amount'=>'550','cost'=>'500','commission'=>'500','day'=>'2030-01-05'])));
 $void=$post('refund',['customer'=>920,'related'=>$ticket,'void'=>'1','day'=>'2030-01-06']);
 same([$entry($void,'supplier:921'),$entry($void,'commission')],[46500,3500]);
+$typed=$post('sale',['customer'=>920,'supplier'=>921,'amount'=>'550','cost'=>'500','commission'=>'35','day'=>'2030-01-05']);
+$voided=$post('refund',['customer'=>920,'related'=>$typed,'void'=>'1','cost'=>'500','day'=>'2030-01-06']);
+same([$entry($voided,'supplier:921'),$entry($voided,'commission')],[46500,3500]);
+// A foreign-currency sale with an agreed rate and no saved rate still saves.
+$book->transact(form('sale',['customer'=>920,'amount'=>'100','currency'=>'AED','override'=>'3.67','day'=>'2030-01-05']),true);
 echo "PASS airline commission reduces the supplier balance and a void returns it\n";
 // An outside supplier's cost is the system price plus its saved fee; the customer's price is that cost plus our fee. Typed totals win.
 $db->exec("INSERT INTO supplier_fees VALUES (921,'15')");

@@ -73,7 +73,81 @@ with tempfile.TemporaryDirectory() as temp:
             assert "Staff sign in" not in call("/login",creds)
             home = call("/")
             assert "Recent sales" in home and 'data-key="boardOpen"' in home
+            assert 'id="daily-work-title">Daily operations' in home and '/banks?action=statement' in home
+
+            assert home.count('aria-label="Main navigation"') == 1
+            desktop=home.split('aria-label="Desktop navigation">',1)[1].split('</nav>',1)[0]
+            assert re.findall(r'data-section="([^"]+)"', desktop) == ["reports","chart","services","accounts","cash-safe","banks","staff"]
+            assert '/accounts?category=Equity' in desktop and '/banks?action=statement' in desktop
+            assert re.search(r'class="tabos-dashboard" href="/dashboard"\s+aria-current="page"', desktop)
+            assert desktop.index('class="tabos-dashboard"') < desktop.index('data-section="reports"')
+            assert '/ledger?history=sales' in desktop and '/ledger?history=refunds' in desktop
+            assert '/ledger?history=bank-in' in desktop and '/ledger?history=safe-out' in desktop
+            assert 'value="payroll"' not in call("/ledger?history=payroll")
+
+            assert '/statement?list=customer' in desktop and '/statement?list=supplier' in desktop
+            assert ('/banks?action=deposit' in desktop) == (role != "viewer")
+            assert ('/cash-safe?action=withdrawal' in desktop) == (role != "viewer")
+            assert ('href="/sale"' in desktop) == (role != "viewer")
+            assert 'data-section="users"' not in desktop and 'href="/payroll"' not in desktop
+
+            main_nav=home.split('aria-label="Main navigation">',1)[1].split('</nav>',1)[0]
+            direct, more = main_nav.split('<details class="nav-more"',1)
+            assert all(f'href="/{slug}"' in direct for slug in ("dashboard","accounts","banks","cash-safe"))
+            assert all(f'href="/{slug}"' in direct and f'href="/{slug}"' in more for slug in ('services','staff-salaries','reports'))
+            assert 'href="/statement"' in more
+            assert ('href="/new"' in more) == (role != "viewer")
+            assert 'href="/settings"' not in more
+
             call("/branches/2",status=404)
+            call("/banks?branch=2",status=404)
+            call("/services?branch=2",status=404)
+            services = call("/services")
+            taskhub = services.split('<main id="workspace"',1)[1]
+            assert ('href="/sale"' in taskhub and 'href="/refund"' in taskhub) == (role != "viewer")
+            assert 'href="/statement?list=customer"' in taskhub and 'href="/ledger"' in taskhub
+            assert "Chart of accounts" in call("/accounts") and "Daily journal" in call("/accounts")
+            assert "Account balances" in call("/reports")
+
+            banks = call("/banks")
+            assert 'account=cash:1' in banks and 'account=cash:2' not in banks
+            if role == "viewer":
+                assert 'href="/transfer?destination=1"' not in call("/banks?action=deposit")
+                assert "/banks?action=deposit" not in banks and 'href="/cash-safe?action=deposit#add-cash"' not in home
+                assert "Payroll and staff settings are available to administrators." in call("/staff-salaries")
+            else:
+                bank_in=call("/banks?action=deposit")
+                assert "<details open>" in bank_in and '/transfer?destination=1' in bank_in and '/transfer?cash=1' not in bank_in
+                bank_out=call("/banks?action=withdrawal")
+                assert "<details open>" in bank_out and '/transfer?cash=1' in bank_out and '/transfer?destination=1' not in bank_out
+                assert '/statement?account=cash:1' in call("/banks?action=statement")
+                assert "Bank deposit" in banks and "Bank withdrawal" in banks and "Record an owner contribution" not in banks
+                for url, name, value in [("/transfer?destination=1","destination",1),("/transfer?cash=1","cash",1),("/transfer?destination=2","destination",2),("/receipt?cash=2","cash",2),("/supplier-payment?cash=1","cash",1),("/fee?cash=2","cash",2)]:
+                    html = call(url)
+                    picker = re.search(r'<select name="'+name+r'"[^>]*>(.*?)</select>',html,re.S)[1]
+                    assert re.search(r'<option value="'+str(value)+r'"[^>]*selected',picker), url
+                assert 'href="/cash-safe?action=deposit#add-cash"' in home
+            assert "Account statement" in call("/statement?account=cash:1")
+            assert "Account statement" in call("/statement?account=cash:2")
+            bank_statement = call("/statement?account=cash:1&list=bank")
+            bank_picker = bank_statement.split('id="statement-account"',1)[1].split('</select>',1)[0]
+            assert 'value="cash:1"' in bank_picker and 'value="cash:2"' not in bank_picker and 'value="sales"' not in bank_picker
+            assert 'name="list" value="bank"' in bank_statement and 'list=bank' in bank_statement.split("Download PDF",1)[0]
+            safe_picker = call("/statement?list=safe").split('id="statement-account"',1)[1].split('</select>',1)[0]
+            assert 'value="cash:2"' in safe_picker and 'value="cash:1"' not in safe_picker
+            call("/statement?account=cash:2&list=bank",status=404)
+            revenue_picker = call("/statement?list=revenue").split('id="statement-account"',1)[1].split('</select>',1)[0]
+            assert 'value="sales"' in revenue_picker and 'value="expense"' not in revenue_picker
+            focused_report = call("/reports?focus=sheet&show[]=profit")
+            assert '<h2 id="report-sheet">' in focused_report and '<h2 id="report-profit">' not in focused_report
+            assert 'name="focus" value="sheet"' in focused_report and 'report-kpis' not in focused_report
+            if role != "viewer":
+                scoped_form=call("/transfer?destination=1&desk=bank&desk_field=destination")
+                source=scoped_form.split('name="cash"',1)[1].split('</select>',1)[0]
+                destination=scoped_form.split('name="destination"',1)[1].split('</select>',1)[0]
+                assert 'value="2"' in source and 'value="2"' not in destination and 'value="1"' in destination
+
+
             page = call("/branches/1")
             form = {"source":"1","destination":"2","amount":"40.05","_token":field(page,"_token")}
             if role == "viewer":
@@ -116,6 +190,32 @@ with tempfile.TemporaryDirectory() as temp:
         control = call("/settings")
         token = field(control,"_token")
         assert "Admin control panel" in control
+        desk=control.split('aria-label="Desktop navigation">',1)[1].split('</nav>',1)[0]
+        assert re.findall(r'data-section="([^"]+)"', desk)[-3:] == ["staff","users","control"]
+        assert 'href="/payroll"' in desk and 'setup=user' in desk
+
+        assert 'href="/settings"' in control and 'href="/settings/activity"' in control
+        assert 'href="/settings?category=Company%20and%20accounting%20settings"' in control
+        assert 'nav-entry" data-mobile-current' in call("/reports")
+
+        assert "Record an owner contribution" in call("/banks")
+        assert "Record an owner withdrawal" in call("/banks")
+        assert "Pay a salary" in call("/staff-salaries") and "Employee salary terms" in call("/staff-salaries")
+        for group, account in [("Assets","cash:1"),("Expenses","service_cost"),("Revenue","sales"),("Equity","equity")]:
+            chart = call("/accounts?category="+group)
+            assert f'<h2>{group}</h2>' in chart and f'account={account}' in chart
+        assert "<h2>Liabilities</h2>" in call("/accounts?category=Liabilities")
+        assert re.search(r'href="/accounts"\s+aria-current="page"',chart)
+        arabic_banks = call("/banks?lang=ar")
+        assert 'lang="ar" dir="rtl"' in arabic_banks and 'إيداع بنكي' in arabic_banks
+        assert 'استلام النقد' in call("/cash-safe") and 'صرف النقد' in call("/cash-safe")
+        assert 'إضافة نقد' in call("/dashboard")
+        assert 'الدليل المحاسبي' in call("/accounts") and 'قيود اليومية' in call("/accounts")
+        assert 'فاتورة مبيعات جديدة' in call("/services")
+
+        call("/dashboard?lang=en")
+        assert conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]==0
+
         assert "Who saved, edited, deleted" not in control and "Leave register" not in control
         for category, label in [("Company and accounting settings","Who saved, edited, deleted"),("Staff and permissions","Leave register")]:
             assert label in call("/settings?"+parse.urlencode({"category":category}))
@@ -155,7 +255,31 @@ with tempfile.TemporaryDirectory() as temp:
         data = {"_token":token,"request_key":field(post,"request_key"),"day":"2026-01-01","kind":"sale",
                 "reference":"Test sale","passenger":"Test passenger","customer":1,"amount":"15.25","currency":"USD","mode":"preview"}
         assert "Enter the passenger name." in call("/new",{**data,"passenger":""})
-        assert "Confirm posting" in call("/new",data)
+        review=call("/new",data)
+        assert "Confirm posting" in review and 'class="card entry-review"' in review
+        sale_page=call("/sale")
+        assert "Fields marked with an asterisk are required." in sale_page and 'class="form-summary"' in sale_page
+        assert 'name="mode" value="save"' in sale_page and 'name="mode" value="preview"' in sale_page
+        assert '<details class="form-section focus-disclosure optional-notes">' in sale_page
+        assert 'class="entry-heading"' in sale_page and 'with-summary entry-form' in sale_page
+        pricing = sale_page.split('<details class="entry-options">',1)[1].split('</details>',1)[0]
+        assert "Pricing details and reference" in pricing
+        assert all(f'name="{name}"' in pricing for name in ('reference','service_fee','system_price','supplier_fee','commission'))
+        assert ' required' not in pricing and 'name="cost"' not in pricing
+        reopened = call("/new",{**data,"mode":"edit","service_fee":"3%"})
+        assert '<details class="entry-options" open>' in reopened and 'value="3%"' in reopened
+        for path in ('/receipt','/transfer','/payroll','/fee'):
+            assert 'with-summary entry-form' in call(path)
+        reverse_page=call("/reverse")
+        assert '<input name="note" required' in reverse_page and 'optional-notes' not in reverse_page
+        selected_statement=call("/statement?account=cash:1&list=bank")
+        assert '<details class="focus-disclosure statement-filters">' in selected_statement
+        assert "Downloads and options" in selected_statement and 'download=csv' in selected_statement
+        assert 'name="period" value="all"' in call("/reports")
+
+        assert 'name="branch" value="2"' in call("/statement?branch=2")
+        assert 'name="branch" value="2"' in call("/reports?branch=2")
+
         assert "Test sale" in call("/new",{**data,"mode":"edit"})
         assert conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]==0
         data["mode"]="confirm"
@@ -171,6 +295,15 @@ with tempfile.TemporaryDirectory() as temp:
                            reference="Office test",mode="confirm",kind=kind)
             call("/new",dict(payload,**values))
         entry("receipt",cash="1",customer="1",amount="5")
+        bank_in=call("/ledger?history=bank-in")
+        assert re.search(r'href="/d/2\?back=',bank_in) and 'value="bank-in" selected' in bank_in
+        assert "Client A" in bank_in.split('<table class="journal">',1)[1]  # Both sides of the entry are retained.
+        assert 'href="/d/2?' not in call("/ledger?history=safe-out")
+        sales_only=call("/ledger?history=sales")
+        assert 'href="/d/1?' in sales_only and 'href="/d/2?' not in sales_only
+        assert "D-2" in call("/export?history=bank-in") and "D-2" not in call("/export?history=safe-out")
+        assert 'href="/dashboard?branch=2"' in call("/reports?branch=2")
+
         # Matching is retired: the endpoint is gone, and deleting a document removes any old allocation on it.
         call("/matches",dict(_token=token),404)
         conn.execute("INSERT INTO matches(branch_id,account,debit_doc,credit_doc,amount_minor,user_id,request_key,debit_base,credit_base) VALUES (1,'customer:1',1,2,500,2,?,500,500)",(str(uuid.uuid4()),))
@@ -215,6 +348,14 @@ with tempfile.TemporaryDirectory() as temp:
         assert ">Details<" in customer_copy and 'name="pnr"' in call("/sale")
         balances=call("/statement")
         assert "Net owed to us" in balances and re.search(r'href="/statement\?account=customer(?:%3A|:)1[^"]*"><span class="initials"[^>]*>[^<]*</span><span class="who">Client A',balances)
+        only_clients=call("/statement?list=customer").split('<div class="statement-balances">',1)[1]
+        assert "Net owed to us" in only_clients and "Cash on hand" not in only_clients and "Net we owe" not in only_clients
+        empty_supplier=call("/statement?list=supplier")
+        assert "Supplier balances" in empty_supplier and "Net owed to us" not in empty_supplier
+        supplier_options=empty_supplier.split('id="statement-account"',1)[1].split('</select>',1)[0]
+        assert 'value="customer:1"' not in supplier_options and 'value="supplier:' in supplier_options
+
+
         receipt=call("/receipt?customer=1&back=/statement?account=customer:1")
         assert re.search(r'<option value="1"[^>]*selected>Client A',receipt) and 'name="back" value="/statement?account=customer:1"' in receipt
         call(statement_url,dict(_token=token,external="580",side="Dr"),403)
@@ -301,9 +442,12 @@ with tempfile.TemporaryDirectory() as temp:
         print("PASS allocations, cancellations, management report, recovered sale, registrations, workbook and document numbering")
         ar = call("/dashboard?lang=ar")
         assert 'lang="ar" dir="rtl"' in ar and 'تسجيل عملية بيع' in ar
+        assert 'العمليات اليومية' in ar and 'الحقول المعلّمة بنجمة مطلوبة.' in call("/sale")
+        assert all(label in ar for label in ("الرئيسية","المزيد","البنوك","الخزينة"))
+
         assert 'تحصيل دفعة من عميل' in call("/dashboard")
         form_ar = call("/sale")
-        assert 'سعر البيع' in form_ar and 'name="kind" value="sale"' in form_ar
+        assert 'تفاصيل التسعير والمرجع' in form_ar and 'سعر البيع' in form_ar and 'name="kind" value="sale"' in form_ar
         assert 'لوحة الإدارة' in call("/settings")
         assert 'القيمة' in call("/reports")
         assert 'lang="en" dir="ltr"' in call("/?lang=en")
@@ -457,6 +601,33 @@ with tempfile.TemporaryDirectory() as temp:
         client = admin
         assert "Overdraws bank or safe" in call("/")
         print("PASS overdrafts need approval from staff and warn administrators")
+        original_docs=conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]
+        def quick(url,**values):
+            page=call(url)
+            assert 'name="action" value="quick-add"' in page
+            return call("/settings",dict(_token=field(page,"_token"),action="quick-add",**values))
+        new_client = quick("/statement?list=customer",branch=1,quick_page="statement",quick_scope="customer",kind="customer",
+                           name="Quick sample client",currency="USD",**{"from":"2026-01-01","to":"2026-01-31"})
+        assert "Saved." in new_client and "Quick sample client" in new_client and 'name="list" value="customer"' in new_client
+        assert 'value="2026-01-01"' in new_client and "Opening balance" in new_client
+        new_bank = quick("/banks?branch=2&action=deposit",branch=2,quick_page="banks",quick_view="deposit",kind="bank",
+                         name="Quick sample bank",currency="USD")
+        assert "Saved." in new_bank and "Quick sample bank" in new_bank and "<details open>" in new_bank
+        assert conn.execute("SELECT branch_id,kind,currency FROM cash_accounts WHERE name='Quick sample bank'").fetchone()==(2,"bank","USD")
+        assert "Quick sample bank" not in call("/banks")
+        assert "Saved." in quick("/cash-safe",branch=1,quick_page="cash-safe",kind="safe",name="Quick sample safe",currency="USD")
+        assert "Saved." in quick("/services",branch=1,quick_page="services",kind="service",name="Quick sample service")
+        assert "Saved." in quick("/staff-salaries",branch=1,quick_page="staff-salaries",kind="employee",name="Quick sample employee",currency="USD")
+        assert 'name="action" value="quick-add"' not in call("/statement?list=expenses")
+        assert conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]==original_docs
+        assert conn.execute("SELECT count(*) FROM audit_events WHERE detail LIKE '%Quick sample%'").fetchone()[0]>=5
+        client=seller
+        page=call("/statement?list=customer")
+        assert 'name="action" value="quick-add"' not in page
+        call("/settings",dict(_token=field(page,"_token"),action="quick-add",branch=1,quick_page="statement",quick_scope="customer",kind="customer",name="Not saved",currency="USD"),403)
+        client=admin
+        print("PASS contextual Quick Add, statement/date return, branch, audit and role restrictions")
+
         client = request.build_opener(request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         page = call("/login")
         for _ in range(8):

@@ -1,0 +1,99 @@
+{% extends 'layout.html.twig' %}
+{% set title={'accounts':'Accounts','banks':'Banks','cash-safe':'Cash Safe','staff-salaries':'Staff & Salaries','services':'Services'}[section] %}
+{% macro task(branch,code,label,params={}) %}
+<a href="{{ path('task',{branch:branch,task:code}|merge(params)) }}">{{ label|ui }}</a>
+{% endmacro %}
+{% set workspaceGuides={
+'accounts':['list','Choose a category or open a statement.'],
+'banks':['cash','Choose a bank or start with the action you need.'],
+'cash-safe':['payroll','Choose a safe or start with cash in, cash out or a statement.'],
+'staff-salaries':['user','Manage salaries, advances and leave using existing permissions.'],
+'services':['sale','Record a sale or refund, or find an existing entry.'],
+} %}
+{% block page_icon %}<span class="workspace-icon no-print" aria-hidden="true">{{ icon(workspaceGuides[section][0]) }}</span>{% endblock %}
+{% block page_intro %}<p class="page-intro no-print">{{ workspaceGuides[section][1]|ui }}</p>{% endblock %}
+{% block content %}
+{% import _self as links %}
+{% set here=app.request.pathInfo~(app.request.queryString?'?'~app.request.queryString:'') %}
+{% if section=='accounts' %}
+{{ include('quick_add.html.twig',{quickPage:section,quickScope:category|lower}) }}
+<nav class="page-links" aria-label="{{ 'Account shortcuts'|ui }}">
+<a href="#chart-of-accounts">{{ icon('list') }} {{ 'Chart of accounts'|ui }}</a>
+<a href="{{ path('office',{branch:branch,section:'ledger'}) }}">{{ icon('statement') }} {{ 'Daily journal'|ui }}</a>
+<a href="{{ path('office',{branch:branch,section:'statement',list:category|lower}) }}">{{ icon('search') }} {{ 'Account statement'|ui }}</a>
+</nav>
+
+<nav class="tabs" aria-label="{{ 'Account categories'|ui }}">
+{% for name in chart|keys %}<a href="{{ path('work_area',{branch:branch,section:'accounts',category:name}) }}" {% if category==name %}aria-current="page"{% endif %}>{{ name|ui }}</a>{% endfor %}
+</nav>
+<section class="card work-directory" id="chart-of-accounts"><h2>{{ category|ui }}</h2>
+{% if category in ['Assets','Liabilities'] %}<p>{{ 'Customer and supplier accounts may appear under both headings. Their balance determines how they are reported.'|ui }}</p>{% endif %}
+{% for key,a in directory %}
+<a class="work-account" href="{{ path('office',{branch:branch,section:'statement',account:key,list:category|lower}) }}"><span>{{ a.name }}</span><bdi>{{ a.currency }}</bdi></a>
+{% else %}<p>{{ 'No accounts in this section yet.'|ui }}</p>{% endfor %}
+</section>
+{% elseif section=='services' %}
+{{ include('quick_add.html.twig',{quickPage:section}) }}
+<div class="task-links">
+{% if info.role!='viewer' %}
+{% for task,label in {'sale':'New sales invoice','reissue':'Record a ticket reissue','refund':'Issue a customer credit','customer-refund':'Pay a customer refund'} %}
+{{ links.task(branch,task,label) }}
+{% endfor %}
+{% endif %}
+<a href="{{ path('office',{branch:branch,section:'statement',list:'customer'}) }}">{{ 'Account statement'|ui }}</a>
+<a href="{{ path('office',{branch:branch,section:'ledger'}) }}">{{ 'Daily journal'|ui }}</a>
+</div>
+{% elseif section=='staff-salaries' %}
+{{ include('quick_add.html.twig',{quickPage:section}) }}
+{% if info.role=='admin' %}
+<div class="task-links">
+{% for task,label in {'payroll':'Record salary owed','salary-payment':'Pay a salary','advance':'Give a staff advance','recovery':'Deduct an advance from salary'} %}
+{{ links.task(branch,task,label) }}
+{% endfor %}
+<a href="{{ path('control',{category:'Staff and permissions'}) }}">{{ 'Staff and permissions'|ui }}</a>
+<a href="{{ path('control',{setup:'user',branch:info.workspace_id}) }}">{{ 'Create staff login'|ui }}</a>
+<a href="{{ path('control',{setup:'salary terms'}) }}">{{ 'Employee salary terms'|ui }}</a>
+<a href="{{ path('control',{setup:'leave'}) }}">{{ 'Record staff leave'|ui }}</a>
+</div>
+{% else %}<p>{{ 'Payroll and staff settings are available to administrators.'|ui }}</p>{% endif %}
+{% else %}
+{% set safe=section=='cash-safe' %}
+{% set desk=safe?'safe':'bank' %}
+{% set cashParams={desk:desk,desk_field:'cash',back:here} %}
+{% set toParams={desk:desk,desk_field:'destination',back:here} %}
+{% set operations={'all':'All accounts','deposit':safe?'Cash receipt':'Bank deposit','withdrawal':safe?'Cash payment':'Bank withdrawal','statement':'Account statement'} %}
+{% set active=app.request.query.get('action','all') %}
+{% if info.role=='viewer' %}{% set operations={'all':'All accounts','statement':'Account statement'} %}{% endif %}
+{% if active not in operations|keys %}{% set active='all' %}{% endif %}
+{{ include('quick_add.html.twig',{quickPage:section,quickView:active}) }}
+<nav class="tabs" aria-label="{{ 'Available actions'|ui }}">
+{% for key,label in operations %}<a href="{{ path('work_area',{branch:branch,section:section}|merge(key=='all'?{}:{action:key})) }}" {% if key==active %}aria-current="page"{% endif %}>{{ label|ui }}</a>{% endfor %}
+</nav>
+{% if safe and info.role!='viewer' and active in ['all','deposit'] %}<p id="add-cash">{{ 'Choose a safe, then choose where the money came from.'|ui }}</p>{% endif %}
+<div class="work-list">
+{% for a in directory %}
+<section class="card work-directory"><div class="work-card-head"><span class="workspace-icon">{{ icon(safe?'payroll':'cash') }}</span><h2>{{ a.name }}</h2><bdi class="work-currency">{{ a.currency }}</bdi></div>
+{% if active in ['all','statement'] %}<a class="work-statement" href="{{ path('office',{branch:branch,section:'statement',account:'cash:'~a.id,list:desk}) }}">{{ icon('statement') }} {{ 'Account statement'|ui }}</a>{% endif %}
+{% if info.role!='viewer' and active in ['all','deposit'] %}
+<details{{ active=='deposit'?' open' }}><summary>{{ operations.deposit|ui }}</summary>
+<div class="work-actions">
+{{ links.task(branch,'transfer','Transfer in from another bank or safe',{destination:a.id}|merge(toParams)) }}
+{{ links.task(branch,'receipt','Receive a customer payment',{cash:a.id}|merge(cashParams)) }}
+{% if info.role=='admin' %}{{ links.task(branch,'deposit','Record an owner contribution',{cash:a.id}|merge(cashParams)) }}{% endif %}
+</div></details>
+{% endif %}
+{% if info.role!='viewer' and active in ['all','withdrawal'] %}
+<details{{ active=='withdrawal'?' open' }}><summary>{{ operations.withdrawal|ui }}</summary>
+<div class="work-actions">
+{{ links.task(branch,'transfer','Transfer out to another bank or safe',{cash:a.id}|merge(cashParams)) }}
+{{ links.task(branch,'supplier-payment','Pay a supplier',{cash:a.id}|merge(cashParams)) }}
+{{ links.task(branch,'fee','Record a fee or expense',{cash:a.id}|merge(cashParams)) }}
+{% if info.role=='admin' %}{{ links.task(branch,'withdrawal','Record an owner withdrawal',{cash:a.id}|merge(cashParams)) }}{% endif %}
+</div></details>
+{% endif %}
+</section>
+{% else %}<p>{{ 'No accounts in this section yet.'|ui }}</p>{% endfor %}
+</div>
+
+{% endif %}
+{% endblock %}

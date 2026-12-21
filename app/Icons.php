@@ -46,6 +46,8 @@ final class Icons extends AbstractExtension
         'cash' => 'M3 21h18M5 21V10M19 21V10M9 21v-7M15 21v-7M2 10l10-7 10 7Z',
         'supplier' => 'M1 3h15v13H1zM16 8h4l3 3v5h-7M5.5 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M18.5 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5',
         'import' => 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v15',
+        'home' => 'M3 10l9-7 9 7v10H3zM9 20v-6h6v6',
+        'more' => 'M5 12h.01M12 12h.01M19 12h.01',
         // Actions.
         'save' => 'M20 6 9 17l-5-5',
         'check' => 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6',

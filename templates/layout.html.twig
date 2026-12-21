@@ -5,32 +5,92 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#85144b">
 <title>{{ title|ui }} · {{ 'Midnight Travel Accounting'|ui }}</title>
-<link rel="stylesheet" href="{{ app.request.basePath }}/assets/accounting.css?v=48">
+<link rel="stylesheet" href="{{ app.request.basePath }}/assets/accounting.css?v=58">
 <link rel="icon" href="{{ app.request.basePath }}/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="{{ app.request.basePath }}/assets/favicon.png"><link rel="apple-touch-icon" href="{{ app.request.basePath }}/assets/apple-touch-icon.png">
 <script>try{if(localStorage.getItem('theme')!=='dark')document.documentElement.dataset.theme='light'}catch(e){}</script>
 </head>
 <body class="{{ app.user ? 'staff' : 'guest' }}">
 <a class="skip" href="#workspace">{{ 'Skip to content'|ui }}</a>
-{% set areas={'home':'Dashboard'} %}
-{% if app.user and is_granted('ROLE_ADMIN') %}{% set areas=areas|merge({'control':'Admin control panel','activity':'Activity log'}) %}{% endif %}
-{% if app.user %}{% set navigation %}
-<nav class="primary" aria-label="{{ 'Main navigation'|ui }}">{% for route,label in areas %}
-<a href="{{ path(route) }}" {% if app.request.attributes.get('_route')==route or (route=='home' and section|default('')=='dashboard') %}aria-current="page"{% endif %}>{{ label|ui }}</a>
-{% endfor %}</nav>
-{% if (branch is defined and info is defined) or is_granted('ROLE_ADMIN') %}{% set nav_branch=info is defined ? branch : 0 %}
-<nav class="primary branch-nav" aria-label="{{ 'Main navigation'|ui }}">
-<a href="{{ path('office',{branch:nav_branch,section:'statement'}) }}" {% if app.request.query.get('view')=='statement' %}aria-current="page"{% endif %}>{{ 'Account statements'|ui }}</a>
-{% for page,label in {'post':'Record transaction','report':'General ledger','statements':'Management reports'} %}
-{% if page!='post' or (info.role ?? 'admin')!='viewer' %}<a href="{{ path('office',{branch:nav_branch,section:{'post':'new','report':'ledger','statements':'reports'}[page]}) }}" {% if app.request.attributes.get('section')==page and app.request.query.get('view')!='statement' %}aria-current="page"{% endif %}>{{ label|ui }}</a>{% endif %}
-{% endfor %}</nav>
-{% endif %}
-<form class="logout" action="{{ path('logout') }}" method="post">{{ include('csrf.html.twig') }}<button>{{ 'Sign out'|ui }}</button></form>
-{% endset %}
+{% if app.user %}
+{% set route=app.request.attributes.get('_route') %}
+{% set routeSection=app.request.attributes.get('section') %}
+{% set hasWorkspace=(branch is defined and info is defined) or is_granted('ROLE_ADMIN') %}
+{% set navBranch=hasWorkspace and info is defined ? branch : 0 %}
+{% set admin=is_granted('ROLE_ADMIN') %}
+{% set statementView=route=='office' and app.request.query.get('view')=='statement' %}
+{% set mobileSubmenuActive=(route=='work_area' and routeSection in ['staff-salaries','services']) or routeSection=='statements' %}
+{% set submenuActive=
+    ((route in ['office','task']) and routeSection not in ['dashboard','statements']) or route in ['control','activity','migration'] %}
 <aside class="sidebar">
-<a class="brand" href="{{ path('home') }}"><img src="{{ app.request.basePath }}/assets/midnight-travel.png" width="600" height="176" alt="Midnight Travel"><span>{{ 'Accounting'|ui }}</span></a>
-<div class="desktop-nav">{{ navigation }}</div>
-<details class="mobile-nav"><summary>{{ 'Main menu'|ui }}</summary>{{ navigation }}</details>
-</aside>{% endif %}
+<div class="tabos-masthead">
+<a class="tabos-topbrand" href="{{ path('home') }}"><img src="{{ app.request.basePath }}/assets/midnight-travel.png" width="600" height="176" alt="Midnight Travel"><span>{{ 'Accounting'|ui }}</span></a>
+<div class="tabos-mast-actions">
+
+<form class="logout" action="{{ path('logout') }}" method="post">{{ include('csrf.html.twig') }}<button>{{ 'Sign out'|ui }}</button></form>
+</div>
+</div>
+{{ include('desktop_navigation.html.twig') }}
+<nav class="compact-nav{{ hasWorkspace?'':' compact-nav-basic' }}" aria-label="{{ 'Main navigation'|ui }}">
+<a class="nav-entry" href="{{ hasWorkspace ? path('office',{branch:navBranch,section:'dashboard'}) : path('home') }}" {% if route=='home' or routeSection=='dashboard' %}aria-current="page"{% endif %}>{{ icon('home') }}<span>{{ 'Dashboard'|ui }}</span></a>
+{% if hasWorkspace %}
+{% for area,item in {'services':['Services','sale'],'accounts':['Accounts','list'],'cash-safe':['Cash Safe','payroll'],'banks':['Banks','cash'],'staff-salaries':['Staff & Salaries','user']} %}
+<a class="nav-entry{{ area in ['services','staff-salaries']?' nav-desktop-only' }}" href="{{ path('work_area',{branch:navBranch,section:area}) }}" {% if route=='work_area' and routeSection==area %}aria-current="page"{% endif %}>{{ icon(item[1]) }}<span>{{ item[0]|ui }}</span></a>
+{% endfor %}
+<a class="nav-entry nav-desktop-only" href="{{ path('office',{branch:navBranch,section:'reports'}) }}" {% if routeSection=='statements' %}aria-current="page"{% endif %}>{{ icon('chart') }}<span>{{ 'Reports'|ui }}</span></a>
+{% endif %}
+<details class="nav-more" id="staff-nav-more">
+<summary class="nav-entry"{{ submenuActive?' data-current' }}{{ mobileSubmenuActive?' data-mobile-current' }}>{{ icon('more') }}<span>{{ 'More'|ui }}</span></summary>
+<div class="nav-options">
+{% if hasWorkspace %}
+<a class="nav-entry nav-mobile-only" href="{{ path('work_area',{branch:navBranch,section:'services'}) }}" {% if route=='work_area' and routeSection=='services' %}aria-current="page"{% endif %}>{{ icon('sale') }}<span>{{ 'Services'|ui }}</span></a>
+{% if (info.role ?? 'admin')!='viewer' %}<a class="nav-entry" href="{{ path('office',{branch:navBranch,section:'new'}) }}" {% if routeSection=='post' %}aria-current="page"{% endif %}>{{ icon('plus') }}<span>{{ 'Record transaction'|ui }}</span></a>{% endif %}
+<a class="nav-entry" href="{{ path('office',{branch:navBranch,section:'statement'}) }}" {% if statementView %}aria-current="page"{% endif %}>{{ icon('statement') }}<span>{{ 'Account statements'|ui }}</span></a>
+<a class="nav-entry" href="{{ path('office',{branch:navBranch,section:'ledger'}) }}" {% if routeSection=='report' and not statementView %}aria-current="page"{% endif %}>{{ icon('list') }}<span>{{ 'General ledger'|ui }}</span></a>
+<a class="nav-entry nav-mobile-only" href="{{ path('office',{branch:navBranch,section:'reports'}) }}" {% if routeSection=='statements' %}aria-current="page"{% endif %}>{{ icon('chart') }}<span>{{ 'Management reports'|ui }}</span></a>
+<a class="nav-entry nav-mobile-only" href="{{ path('work_area',{branch:navBranch,section:'staff-salaries'}) }}" {% if route=='work_area' and routeSection=='staff-salaries' %}aria-current="page"{% endif %}>{{ icon('user') }}<span>{{ 'Staff & Salaries'|ui }}</span></a>
+{% endif %}
+{% if admin %}<div class="nav-admin">
+<a class="nav-entry" href="{{ path('control') }}" {% if route=='control' and app.request.query.get('category')!='Company and accounting settings' %}aria-current="page"{% endif %}>{{ icon('lock') }}<span>{{ 'Administration'|ui }}</span></a>
+<a class="nav-entry" href="{{ path('control',{category:'Company and accounting settings'}) }}" {% if route=='control' and app.request.query.get('category')=='Company and accounting settings' %}aria-current="page"{% endif %}>{{ icon('settings') }}<span>{{ 'Settings'|ui }}</span></a>
+<a class="nav-entry" href="{{ path('activity') }}" {% if route=='activity' %}aria-current="page"{% endif %}>{{ icon('check') }}<span>{{ 'Activity log'|ui }}</span></a>
+</div>{% endif %}
+<form class="logout" action="{{ path('logout') }}" method="post">{{ include('csrf.html.twig') }}<button>{{ 'Sign out'|ui }}</button></form>
+</div>
+</details>
+</nav>
+</aside>
+<script>
+(()=>{
+const mobile=document.getElementById('staff-nav-more');
+const header=mobile.closest('.sidebar');
+if(window.ResizeObserver)new ResizeObserver(()=>document.documentElement.style.setProperty('--workspace-menu-height',header.offsetHeight+'px')).observe(header);
+const desktop=document.querySelector('.tabos-nav');
+const menus=[...desktop.querySelectorAll('details')];
+const close=m=>{m.open=false;delete m.dataset.pinned;m.querySelectorAll('details[open]').forEach(close);};
+const open=m=>{[...m.parentElement.children].filter(d=>d!==m&&d.matches('details[open]')).forEach(close);m.open=true;};
+for(const m of menus){
+  const trigger=m.querySelector('summary');
+  m.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')open(m);});
+  m.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!m.dataset.pinned&&!m.contains(document.activeElement))close(m);});
+  trigger.addEventListener('click',e=>{
+    e.preventDefault();
+    if(m.open&&(m.dataset.pinned||e.detail===0)){close(m);return;}
+    open(m);m.dataset.pinned='1';
+  });
+}
+document.addEventListener('click',e=>{
+  if(mobile.open&&!mobile.contains(e.target))mobile.open=false;
+  if(!desktop.contains(e.target))menus.filter(m=>m.open).forEach(close);
+});
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return;
+  if(mobile.open){mobile.open=false;mobile.querySelector('summary').focus();return;}
+  const active=document.activeElement.closest('.tabos-nav details[open]')||menus.find(m=>m.open);
+  if(active){close(active);active.querySelector('summary').focus();}
+});
+})();
+</script>
+{% endif %}
 <div class="shell">
 <header class="topbar">{% if app.user %}<strong>{{ 'Accounting system'|ui }}</strong>{% endif %}
 {% if app.user %}<button type="button" class="theme-toggle" aria-pressed="false" title="{{ 'Light sidebar'|ui }}" aria-label="{{ 'Light sidebar'|ui }}" onclick="var h=document.documentElement,l=h.dataset.theme!=='light';if(l)h.dataset.theme='light';else delete h.dataset.theme;this.setAttribute('aria-pressed',l);try{localStorage.setItem('theme',l?'light':'dark')}catch(e){}"></button>
@@ -42,7 +102,12 @@
 <main id="workspace" class="frame">
 {% if app.user %}<div class="document-brand print-only print-head"><img src="{{ app.request.basePath }}/assets/midnight-travel.png" alt="Midnight Travel"><div><strong><span lang="ar" dir="rtl">وكالة ميد نايت للسفر و السياحة</span></strong>{% if profile.address|default('') %}<div>{{ profile.address }}</div>{% endif %}{% if profile.contact|default('') %}<div>{{ profile.contact }}</div>{% endif %}</div></div>{% endif %}
 {% if not app.user %}<img class="login-logo" src="{{ app.request.basePath }}/assets/midnight-travel.png" alt="Midnight Travel">{% endif %}
-<div class="page-heading"><h1>{{ title|ui }}</h1>{% block print_meta %}{% endblock %}</div>
+<div class="page-heading">
+{% block page_icon %}{% endblock %}
+<div class="page-heading-text"><h1>{{ title|ui }}</h1>{% block page_intro %}{% endblock %}</div>
+{% block page_context %}{% endblock %}
+{% block print_meta %}{% endblock %}
+</div>
 {% for error in app.flashes('error') %}<p role="alert">{{ error|ui }}</p>{% endfor %}
 {% for message in app.flashes('message') %}<p role="status">{{ message|ui }}</p>{% endfor %}
 {% block content %}{% endblock %}

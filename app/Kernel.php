@@ -87,6 +87,8 @@ final class Kernel extends BaseKernel
         $routes->add('migration','/settings/import')->controller([OfficeController::class,'migration'])->methods(['GET','POST']);
         $routes->add('activity','/settings/activity')->controller([OfficeController::class,'activity'])->methods(['GET']);
         $routes->add('control','/settings')->controller([OfficeController::class,'control'])->methods(['GET','POST']);
+        $routes->add('work_area','/{section}')->controller([OfficeController::class,'office'])->defaults(['branch'=>0])
+            ->requirements(['section'=>'accounts|banks|cash-safe|staff-salaries|services'])->methods(['GET']);
         $routes->add('office','/{section}/{doc}')->controller([OfficeController::class,'office'])->defaults(['branch'=>0,'doc'=>''])
             ->requirements(['section'=>'dashboard|new|edit|d|ledger|statement|reports|export|workbook','doc'=>'\d*'])->methods(['GET','POST']);
         $routes->add('task','/{task}')->controller([OfficeController::class,'office'])->defaults(['branch'=>0,'section'=>'new'])

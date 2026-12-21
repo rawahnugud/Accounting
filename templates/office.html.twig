@@ -9,13 +9,32 @@
 {% set kind=f.kind|default(app.request.query.get('task','')) %}
 {% set chosen=tasks[kind]|default('') %}
 {% set title=section=='dashboard'?'Dashboard':(section=='post'?(preview?'Review transaction':(chosen?:'Choose a task')):(doc?((types[doc.kind]|default(doc.kind))|ui)~' '~(doc.label ?: 'D-'~doc.id):'General ledger')) %}
+{% block page_icon %}{% if section=='dashboard' %}<span class="workspace-icon no-print" aria-hidden="true">{{ icon('home') }}</span>{% endif %}{% endblock %}
+{% block page_context %}{% if section=='dashboard' %}<p class="context dashboard-context no-print">{{ info.company }} <span>{{ info.view }}</span></p>{% endif %}{% endblock %}
 {% block print_meta %}{% if doc %}<dl class="print-only print-meta"><dt>{{ 'Date'|ui }}</dt><dd><bdi>{{ doc.day }}</bdi></dd><dt>{{ 'Recorded by'|ui }}</dt><dd>{{ doc.staff }}</dd>{% if doc.voided %}<dt>{{ 'Status'|ui }}</dt><dd class="deleted">{{ 'Deleted'|ui }}</dd>{% endif %}</dl>{% endif %}{% endblock %}
 {% block content %}
 {% set here=app.request.pathInfo~(app.request.queryString?'?'~app.request.queryString:'') %}
-{% if not doc %}<p class="context">{{ info.company }} <span>{{ info.view }}</span></p>{% endif %}
+{% if not doc and section!='dashboard' %}<p class="context">{{ info.company }} <span>{{ info.view }}</span></p>{% endif %}
 {% if section=='dashboard' %}
 
-<div class="task-links daily">{% if info.role!='viewer' %}{% for k in ['sale','receipt','supplier_payment','balance_transfer'] %}<a href="{{ path('task',{branch:branch,task:k|replace({'_':'-'})}) }}">{{ icon(k) }}{{ (tasks[k])|ui }}</a>{% endfor %}{% endif %}<a href="{{ path('office',{branch:branch,section:'statement'}) }}">{{ icon('search') }}{{ 'Find a statement'|ui }}</a></div>
+<section class="daily-work no-print" aria-labelledby="daily-work-title">
+<h2 id="daily-work-title">{{ 'Daily operations'|ui }}</h2>
+<div class="task-links daily">
+{% if info.role!='viewer' %}
+{% for k in ['sale','receipt'] %}<a href="{{ path('task',{branch:branch,task:k|replace({'_':'-'})}) }}">{{ icon(k) }}{{ (tasks[k])|ui }}</a>{% endfor %}
+<a href="{{ path('work_area',{branch:branch,section:'cash-safe',action:'deposit'}) }}#add-cash">{{ icon('transfer') }}{{ 'Add cash'|ui }}</a>
+{% endif %}
+<a href="{{ path('office',{branch:branch,section:'statement'}) }}">{{ icon('search') }}{{ 'Find a statement'|ui }}</a>
+{% if info.role=='viewer' %}<a href="{{ path('work_area',{branch:branch,section:'banks',action:'statement'}) }}">{{ icon('cash') }}{{ 'Bank statements'|ui }}</a>{% endif %}
+</div>
+{% if info.role!='viewer' %}
+<details class="focus-disclosure daily-more"><summary>{{ 'More actions'|ui }}</summary>
+<div class="task-links">
+{% for k in ['supplier_payment','balance_transfer'] %}<a href="{{ path('task',{branch:branch,task:k|replace({'_':'-'})}) }}">{{ icon(k) }}{{ (tasks[k])|ui }}</a>{% endfor %}
+<a href="{{ path('work_area',{branch:branch,section:'banks',action:'statement'}) }}">{{ icon('cash') }}{{ 'Bank statements'|ui }}</a>
+</div></details>
+{% endif %}
+</section>
 {% set approvals=pending|filter(r=>r.values.why is defined) %}{% set drafts=pending|filter(r=>r.values.why is not defined) %}
 {% if approvals %}<section class="unfinished approvals"><h2>{{ (info.role=='admin' ? 'Waiting for your approval' : 'Waiting for approval')|ui }}</h2>
 {% for r in approvals %}{% set v=r.values %}<div class="actions"><span><strong>{{ (v.why)|ui }}</strong> · {% if v.amend is defined %}<a href="{{ path('office',{branch:branch,section:'d',doc:v.amend}) }}">D-{{ v.amend }}</a>{% else %}{{ (types[v.kind]|default(v.kind))|ui }}{% endif %}{% if v.mode!='void' %} · {{ v.reference|default('') }} <bdi>{{ v.amount|default('') }} {{ v.currency|default('') }}</bdi>{% endif %} · {{ r.name }}{% if v.reason|default(v.note|default('')) %} · “{{ v.reason|default(v.note) }}”{% endif %}</span>
@@ -28,6 +47,7 @@
 {% set stale=today|date_modify('-30 days')|date('Y-m-d') %}
 {% set reports=path('office',{branch:branch,section:'reports'}) %}
 {# Recent sales and the figures fold away; each browser remembers whether each was left open. #}
+<div class="dashboard-secondary">
 <details class="board-more recent-sales" data-key="salesOpen"><summary>{{ icon('sale') }}{{ 'Recent sales'|ui }}</summary>
 <p class="page-links"><a href="{{ path('office',{branch:branch,section:'ledger'}) }}">{{ 'General ledger'|ui }}</a></p>
 <div class="scroll"><table><thead><tr><th>{{ 'Document'|ui }}</th><th>{{ 'Customer'|ui }}</th><th>{{ 'Date'|ui }}</th><th>{{ 'Selling price'|ui }}</th><th>{{ 'Sales'|ui }} ({{ info.view }})</th><th>{{ 'Gross profit'|ui }} ({{ info.view }})</th>{% if info.role!='viewer' %}<th></th>{% endif %}</tr></thead>
@@ -91,21 +111,21 @@
 <div class="board-row halves">
 {% for kind,list in owe %}<section class="office-list owe-list">
   <h2>{{ (kind=='customer' ? 'Customers who owe us most' : 'Suppliers we owe most')|ui }}</h2>
-  <ol>{% for p in list %}<li><a href="{{ path('office',{branch:branch,section:'statement',account:p.account}) }}"><span class="who">{{ p.name }}{% if p.late %}<small class="{{ p.late>30 ? 'late' }}">{{ 'Oldest due'|ui }} <bdi>{{ p.late }}</bdi> {{ 'days ago'|ui }}</small>{% endif %}</span><span class="sum"><bdi>{{ p.report }}</bdi>{% if p.currency!=info.view %}<small><bdi>{{ p.amount }} {{ p.currency }}</bdi></small>{% endif %}</span></a></li>
+  <ol>{% for p in list %}<li><a href="{{ path('office',{branch:branch,section:'statement',account:p.account,list:kind}) }}"><span class="who">{{ p.name }}{% if p.late %}<small class="{{ p.late>30 ? 'late' }}">{{ 'Oldest due'|ui }} <bdi>{{ p.late }}</bdi> {{ 'days ago'|ui }}</small>{% endif %}</span><span class="sum"><bdi>{{ p.report }}</bdi>{% if p.currency!=info.view %}<small><bdi>{{ p.amount }} {{ p.currency }}</bdi></small>{% endif %}</span></a></li>
   {% else %}<li class="empty">{{ (kind=='customer' ? 'No customer owes us.' : 'We owe no supplier.')|ui }}</li>{% endfor %}</ol>
 </section>{% endfor %}
 </div>
 {% if banks %}<section class="office-list banks"><h2>{{ 'Bank and safe balances'|ui }} <small>{{ 'Total in'|ui }} <bdi>{{ info.view }}</bdi> <bdi class="{{ metrics['Cash'] starts with '-' ? 'negative' }}">{{ metrics['Cash'] }}</bdi></small></h2>
-<div class="tiles">{% for b in banks %}<a href="{{ path('office',{branch:branch,section:'statement',account:'cash:'~b.id}) }}"><span>{{ b.name }}</span><strong class="{{ b.balance starts with '-' ? 'negative' }}"><bdi>{{ b.balance }}</bdi> <bdi>{{ b.currency }}</bdi></strong>{% if b.currency!=info.view %}<small><bdi>{{ b.report }} {{ info.view }}</bdi></small>{% endif %}</a>{% endfor %}</div></section>{% endif %}
+<div class="tiles">{% for b in banks %}<a href="{{ path('office',{branch:branch,section:'statement',account:'cash:'~b.id,list:b.kind}) }}"><span>{{ b.name }}</span><strong class="{{ b.balance starts with '-' ? 'negative' }}"><bdi>{{ b.balance }}</bdi> <bdi>{{ b.currency }}</bdi></strong>{% if b.currency!=info.view %}<small><bdi>{{ b.report }} {{ info.view }}</bdi></small>{% endif %}</a>{% endfor %}</div></section>{% endif %}
 </details>
+</div>
 <script>document.querySelectorAll('details[data-key]').forEach(function(d){var k=d.dataset.key;try{d.open=localStorage.getItem(k)==='1'}catch(e){}d.addEventListener('toggle',function(){try{localStorage.setItem(k,d.open?'1':'0')}catch(e){}})})</script>
 {% elseif section=='post' %}
 {% if payment %}
 <form class="card task-form" method="post">
   {{ include('csrf.html.twig') }}
   <input type="hidden" name="request_key" value="{{ f.request_key|default(key) }}">
-  <h2>{{ payment.name }} · <bdi>D-{{ payment.id }}</bdi></h2>
-  <p>{{ 'Outstanding'|ui }} <strong><bdi>{{ payment.balance }} {{ payment.currency }}</bdi></strong></p>
+  <div class="workspace-block-title linked-payment-head"><span class="workspace-icon">{{ icon('receipt') }}</span><div><h2>{{ payment.name }} · <bdi>D-{{ payment.id }}</bdi></h2><p>{{ 'Outstanding'|ui }} <strong><bdi>{{ payment.balance }} {{ payment.currency }}</bdi></strong></p></div></div>
   {% if payment.payable %}
   <div class="grid">
     {{ include('account_field.html.twig',{field:'cash',kind:'receipt',travel:false,cash:cash|filter(a=>a.currency==payment.currency)}) }}
@@ -113,9 +133,11 @@
     <label>{{ 'Transaction date'|ui }}<input type="date" name="day" min="{{ payment.day }}" value="{{ f.day ?? max(today,payment.day) }}" required></label>
     <label>{{ 'Reference'|ui }}<input name="reference" maxlength="160" value="{{ f.reference ?? payment.reference }}"></label>
   </div>
-  <button name="mode" value="save">{{ icon('receipt') }}{{ 'Receive payment'|ui }}</button>
   {% endif %}
-  <a href="{{ path('office',{branch:branch,section:'d',doc:payment.id}) }}">{{ 'View sale'|ui }}</a>
+  <div class="actions linked-payment-actions">
+  {% if payment.payable %}<button name="mode" value="save">{{ icon('receipt') }}{{ 'Receive payment'|ui }}</button>{% endif %}
+  <a class="button secondary" href="{{ path('office',{branch:branch,section:'d',doc:payment.id}) }}">{{ 'View sale'|ui }}</a>
+  </div>
 </form>
 {% else %}
 {% include 'transaction.html.twig' %}
@@ -166,15 +188,16 @@ addEventListener('beforeprint',()=>document.querySelectorAll('.doc-accounting').
 document.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>open(b.dataset.open)));
 document.querySelectorAll('dialog [data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
 if(location.hash==='#change')open('change');})();</script>{% endif %}
-{% else %}<form method="get" class="card filter-bar"><div class="grid"><label>{{ 'From'|ui }}<input type="date" name="from" value="{{ app.request.query.get('from') }}"></label><label>{{ 'Through'|ui }}<input type="date" name="to" value="{{ app.request.query.get('to') }}"></label>
+{% else %}<form method="get" class="card filter-bar workspace-filter"><div class="workspace-block-title"><span class="workspace-icon">{{ icon('search') }}</span><div><h2>{{ 'Find an entry'|ui }}</h2></div></div>{% if branch %}<input type="hidden" name="branch" value="{{ branch }}">{% endif %}<div class="grid"><label>{{ 'From'|ui }}<input type="date" name="from" value="{{ app.request.query.get('from') }}"></label><label>{{ 'Through'|ui }}<input type="date" name="to" value="{{ app.request.query.get('to') }}"></label>
 <label>{{ 'Account or statement'|ui }}<select name="account"><option value="">{{ 'All accounts'|ui }}</option>{% for k,n in names %}<option value="{{ k }}" {{ app.request.query.get('account')==k?'selected' }}>{{ n }}</option>{% endfor %}</select></label>
+<label>{{ 'Transaction history'|ui }}<select name="history"><option value="">{{ 'All'|ui }}</option>{% for key,label in historyViews %}<option value="{{ key }}" {{ history==key?'selected' }}>{{ label|ui }}</option>{% endfor %}</select></label>
 <label>{{ 'Ticket, PNR, airline, service or reference'|ui }}<input name="search" value="{{ app.request.query.get('search') }}"></label><label>{{ 'Staff'|ui }}<select name="user"><option value="">{{ 'All staff'|ui }}</option>{% for s in staff %}<option value="{{ s.id }}" {{ app.request.query.get('user')==s.id?'selected' }}>{{ s.name }}</option>{% endfor %}</select></label></div><button>{{ icon('filter') }}{{ 'Apply filters'|ui }}</button></form><div class="actions page-links"><button onclick="window.print()">{{ icon('print') }}{{ 'Print / save PDF'|ui }}</button><a href="{{ path('office',app.request.query.all|merge({branch:branch,section:'export',back:null})) }}">{{ 'Download CSV'|ui }}</a> <a href="{{ path('office',app.request.query.all|merge({branch:branch,section:'workbook',back:null})) }}">{{ 'Excel workbook'|ui }}</a></div>{% endif %}
 {% if not doc %}<details class="account-totals"><summary>{{ 'Account totals'|ui }} ({{ totals|length }})</summary><div class="scroll"><table><tr><th>{{ 'Account'|ui }}</th><th>{{ 'Currency'|ui }}</th><th>{{ 'Net debit / (credit)'|ui }}</th><th><bdi>{{ info.view }}</bdi></th></tr>{% for t in totals %}<tr><td>{{ names[t.account]|default(t.account) }}</td><td>{{ t.currency }}</td><td><bdi>{{ t.amount }}</bdi></td><td><bdi>{{ t.report }}</bdi></td></tr>{% endfor %}</table></div></details>{% endif %}<script>addEventListener('beforeprint',()=>document.querySelectorAll('.account-totals').forEach(d=>d.open=true));</script>
 {% endif %}
 {% if section=='report' and not doc %}<h2>{{ 'Journal entries'|ui }}</h2>{% if truncated %}<p class="setup-note">{{ 'Showing the latest 500 lines. Use the filters above, or download the CSV for every line.'|ui }}</p>{% endif %}
 {# One header row per document, then its account lines with debits and credits in their own columns. #}
 <div class="scroll"><table class="journal"><thead><tr><th>{{ 'Date'|ui }}</th><th>{{ 'Document'|ui }}</th><th>{{ 'Account'|ui }}</th><th>{{ 'Debit'|ui }}</th><th>{{ 'Credit'|ui }}</th><th>{{ 'Value in'|ui }} <bdi>{{ info.view }}</bdi></th>{% if info.role!='viewer' %}<th class="no-print"></th>{% endif %}</tr></thead><tbody>
-{% for l in lines %}{% set docLink=l.number starts with 'D-' ? path('office',{branch:branch,section:'d',doc:l.number|slice(2)}) : path('office',{branch:branch,section:'ledger',number:l.number}) %}
+{% for l in lines %}{% set docLink=l.number starts with 'D-' ? path('office',{branch:branch,section:'d',doc:l.number|slice(2),back:here}) : path('office',{branch:branch,section:'ledger',number:l.number}) %}
 {% if loop.first or lines[loop.index0-1].number!=l.number %}<tr class="journal-doc"><td><bdi>{{ l.day }}</bdi></td><td><a href="{{ docLink }}"><bdi>{{ l.number }}</bdi></a></td><td colspan="4"><strong>{{ (types[l.kind]|default(l.kind|replace({'_':' '})|capitalize))|ui }}</strong>{% if l.reference %} <span>· {{ l.reference }}</span>{% endif %}</td>{% if info.role!='viewer' %}<td class="no-print">{% if l.number starts with 'D-' and l.kind not in ['reverse','allocation_fx','revaluation'] %}{{ include('row_actions.html.twig',{id:l.number|slice(2)}) }}{% endif %}</td>{% endif %}</tr>{% endif %}
 {% set credit=l.shown starts with '-' %}<tr class="journal-line"><td></td><td></td><td>{{ l.name }}</td><td>{% if not credit %}<bdi>{{ l.shown }} {{ l.currency }}</bdi>{% endif %}</td><td>{% if credit %}<bdi>{{ l.shown|trim('-','left') }} {{ l.currency }}</bdi>{% endif %}</td><td><bdi>{{ l.shown_report|trim('-','left') }}</bdi></td>{% if info.role!='viewer' %}<td class="no-print"></td>{% endif %}</tr>
 {% else %}<tr><td colspan="7">{{ 'No posted entries.'|ui }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}

@@ -1,14 +1,24 @@
 {% extends 'layout.html.twig' %}
-{% set title='Account statements' %}
+{% set title=scopeLabel ? scopeLabel : 'Account statements' %}
 {% import 'statement_macros.html.twig' as m %}
+{% block page_icon %}<span class="workspace-icon no-print" aria-hidden="true">{{ icon('statement') }}</span>{% endblock %}
 {% block content %}
 {% set here=app.request.pathInfo~(app.request.queryString?'?'~app.request.queryString:'') %}
-<form class="statement-tools card" method="get">
+{% set listParam=balanceList?{list:balanceList}:{} %}
+{{ include('quick_add.html.twig',{quickPage:'statement'}) }}
+{% if selected %}<details class="focus-disclosure statement-filters"{{ error?' open' }}><summary>{{ icon('filter') }} {{ 'Change account or dates'|ui }}</summary>{% endif %}
+<form class="statement-tools card" method="get">{% if branch %}<input type="hidden" name="branch" value="{{ branch }}">{% endif %}{% if balanceList %}<input type="hidden" name="list" value="{{ balanceList }}">{% endif %}
 <div class="grid"><label id="statement-search" hidden>{{ 'Find account by name'|ui }}<input type="search" id="account-search" autocomplete="off"></label><label>{{ 'Account'|ui }}<select id="statement-account" name="account" required>
 <option value="">{{ 'Choose an account'|ui }}</option>
 {% for group,items in groups %}<optgroup label="{{ group|ui }}">{% for key,a in items %}<option value="{{ key }}" {{ selected==key?'selected' }}>{{ a.name }} · {{ a.currency }}</option>{% endfor %}</optgroup>{% endfor %}
 </select></label><label>{{ 'From'|ui }}<input name="from" type="date" value="{{ from }}" required></label><label>{{ 'Through'|ui }}<input name="to" type="date" value="{{ to }}" required></label></div>
-<div class="actions"><button>{{ icon('statement') }}{{ 'Show statement'|ui }}</button><button class="secondary" name="period" value="month">{{ 'This month'|ui }}</button><button class="secondary" name="period" value="last">{{ 'Last month'|ui }}</button><button class="secondary" name="period" value="year">{{ 'Year to date'|ui }}</button><button class="secondary" name="period" value="all">{{ 'From the start'|ui }}</button></div></form>
+<div class="actions statement-periods"><button>{{ icon('statement') }}{{ 'Show statement'|ui }}</button>
+<button class="secondary" name="period" value="month">{{ 'This month'|ui }}</button>
+<button class="secondary" name="period" value="last">{{ 'Last month'|ui }}</button>
+<details class="focus-disclosure more-periods"><summary>{{ 'More periods'|ui }}</summary>
+<div class="actions"><button class="secondary" name="period" value="year">{{ 'Year to date'|ui }}</button><button class="secondary" name="period" value="all">{{ 'From the start'|ui }}</button></div>
+</details>
+</div></form>{% if selected %}</details>{% endif %}
 <script>
 (() => {
  const field=document.getElementById('account-search'), menu=document.getElementById('statement-account');
@@ -36,21 +46,27 @@
 })();
 </script>
 {% if error %}<p role="alert">{{ error|ui }}</p>{% endif %}
+{% if balanceList %}<p class="page-links">
+{% if selected %}<a href="{{ path('office',{branch:branch,section:'statement',list:balanceList}) }}">{{ 'Back to this section'|ui }}</a>{% endif %}
+<a href="{{ path('office',{branch:branch,section:'statement'}) }}">{{ 'All account statements'|ui }}</a>
+</p>{% endif %}
+{% if not selected and balanceList in ['customer','supplier','bank','safe'] and not balances %}<p>{{ 'No accounts or balances to show in this section.'|ui }}</p>{% endif %}
 {% if not statement and balances %}<div class="statement-balances">
-{% for kind,title in {customer:['Customers','Net owed to us'],supplier:['Suppliers','Net we owe'],cash:['Banks and safes','Cash on hand']} %}{% if balances[kind]|default([]) %}
+{% for kind,title in {customer:['Customers','Net owed to us'],supplier:['Suppliers','Net we owe'],cash:(balanceList=='bank'?['Bank accounts','Bank balances']:(balanceList=='safe'?['Cash accounts','Cash on hand']:['Banks and safes','Cash on hand']))} %}{% if balances[kind]|default([]) %}
 {% set active=balances[kind]|filter(b=>b.minor!=0) %}{% set idle=balances[kind]|filter(b=>b.minor==0) %}
 <section class="card balance-list {{ kind }}"><div class="balance-head"><h2>{{ title[0]|ui }}</h2><span class="count">{{ active|length }}</span></div>
 <p class="balance-total">{{ title[1]|ui }}{% for c,v in totals[kind]|default({}) %}<strong><bdi>{{ v }} {{ c }}</bdi></strong>{% endfor %}</p>
-{% for b in active %}{{ _self.account(b,branch,from,to) }}{% endfor %}
-{% if idle %}<details class="idle"><summary>{{ idle|length }} {{ 'with a zero balance'|ui }}</summary>{% for b in idle %}{{ _self.account(b,branch,from,to) }}{% endfor %}</details>{% endif %}
+{% for b in active %}{{ _self.account(b,branch,from,to,listParam) }}{% endfor %}
+{% if idle %}<details class="idle"><summary>{{ idle|length }} {{ 'with a zero balance'|ui }}</summary>{% for b in idle %}{{ _self.account(b,branch,from,to,listParam) }}{% endfor %}</details>{% endif %}
 </section>{% endif %}{% endfor %}
 </div>{% endif %}
 {% if statement %}
-{% set q={branch:branch,section:'statement',account:selected,from:from,to:to} %}
+{% set q={branch:branch,section:'statement',account:selected,from:from,to:to}|merge(listParam) %}
 <div class="actions statement-actions"><a class="button" href="{{ path('office',q|merge({download:'pdf',preview:1})) }}" target="_blank" rel="noopener">{{ icon('statement') }}{{ 'View PDF'|ui }}</a>
-<a class="button secondary" href="{{ path('office',q|merge({download:'pdf'})) }}">{{ icon('download') }}{{ 'Download PDF'|ui }}</a>
 <button type="button" class="secondary" onclick="window.print()">{{ icon('print') }}{{ 'Print'|ui }}</button>
-<a class="button secondary" href="{{ path('office',q|merge({download:'csv'})) }}">{{ icon('download') }}{{ 'Download CSV'|ui }}</a>{% if info.role=='admin' and account.currency!=info.base and (selected starts with 'customer:' or selected starts with 'supplier:') %}<a href="{{ path('control',{setup:'rerate',branch:branch,account:selected,currency:account.currency,from:from,to:to}) }}#setup-rerate">{{ 'Re-rate this account'|ui }}</a>{% endif %}
+<details class="focus-disclosure statement-downloads"><summary>{{ icon('download') }} {{ 'Downloads and options'|ui }}</summary><div class="actions"><a href="{{ path('office',q|merge({download:'pdf'})) }}">{{ 'Download PDF'|ui }}</a>
+<a href="{{ path('office',q|merge({download:'csv'})) }}">{{ 'Download CSV'|ui }}</a>{% if info.role=='admin' and account.currency!=info.base and (selected starts with 'customer:' or selected starts with 'supplier:') %}<a href="{{ path('control',{setup:'rerate',branch:branch,account:selected,currency:account.currency,from:from,to:to}) }}#setup-rerate">{{ 'Re-rate this account'|ui }}</a>{% endif %}
+</div></details>
 {% set party=selected|split(':') %}
 {% if info.role!='viewer' and party[0] in ['customer','supplier'] %}<span class="push"></span><a class="button" href="{{ path('task',{branch:branch,task:party[0]=='customer'?'receipt':'supplier-payment',(party[0]):party[1],back:here}) }}">{{ icon(party[0]=='customer'?'receipt':'supplier_payment') }}{{ (party[0]=='customer'?'Record receipt':'Pay supplier')|ui }}</a>{% endif %}{% if info.role!='viewer' and party[0] in ['customer','supplier','creditor','employee'] %} <a class="button secondary" href="{{ path('task',{branch:branch,task:'balance-transfer',from:party[0]~':'~party[1],back:here}) }}">{{ icon('balance_transfer') }}{{ 'Journal transfer'|ui }}</a>{% endif %}
 </div>
@@ -115,6 +131,6 @@ document.querySelectorAll('.statement-table td.details').forEach(cell=>{
 {% endif %}
 {% endblock %}
 
-{% macro account(b,branch,from,to) %}<a class="balance-row" href="{{ path('office',{branch:branch,section:'statement',account:b.key,from:from,to:to}) }}"><span class="initials" aria-hidden="true">{{ b.name|split(' ')|filter(w=>w is not empty)|slice(0,2)|map(w=>w|first)|join|upper }}</span><span class="who">{{ b.name }}{% if b.last %}<small>{{ 'Last activity'|ui }} <bdi>{{ b.last }}</bdi></small>{% endif %}</span><span class="how {{ b.side }}"><bdi>{{ b.amount }} {{ b.currency }}</bdi>{% if b.label %}<small>{{ b.label|ui }}</small>{% endif %}</span></a>{% endmacro %}
+{% macro account(b,branch,from,to,listParam) %}<a class="balance-row" href="{{ path('office',{branch:branch,section:'statement',account:b.key,from:from,to:to}|merge(listParam)) }}"><span class="initials" aria-hidden="true">{{ b.name|split(' ')|filter(w=>w is not empty)|slice(0,2)|map(w=>w|first)|join|upper }}</span><span class="who">{{ b.name }}{% if b.last %}<small>{{ 'Last activity'|ui }} <bdi>{{ b.last }}</bdi></small>{% endif %}</span><span class="how {{ b.side }}"><bdi>{{ b.amount }} {{ b.currency }}</bdi>{% if b.label %}<small>{{ b.label|ui }}</small>{% endif %}</span></a>{% endmacro %}
 {# Customer balances read as the amount owed or "In credit"; other accounts keep Dr and Cr. #}
 {% macro bal(item, customer) %}{% import 'statement_macros.html.twig' as m %}{{ customer ? m.customer_balance(item) : m.balance(item) }}{% endmacro %}
