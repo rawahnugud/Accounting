@@ -6,8 +6,8 @@
 {% if extra %}<details><summary>{{ icon(group) }}{{ group|ui }}</summary><div class="task-links">{% for code,label in extra %}<a href="{{ path('task',{branch:branch,task:code|replace({'_':'-'})}) }}">{{ icon(code) }}{{ label|ui }}</a>{% endfor %}</div></details>{% endif %}
 {% endfor %}
 {% elseif preview %}
-<section class="card entry-review">
-<div class="workspace-block-title"><span class="workspace-icon">{{ icon('check') }}</span><div><h2>{{ (chosen)|ui }}</h2><p>{% if f.reference %}{{ f.reference }} · {% endif %}<bdi>{{ f.day }}</bdi></p></div></div>
+<section class="card entry-review" aria-labelledby="posting-review-title">
+<div class="workspace-block-title"><span class="workspace-icon">{{ icon('check') }}</span><div><h2 id="posting-review-title">{{ (chosen)|ui }}</h2><p>{% if f.reference %}{{ f.reference }} · {% endif %}<bdi>{{ f.day }}</bdi></p></div></div>
 <p>{{ 'Check the accounts and amounts below, then confirm to save this transaction.'|ui }}</p>
 <div class="scroll"><table><tr><th>{{ 'Account'|ui }}</th><th>{{ 'Account movement'|ui }}</th><th>{{ 'Value in'|ui }} <bdi>{{ info.base }}</bdi></th></tr>{% for e in preview %}<tr><td>{{ names[e.account]|default(e.account) }}</td><td><bdi>{{ e.native }}</bdi> {{ e.currency }}</td><td><bdi>{{ e.base }}</bdi></td></tr>{% endfor %}</table></div>
 <form class="actions review-actions" method="post">{{ include('csrf.html.twig') }}{% for k,v in f %}{% if k not in ['_token','mode'] %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
@@ -22,9 +22,10 @@
 {% set accounts=(fields[kind]|default('cash'))|split(' ') %}
 {% set travel=kind in ['sale','reissue','refund'] %}
 {% set linked=kind in ['reissue','refund','receipt','customer_refund','supplier_payment','supplier_refund','repayment','salary_payment','reverse'] %}
+{% set detailTitle=travel?'Customer and price':(kind=='reverse'?'Details':'Accounts and amount') %}
 {% set cancel=f.back|default('') ? app.request.basePath~f.back : (f.amend|default(0) ? path('office',{branch:branch,section:'d',doc:f.amend}) : '') %}
 <div class="entry-heading">
-  <div class="entry-heading-title"><span class="workspace-icon" aria-hidden="true">{{ icon(kind) }}</span><h2>{{ chosen|ui }}</h2></div>
+  <div class="entry-heading-title"><h2>{{ chosen|ui }}</h2></div>
   <a class="back-link" href="{{ cancel ?: path('office',{branch:branch,section:'new'}) }}">{{ (cancel?'Back':'Choose a different task')|ui }}</a>
 </div>
 <form class="card task-form with-summary entry-form" method="post">{{ include('csrf.html.twig') }}
@@ -37,8 +38,9 @@
 {% set dateField %}<label>{{ 'Transaction date'|ui }}<input type="date" name="day" value="{{ f.day|default(today) }}" required></label>{% endset %}
 {% set referenceField %}<label>{{ 'Reference'|ui }}<input name="reference" maxlength="160" placeholder="{{ 'Generated if blank'|ui }}" value="{{ f.reference|default('') }}"></label>{% endset %}
 {% set currencyPicker=kind not in ['reverse','balance_transfer'] and 'cash' not in accounts %}
-<section class="form-section{{ travel ? ' entry-pricing' }}"><h2><span>1</span>{{ (travel?'Customer and price':(kind=='reverse'?'Details':'Accounts and amount'))|ui }}</h2>
-<div class="grid">
+<section id="entry-details" class="form-section entry-step" aria-labelledby="entry-details-title" tabindex="-1">
+<h2 id="entry-details-title">{{ detailTitle|ui }}</h2>
+<div class="entry-fields"><div class="grid">
 {% if kind=='balance_transfer' %}<p>{{ 'The From account is credited and the To account is debited, for example when a client pays a supplier or creditor directly.'|ui }}</p>
 {% for field,label in {from:'From account',to:'To account'} %}<label>{{ label|ui }}<select name="{{ field }}" required><option value="">{{ 'Choose an account'|ui }}</option>{% for group in ['customer','supplier','creditor','employee'] %}{% set options=parties|filter(p=>p.kind==group) %}{% if options %}<optgroup label="{{ group|capitalize|ui }}">{% for a in options %}<option value="{{ group }}:{{ a.id }}" data-currency="{{ a.currency }}" {{ f[field]|default('')==group~':'~a.id?'selected' }}>{{ a.name }} · {{ a.currency }}</option>{% endfor %}</optgroup>{% endif %}{% endfor %}</select></label>{% endfor %}
 {% else %}{% for field in (kind=='reverse'?[]:(travel?['customer']:accounts)) %}{{ include('account_field.html.twig') }}{% endfor %}{% endif %}
@@ -51,8 +53,9 @@
 <label>{{ 'Agency fee'|ui }} {{ '(optional)'|ui }}<input name="agency_fee" inputmode="decimal" value="{{ f.agency_fee|default('') }}"><small>{{ 'Taken off the customer credit. The customer only sees the net credit, never this fee.'|ui }}</small></label>
 {% endif %}{% if kind=='balance_transfer' %}<label data-rate>{{ 'To amount'|ui }} <bdi data-to-currency></bdi> {{ '(optional)'|ui }}<input name="to_amount" inputmode="decimal" value="{{ f.to_amount|default('') }}"><small>{{ 'Enter the agreed amount in the To account currency, or leave blank to convert at the rate.'|ui }}</small></label>
 {% endif %}{% endif %}
-{% if travel %}</div></section>
-<section class="form-section entry-supplier"><h2><span>2</span>{{ 'Supplier'|ui }} <small>{{ '(optional)'|ui }}</small></h2><div class="grid">
+{% if travel %}</div></div></section>
+<section id="entry-supplier" class="form-section entry-step" aria-labelledby="entry-supplier-title" tabindex="-1">
+<h2 id="entry-supplier-title">{{ 'Supplier'|ui }}</h2><div class="entry-fields"><div class="grid">
 {% set field='supplier' %}{{ include('account_field.html.twig') }}
 <label>{{ 'Supplier cost'|ui }}<span class="joined"><input name="cost" inputmode="decimal" value="{{ f.cost|default('') }}"><select name="cost_currency" aria-label="{{ 'Supplier cost currency'|ui }}">{% for code,n in prec %}<option {{ f.cost_currency|default(f.currency|default(info.base))==code?'selected' }}>{{ code }}</option>{% endfor %}</select></span><small>{{ 'Select the supplier when entering a cost.'|ui }}</small></label></div>
 {% set extraFields=['reference','service_fee','system_price','supplier_fee','commission'] %}
@@ -67,8 +70,9 @@
 {% endif %}<label>{{ (kind=='refund'?'Airline commission returned':'Airline commission')|ui }} {{ '(optional)'|ui }}<input name="commission" value="{{ f.commission|default('') }}" placeholder="{{ 'Amount or %, such as 7%'|ui }}"><small>{{ (kind=='refund'?'The commission the airline takes back. Leave blank on a void to return the original commission.':'In the cost currency, or a percentage of the supplier cost. It lowers what we owe the supplier and only staff see it.')|ui }}</small></label>
 </div>
 </details>
-</section>
-<section class="form-section"><h2><span>3</span>{{ 'Booking details'|ui }}</h2><div class="grid">
+</div></section>
+<section id="entry-booking" class="form-section entry-step" aria-labelledby="entry-booking-title" tabindex="-1">
+<h2 id="entry-booking-title">{{ 'Booking details'|ui }}</h2><div class="entry-fields"><div class="grid">
 {% endif %}
 {% if not travel and kind not in ['reverse','transfer','balance_transfer'] %}<label data-rate>{{ 'Exchange rate'|ui }} ({{ 'units per 1'|ui }} <bdi>{{ info.base }}</bdi>) {{ '(optional)'|ui }}<input name="override" inputmode="decimal" value="{{ f.override|default('') }}"><small>{{ 'Enter the agreed rate when the bank or safe and the account use different currencies. Leave blank to use the saved rate.'|ui }}</small></label><label data-pair hidden>{{ 'Agreed rate'|ui }} <bdi data-pair-text></bdi> {{ '(optional)'|ui }}<input name="pair" inputmode="decimal" value="{{ f.pair|default('') }}"><small>{{ 'For two foreign currencies: what one unit of the first is worth in the second. The account is charged at exactly this rate; the saved rates are not changed.'|ui }}</small></label>{% elseif kind in ['transfer','balance_transfer'] %}<label data-rate>{{ 'Exchange rate'|ui }} ({{ 'units per 1'|ui }} <bdi>{{ info.base }}</bdi>) {{ '(optional)'|ui }}<input name="override" inputmode="decimal" value="{{ f.override|default('') }}"><small>{{ 'Only needed between accounts in different currencies.'|ui }}</small></label>{% endif %}
 {% if kind in ['fee','liability'] %}<label>{{ 'Expense category'|ui }}<select name="category"><option value="">{{ 'Other expenses'|ui }}</option>{% for c in expenseCategories %}<option value="{{ c }}" {{ f.category|default('')==c?'selected' }}>{{ c|ui }}</option>{% endfor %}</select></label>{% endif %}
@@ -76,7 +80,12 @@
 {% if travel %}<label>{{ 'Passenger name'|ui }}<input name="passenger" value="{{ f.passenger|default('') }}" {{ kind=='sale'?'required' }}></label>
 {# Each detail shows only for the services listed; Other also covers services an admin adds. A field can carry a different label per service. #}
 {% set serviceGroups=['Ticket','Visa','Hotel','Insurance','Umrah','Transfer'] %}{% set svc=f.service|default('') %}{% set group=svc in serviceGroups ? svc : (svc ? 'Other' : 'Ticket') %}
-{% for d in [['ticket','Ticket number','Ticket'],['pnr','Booking reference (PNR)','Ticket Umrah'],['pnr','Application number','Visa'],['pnr','Confirmation number','Hotel'],['pnr','Policy number','Insurance'],['pnr','Booking reference','Transfer Other'],['airline','Airline','Ticket Umrah'],['route','Route','Ticket'],['route','Pick-up and drop-off','Transfer'],['hotel','Hotel name','Hotel Umrah'],['location','Country','Visa'],['location','City','Hotel'],['location','Travel destination','Insurance Other'],['visa_type','Visa type','Visa'],['check_in','Check-in date','Hotel'],['check_in','Cover starts','Insurance'],['check_in','Departure date','Umrah'],['check_in','Transfer date','Transfer'],['check_in','Service date','Other'],['check_out','Check-out date','Hotel'],['check_out','Cover ends','Insurance'],['check_out','Return date','Umrah']] %}{% set off=group not in d[2]|split(' ') %}<label data-services="{{ d[2] }}" {{ off?'hidden' }}>{{ d[1]|ui }}<input name="{{ d[0] }}" value="{{ f[d[0]]|default('') }}" {{ d[0] starts with 'check_' ? 'type="date"' }} {{ off?'disabled' }}></label>{% endfor %}{% endif %}
+{% set bookingFields=[['ticket','Ticket number','Ticket'],['pnr','Booking reference (PNR)','Ticket Umrah'],['pnr','Application number','Visa'],['pnr','Confirmation number','Hotel'],['pnr','Policy number','Insurance'],['pnr','Booking reference','Transfer Other'],['airline','Airline','Ticket Umrah'],['route','Route','Ticket'],['route','Pick-up and drop-off','Transfer'],['hotel','Hotel name','Hotel Umrah'],['location','Country','Visa'],['location','City','Hotel'],['location','Travel destination','Insurance Other'],['visa_type','Visa type','Visa'],['check_in','Check-in date','Hotel'],['check_in','Cover starts','Insurance'],['check_in','Departure date','Umrah'],['check_in','Transfer date','Transfer'],['check_in','Service date','Other'],['check_out','Check-out date','Hotel'],['check_out','Cover ends','Insurance'],['check_out','Return date','Umrah']] %}
+{% for advanced in [false,true] %}
+{% if advanced %}<details class="entry-options booking-options"{{ group not in ['Ticket','Umrah'] ? ' hidden' }}{{ group=='Umrah' or f.airline|default('') or (group=='Ticket' and f.route|default('')) ? ' open' }}><summary>{{ 'Airline and route'|ui }}</summary><div class="grid">{% endif %}
+{% for d in bookingFields|filter(row=>((row[0]=='airline' or (row[0]=='route' and row[2]=='Ticket'))==advanced)) %}{% set off=group not in d[2]|split(' ') %}<label data-services="{{ d[2] }}" {{ off?'hidden' }}>{{ d[1]|ui }}<input name="{{ d[0] }}" value="{{ f[d[0]]|default('') }}" {{ d[0] starts with 'check_' ? 'type="date"' }} {{ off?'disabled' }}></label>{% endfor %}
+{% if advanced %}</div></details>{% endif %}
+{% endfor %}{% endif %}
 {% if kind=='sale' and (duplicate or f.duplicate_ok|default('')) %}<label class="check"><input type="checkbox" name="duplicate_ok" value="1" {{ f.duplicate_ok|default('') ? 'checked' }}> {{ 'This ticket number is being sold again. Save it anyway.'|ui }}</label>{% endif %}
 {% if linked %}<label>{{ 'Original document'|ui }} {{ (kind not in ['reverse','reissue','refund']?'(optional)')|ui }}<input name="related" inputmode="numeric" pattern="[0-9]+" list="documents" placeholder="{{ 'Choose or enter the D-number digits'|ui }}" value="{{ f.related|default('') }}" {{ kind in ['reverse','reissue','refund']?'required' }}>
 {% set openFor={receipt:['customer:',['sale','reissue','opening_party']],supplier_payment:['supplier:',['sale','reissue','opening_party']],salary_payment:['employee:',['payroll']],repayment:['creditor:',['liability','loan']],customer_refund:['customer:',['refund']],supplier_refund:['supplier:',['refund']]}[kind]|default(null) %}
@@ -92,9 +101,9 @@
 {% if travel %}<div class="grid entry-rates"><label data-rate>{{ 'Exchange rate'|ui }} ({{ 'units per 1'|ui }} <bdi>{{ info.base }}</bdi>) {{ '(optional)'|ui }}<input name="override" inputmode="decimal" value="{{ f.override|default('') }}"><small>{{ 'Enter the agreed rate when the price, the client account or the supplier account use different currencies. Leave blank to use the saved rate.'|ui }}</small></label>
 <label data-pair hidden>{{ 'Agreed rate'|ui }} <bdi data-pair-text></bdi> {{ '(optional)'|ui }}<input name="pair" inputmode="decimal" value="{{ f.pair|default('') }}"><small>{{ 'For two foreign currencies: what one unit of the first is worth in the second. The account is charged at exactly this rate; the saved rates are not changed.'|ui }}</small></label><label data-rate>{{ 'Converted amount in'|ui }} <bdi>{{ info.base }}</bdi> {{ '(optional)'|ui }}<input name="converted" inputmode="decimal" value="{{ f.converted|default('') }}"></label></div>{% endif %}
 {% if kind=='payroll' %}<div class="grid">{% for k,label in {allowance:'Allowances',deduction:'Deductions'} %}<label>{{ (label)|ui }} {{ '(optional)'|ui }}<input name="{{ k }}" inputmode="decimal" value="{{ f[k]|default('') }}"></label>{% endfor %}</div>{% endif %}
-</section>
+</div></section>
 {% if kind=='reverse' or f.amend|default(0) %}
-<section class="form-section">
+<section class="form-section entry-correction">
 {% if kind=='reverse' %}<label>{{ 'Reason for deleting'|ui }}<input name="note" required value="{{ f.note|default('') }}"></label>
 {% else %}<label>{{ 'Notes'|ui }}<textarea name="note" maxlength="500" rows="2">{{ f.note|default('') }}</textarea></label>{% endif %}
 {% if f.amend|default(0) %}<label>{{ 'Reason for correction'|ui }}<input name="reason" required value="{{ f.reason|default('') }}"></label>{% endif %}
@@ -107,8 +116,8 @@
 {% endif %}
 </div>
 <aside class="form-summary">
-<h2>{{ icon('statement') }} {{ 'Summary'|ui }}</h2>
-{% if kind!='reverse' %}<dl>{% if travel %}<div><dt>{{ ({sale:'Selling price',reissue:'Additional selling price'}[kind]|default('Amount'))|ui }}</dt><dd data-sum="amount">—</dd></div><div><dt>{{ 'Supplier cost'|ui }}</dt><dd data-sum="cost">—</dd></div><div class="total"><dt>{{ 'Gross profit'|ui }}</dt><dd data-sum="profit">—</dd></div>
+
+{% if kind!='reverse' %}<dl class="entry-totals" aria-label="{{ 'Summary'|ui }}" hidden>{% if travel %}<div><dt>{{ ({sale:'Selling price',reissue:'Additional selling price'}[kind]|default('Amount'))|ui }}</dt><dd data-sum="amount">—</dd></div><div><dt>{{ 'Supplier cost'|ui }}</dt><dd data-sum="cost">—</dd></div><div class="total"><dt>{{ 'Gross profit'|ui }}</dt><dd data-sum="profit">—</dd></div>
 {% else %}<div class="total"><dt>{{ 'Amount'|ui }}</dt><dd data-sum="amount">—</dd></div>{% endif %}</dl>{% endif %}
 <div class="actions"><button name="mode" value="save">{{ icon('save') }}{{ (f.amend|default(0)?'Save changes':(kind=='sale'?'Save sale':'Save transaction'))|ui }}</button><button class="secondary entry-review-button" name="mode" value="preview">{{ icon('check') }}{{ 'Review amounts'|ui }}</button>{% if cancel %}<a href="{{ cancel }}">{{ 'Cancel'|ui }}</a>{% endif %}</div>
 </aside>
@@ -174,7 +183,7 @@ document.querySelectorAll('.task-form select[name=customer],.task-form select[na
     // Same clean-up as Amounts::clean on save: Arabic digits and separators, commas and spaces.
     const number=v=>{ v=(v||'').trim().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g,'.').replace(/[٬,\s]/g,''); return /^\d+(\.\d+)?$/.test(v) ? Number(v) : null; };
     const money=(v,c)=>v.toLocaleString('en-US',{minimumFractionDigits:prec[c] ?? 2,maximumFractionDigits:prec[c] ?? 2})+(c ? ' '+c : '');
-    const sum=(key,text,negative)=>{ const dd=form.querySelector('[data-sum='+key+']'); if (dd) { dd.textContent=text; dd.classList.toggle('negative',!!negative); } };
+    const sum=(key,text,negative)=>{ const dd=form.querySelector('[data-sum='+key+']'); if (dd) { dd.textContent=text; dd.parentElement.hidden=text==='—'; dd.classList.toggle('negative',!!negative); } };
     function summarise() {
         let amount=number(el.amount && el.amount.value), currency=el.currency ? el.currency.value : (currencyOf(el.from ? 'from' : 'cash') || '');
         let cost=number(el.cost && el.cost.value), costCurrency=el.cost_currency ? el.cost_currency.value : currency;
@@ -206,12 +215,17 @@ document.querySelectorAll('.task-form select[name=customer],.task-form select[na
         if (amount===null) { sum('profit','—'); }
         else if (cost===null || costCurrency===currency) { const profit=({{ kind=='refund' ? -1 : 1 }})*(amount-(cost || 0)); sum('profit',money(profit,currency),profit<0); }
         else { sum('profit',{{ 'Converted when saved'|ui|json_encode|raw }}); }
+        const totals=form.querySelector('.entry-totals');
+        if(totals)totals.hidden=![...totals.children].some(row=>!row.hidden);
     }
     // The chosen service decides which booking details show; hidden ones are disabled so they are not saved.
     {% if travel %}const groups={{ serviceGroups|json_encode|raw }};
     function showService() {
         const svc=el.service.value, group=groups.includes(svc) ? svc : (svc ? 'Other' : 'Ticket');
         form.querySelectorAll('[data-services]').forEach(function(label) { label.hidden=!label.dataset.services.split(' ').includes(group); label.querySelector('input').disabled=label.hidden; });
+        const extra=form.querySelector('.booking-options');
+        extra.hidden=!extra.querySelector('label:not([hidden])');
+        if(!extra.hidden && group==='Umrah')extra.open=true;
     }
     el.service.addEventListener('change',showService); showService();{% endif %}
     form.addEventListener('change',refresh); form.addEventListener('input',refresh); refresh();
