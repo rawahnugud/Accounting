@@ -340,6 +340,7 @@ with tempfile.TemporaryDirectory() as temp:
         assert re.search(r'<option value="customer:1" data-currencies="USD" data-branch="1" selected>',rerate_form) and '<option selected>SDG</option>' in rerate_form and 'value="2026-11-01"' in rerate_form and 'value="2026-11-30"' in rerate_form
         customer_copy=call(statement_url)
         assert "Closing balance" in customer_copy and "586.25" in customer_copy and "/edit/" in customer_copy and "Void" not in customer_copy
+        assert 'class="statement-letterhead"' in customer_copy and "Total charges" in customer_copy and "Total payments" in customer_copy
         assert "Supplier One" not in customer_copy.split('<article class="statement-paper">',1)[1].split('</article>',1)[0]
         assert "Closing balance" in call(statement_url+"&download=csv")
         with client.open(origin+statement_url+"&download=pdf") as pdf:
@@ -390,7 +391,7 @@ with tempfile.TemporaryDirectory() as temp:
         assert "Total assets" in report and "Aging of open balances" in report and "Unbalanced difference" not in report
         # From the start reaches back to the first entry, such as imported history before the go-live.
         first=conn.execute("SELECT MIN(day) FROM ledger WHERE branch_id=1").fetchone()[0]
-        assert f"<bdi>{first}</bdi>" in call("/statement?account=customer:1&period=all")
+        assert f'<time datetime="{first}">' in call("/statement?account=customer:1&period=all")
         assert f'value="{first}"' in call("/reports?period=all")
         assert "Outstanding" in call("/receipt")
         assert "Sales this month" in call("/dashboard") and "Bank and safe balances" in call("/dashboard") and "Match open items" not in call("/dashboard")
