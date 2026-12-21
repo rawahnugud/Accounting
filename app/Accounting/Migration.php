@@ -94,8 +94,8 @@ final class Migration
                 $r=array_combine($header,array_pad(array_slice($r,0,count($header)),count($header),''))+array_fill_keys([...self::ACCOUNTS,...self::TRANSACTIONS],'');
                 if (!array_filter($r,'strlen')) { continue; }
                 if ($layout==='accounts') { $jobs[]=["$name · ".($i+2),"$r[type] · $r[name]",fn()=>$this->account($r)]; continue; }
-                $key=$this->key($r);
-                $jobs[]=["$name · ".($i+2),"$r[type] · $r[date] · $r[amount] $r[currency]",fn()=>$this->transaction($r,$key)];
+                [$key,$alias]=$this->key($r);
+                $jobs[]=["$name · ".($i+2),"$r[type] · $r[date] · $r[amount] $r[currency]",fn()=>$this->transaction($r,$key,$alias)];
             }
         }
         if (!$jobs) { throw new DomainException('The file has no rows to import.'); }
@@ -191,12 +191,19 @@ final class Migration
         throw new DomainException("Enter the date as YYYY-MM-DD, not \"$value\".");
     }
 
-    /** One key per distinct row; identical rows in one file are told apart by how often they repeat. */
-    private function key(array $row): string
+    /**
+     * One key per distinct row; identical rows in one file are told apart by how often they repeat.
+     * A blank commission column (added later) keeps the identity older files had, so re-importing them still finds their postings.
+     * The second key is the one the first commission release gave such a row, so files imported with it are recognised too.
+     */
+    private function key(array $row): array
     {
+        $with=$row;
+        if (($row['commission'] ?? '')==='') { unset($row['commission']); }
         $sig=json_encode($row,JSON_THROW_ON_ERROR);
         $n=$this->seen[$sig]=($this->seen[$sig] ?? 0)+1;
-        return (string)Uuid::v5(Uuid::fromString(self::NAMESPACE),"$this->branch|$sig|$n");
+        $id=fn(array $r)=>(string)Uuid::v5(Uuid::fromString(self::NAMESPACE),"$this->branch|".json_encode($r,JSON_THROW_ON_ERROR)."|$n");
+        return [$id($row),$id($with)];
     }
 
     private function account(array $r): array
@@ -221,12 +228,12 @@ final class Migration
         return ['New account',null];
     }
 
-    private function transaction(array $r,string $key): array
+    private function transaction(array $r,string $key,string $alias): array
     {
         $kind=strtolower($r['type']);
         if (!in_array($kind,self::KINDS,true)) { throw new DomainException('Type must be one of: '.implode(', ',self::KINDS).'.'); }
         $f=['kind'=>$kind,'day'=>self::day($r['date']),'reference'=>$r['reference'],'request_key'=>$key,'side'=>strtolower($r['side']),'amount'=>$r['amount'],
-            'currency'=>strtoupper($r['currency']),'cost'=>$r['cost'],'cost_currency'=>strtoupper($r['cost_currency']),'commission'=>$r['commission'],'override'=>$r['rate']];
+            'currency'=>strtoupper($r['currency']),'cost'=>$r['cost'],'cost_currency'=>strtoupper($r['cost_currency']),'override'=>$r['rate']]+($r['commission']!=='' ? ['commission'=>$r['commission']] : []);
         foreach (self::DETAILS as $k) { $f[$k]=$r[$k]; }
         foreach (['customer','supplier','creditor','bank'] as $type) {
             if ($r[$type]==='') { continue; }
@@ -234,12 +241,12 @@ final class Migration
                 [$this->branch,$r[$type]])[0]['id'] ?? throw new DomainException(ucfirst($type)." \"{$r[$type]}\" is not set up. Load it in the accounts file first.");
             $f[$type==='bank'?'cash':$type]=(string)$id;
         }
-        return $this->post($f);
+        return $this->post($f,$alias);
     }
 
-    private function post(array $f): array
+    private function post(array $f,string $alias=''): array
     {
-        $old=$this->books->rows('SELECT id FROM documents WHERE branch_id=? AND request_key=?',[$this->branch,$f['request_key']]);
+        $old=$this->books->rows('SELECT id FROM documents WHERE branch_id=? AND request_key IN (?,?)',[$this->branch,$f['request_key'],$alias ?: $f['request_key']]);
         if ($old) { return ["Already imported as D-{$old[0]['id']}",null]; }
         // Old books can list a ticket number twice (for example a resold seat), so imports skip the duplicate ticket check.
         return [null,$this->books->postWithinTransaction(array_filter($f,fn($v)=>$v!=='')+['duplicate_ok'=>'1'])['id']];
