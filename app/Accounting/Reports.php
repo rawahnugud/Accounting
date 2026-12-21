@@ -40,7 +40,7 @@ final class Reports
         };
         $profit=[];
         foreach ($rows("SELECT account,currency,SUM(native_minor) AS native,SUM(base_minor) AS amount FROM ledger WHERE branch_id=? AND day BETWEEN ? AND ?
-            AND account IN ('sales','service_cost','salary_expense','fx')$only GROUP BY account,currency",[$branch,$from,$to,...$extra]) as $r) {
+            AND account IN ('sales','service_cost','commission','salary_expense','fx')$only GROUP BY account,currency",[$branch,$from,$to,...$extra]) as $r) {
             $profit[$r['account']]=($profit[$r['account']] ?? 0)-$value($r['currency'],(int)$r['native'],(int)$r['amount']);
             $add('profit',$r['account'],$r['currency'],-(int)$r['native']);
         }
@@ -81,11 +81,11 @@ final class Reports
         foreach ($rows("SELECT COALESCE(NULLIF($dimension,''),'Unspecified') AS label,e.account,e.currency,SUM(e.native_minor) AS native,SUM(e.base_minor) AS base
             FROM documents d JOIN entries e ON e.document_id=d.id JOIN users u ON u.id=d.user_id
             LEFT JOIN documents original ON original.id=d.reversal_of
-            WHERE d.branch_id=? AND d.day BETWEEN ? AND ? AND e.account IN ('sales','service_cost')$onlyDoc GROUP BY label,e.account,e.currency",[$branch,$from,$to,...$extra]) as $r) {
+            WHERE d.branch_id=? AND d.day BETWEEN ? AND ? AND e.account IN ('sales','service_cost','commission')$onlyDoc GROUP BY label,e.account,e.currency",[$branch,$from,$to,...$extra]) as $r) {
             $label=in_array($group,['service','airline'],true) ? ((json_decode($r['label'],true)[$group] ?? '') ?: 'Unspecified') : $r['label'];
-            $grouped[$label] ??= ['label'=>$label,'sales'=>0,'cost'=>0];
+            $grouped[$label] ??= ['label'=>$label,'sales'=>0,'cost'=>0,'commission'=>0];
             $v=$value($r['currency'],(int)$r['native'],(int)$r['base']);
-            if ($r['account']==='sales') { $grouped[$label]['sales']-=$v; } else { $grouped[$label]['cost']+=$v; }
+            if ($r['account']==='service_cost') { $grouped[$label]['cost']+=$v; } else { $grouped[$label][$r['account']]-=$v; }
         }
         ksort($grouped);
         $performance=array_values($grouped);

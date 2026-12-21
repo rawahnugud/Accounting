@@ -209,9 +209,41 @@ final class Books
         if ($kind==='refund' && ($was=$this->rows('SELECT details FROM documents WHERE branch_id=? AND id=?',[$this->branch,(int)($f['related'] ?? 0)])[0] ?? null)) {
             $was=json_decode($was['details'],true) ?: [];
             if (trim((string)($f['amount'] ?? ''))==='' && trim((string)($f['converted'] ?? ''))==='' && ($was['amount'] ?? '')!=='') { $f['amount']=$was['amount']; $f['currency']=$was['source'] ?? ''; }
-            if (!empty($f['void']) && trim((string)($f['cost'] ?? ''))==='' && ($was['cost'] ?? '')!=='') { $f['cost']=$was['cost']; $f['cost_currency']=$was['cost_currency'] ?? ''; }
+            if (!empty($f['void']) && trim((string)($f['cost'] ?? ''))==='' && ($was['cost'] ?? '')!=='') {
+                $f['cost']=$was['cost']; $f['cost_currency']=$was['cost_currency'] ?? '';
+                if (trim((string)($f['commission'] ?? ''))==='' && ($was['commission'] ?? '')!=='') { $f['commission']=$was['commission']; }
+            }
             if (empty($f['supplier']) && trim((string)($f['cost'] ?? ''))!=='') {
                 $f['supplier']=substr($this->rows("SELECT account FROM entries WHERE document_id=? AND account LIKE 'supplier:%'",[(int)$f['related']])[0]['account'] ?? '',9);
+            }
+        }
+        // Outside suppliers (such as Air Royal) charge the system price plus their service fee; the customer pays that total plus our service fee.
+        // A blank supplier cost or selling price is worked out from these parts. Only staff see the parts: printouts show the totals.
+        $priced=[];
+        if (in_array($kind,['sale','reissue'],true)) {
+            $currency=($f['cost_currency'] ?? '') ?: (($f['currency'] ?? '') ?: $base);
+            $places=$this->rate($currency,$day)['places'];
+            // A fee is an amount in the cost currency, or a percentage of what it is added to.
+            $fee=function(string $value,int $of) use ($places):int {
+                $value=str_replace('٪','%',Amounts::clean($value));
+                return str_ends_with($value,'%') ? Amounts::ratio($of,Amounts::parse(substr($value,0,-1),4),1000000) : Amounts::parse($value,$places);
+            };
+            $system=trim((string)($f['system_price'] ?? ''));
+            if ($system!=='') {
+                $minor=Amounts::parse($system,$places);
+                // A blank supplier fee uses the one saved for the supplier. The parts are kept for staff even when the totals are typed in.
+                $saved=trim((string)($f['supplier_fee'] ?? ''))!=='' ? (string)$f['supplier_fee']
+                    : ($this->rows('SELECT s.fee FROM supplier_fees s JOIN parties p ON p.id=s.party_id WHERE p.branch_id=? AND p.id=?',[$this->branch,(int)($f['supplier'] ?? 0)])[0]['fee'] ?? '0');
+                $charged=$fee($saved,$minor);
+                $priced=['system_price'=>Amounts::format($minor,$places),'supplier_fee'=>Amounts::format($charged,$places)];
+                if (trim((string)($f['cost'] ?? ''))==='') { $f['cost']=Amounts::format($minor+$charged,$places); $f['cost_currency']=$currency; }
+            }
+            $ours=trim((string)($f['service_fee'] ?? ''));
+            if ($ours!=='' && trim((string)($f['cost'] ?? ''))!=='') {
+                $total=Amounts::parse((string)$f['cost'],$places);
+                $added=$fee($ours,$total);
+                $priced['service_fee']=Amounts::format($added,$places);
+                if (trim((string)($f['amount'] ?? ''))==='' && trim((string)($f['converted'] ?? ''))==='') { $f['amount']=Amounts::format($total+$added,$places); $f['currency']=$currency; }
             }
         }
         $party=function(string $type) use ($f):array {
@@ -359,6 +391,7 @@ final class Books
             $meta['employee_id']=$f['employee'];
         }
         $meta+=['amount'=>$amount,'source'=>$source,'cost'=>$cost,'cost_currency'=>$costSource];
+        $meta+=$priced;
         if (in_array($kind,['sale','reissue','refund'],true)) {
             $client=$party('customer');
             if ($kind!=='sale' && (!$original || !in_array($original['kind'],['sale','reissue'],true) ||
@@ -393,6 +426,22 @@ final class Books
                 $supplier=$party('supplier');
                 $pair($credit?$supplier:$expense,$credit?$expense:$supplier,$cost,$costSource);
                 $meta['cost_rate']=$this->rate($costSource,$day)['rate'];
+            }
+            // Airline commission earned on the ticket: an amount or a percentage of the supplier cost, in the cost currency.
+            // It reduces what the supplier is owed and is booked as commission income, so the sale keeps one supplier amount.
+            $commission=str_replace('٪','%',Amounts::clean((string)($f['commission'] ?? '')));
+            if ($commission!=='') {
+                if (!isset($supplier)) { throw new DomainException('Enter the supplier cost to record airline commission.'); }
+                $places=$this->rate($costSource,$day)['places'];
+                $gross=Amounts::parse((string)$cost,$places);
+                $minor=str_ends_with($commission,'%') ? Amounts::ratio($gross,Amounts::parse(substr($commission,0,-1),4),1000000) : Amounts::parse($commission,$places);
+                if (!$minor || $minor>=$gross) { throw new DomainException('Airline commission must be more than zero and less than the supplier cost.'); }
+                $meta['commission']=Amounts::format($minor,$places);
+                $earned=['commission',$costSource];
+                $pair($credit?$earned:$supplier,$credit?$supplier:$earned,$meta['commission'],$costSource);
+                [$first,$second]=array_keys(array_filter($lines,fn($l)=>$l['account']===$supplier[0]));
+                $lines[$first]['native']+=$lines[$second]['native']; $lines[$first]['base']+=$lines[$second]['base'];
+                unset($lines[$second]); $lines=array_values($lines);
             }
             if ($kind==='refund') {
                 foreach ($lines as $entry) {

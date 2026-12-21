@@ -894,5 +894,22 @@
   "Agency fee": "رسوم الوكالة",
   "Taken off the customer credit. The customer only sees the net credit, never this fee.": "تُخصم من رصيد العميل. يرى العميل صافي المبلغ فقط ولا تظهر له هذه الرسوم.",
   "Ticket void": "إلغاء تذكرة",
-  "The penalty and agency fee use up the whole refund.": "الغرامة ورسوم الوكالة تستهلك كامل مبلغ الاسترداد."
+  "The penalty and agency fee use up the whole refund.": "الغرامة ورسوم الوكالة تستهلك كامل مبلغ الاسترداد.",
+  "Airline commission": "عمولة شركة الطيران",
+  "Airline commission returned": "عمولة شركة الطيران المستردة",
+  "Amount or %, such as 7%": "مبلغ أو نسبة، مثل 7%",
+  "The commission the airline takes back. Leave blank on a void to return the original commission.": "العمولة التي تستردها شركة الطيران. اتركها فارغة عند الإلغاء لإرجاع العمولة الأصلية.",
+  "In the cost currency, or a percentage of the supplier cost. It lowers what we owe the supplier and only staff see it.": "بعملة التكلفة، أو نسبة من تكلفة المورد. تخفض ما ندين به للمورد ولا يراها إلا الموظفون.",
+  "Our service fee": "رسوم خدمتنا",
+  "Amount or %": "مبلغ أو نسبة",
+  "Added to the supplier cost when the selling price is blank. The customer only sees the total.": "تضاف إلى تكلفة المورد عندما يكون سعر البيع فارغاً. لا يرى العميل إلا الإجمالي.",
+  "System price": "سعر النظام",
+  "The fare from the booking system, for suppliers that add their own service fee.": "السعر من نظام الحجز، للموردين الذين يضيفون رسوم خدمتهم.",
+  "Supplier service fee": "رسوم خدمة المورد",
+  "Filled in from the supplier. The supplier cost becomes the system price plus this fee.": "تُملأ من بيانات المورد. تصبح تكلفة المورد سعر النظام مضافاً إليه هذه الرسوم.",
+  "For outside suppliers that add their own service fee to the system price. It fills in on the sale form when this supplier is chosen. Customers and suppliers never see it on printouts. Leave it empty to remove it.": "للموردين الخارجيين الذين يضيفون رسوم خدمتهم إلى سعر النظام. تُملأ في نموذج البيع عند اختيار هذا المورد. لا يراها العملاء ولا الموردون في المطبوعات. اتركها فارغة لإزالتها.",
+  "Service fee: amount in supplier currency, or %": "رسوم الخدمة: مبلغ بعملة المورد أو نسبة",
+  "· Service fee": "· رسوم الخدمة",
+  "Enter the supplier cost to record airline commission.": "أدخل تكلفة المورد لتسجيل عمولة شركة الطيران.",
+  "Airline commission must be more than zero and less than the supplier cost.": "يجب أن تكون عمولة شركة الطيران أكبر من صفر وأقل من تكلفة المورد."
 }
