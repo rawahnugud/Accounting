@@ -796,6 +796,8 @@ final class OfficeController extends AbstractController
                 $to=$period==='last'?$month->modify('-1 day')->format('Y-m-d'):$today;
             }
             $statement=null; $error=null; $account=$accounts[$selected] ?? null; $balances=[];
+            $balanceList=$query->get('list','');
+            if (!in_array($balanceList,['customer','supplier'],true)) { $balanceList=''; }
             if (!$account) {
                 // With no account chosen, list who owes us, whom we owe and every bank or safe, each linking to its statement.
                 $held=[]; $last=[]; $totals=[];
@@ -804,7 +806,7 @@ final class OfficeController extends AbstractController
                 $labels=['customer'=>['Owes us','In credit'],'supplier'=>['Paid ahead','We owe'],'cash'=>['','Overdrawn']];
                 foreach ($accounts as $key=>$item) {
                     $kind=explode(':',$key)[0]; $n=$held[$key] ?? 0;
-                    if (!in_array($kind,['customer','supplier','cash'],true) || ($kind!=='cash' && $n===0)) { continue; }
+                    if (!in_array($kind,['customer','supplier','cash'],true) || ($balanceList!=='' && $kind!==$balanceList) || ($kind!=='cash' && $n===0)) { continue; }
                     $balances[$kind][]=$item+['key'=>$key,'minor'=>$n,'amount'=>Amounts::display($kind==='cash' ? $n : abs($n),$prec[$item['currency']]),'side'=>$n>0?'debit':($n<0?'credit':''),
                         'label'=>$n ? $labels[$kind][$n>0 ? 0 : 1] : '','last'=>$last[$key] ?? null];
                     $totals[$kind][$item['currency']]=($totals[$kind][$item['currency']] ?? 0)+($kind==='supplier' ? -$n : $n);
@@ -852,7 +854,7 @@ final class OfficeController extends AbstractController
                 $pdf->WriteHTML($this->renderView('account_statement_pdf.html.twig',compact('info','account','from','to','today','statement','profile','rtl','ageing')+['logo'=>$this->getParameter('kernel.project_dir').'/public/assets/midnight-travel.png']));
                 return new Response($pdf->Output('','S'),200,['Content-Type'=>'application/pdf','Content-Disposition'=>'attachment; filename="statement-'.$from.'-'.$to.'.pdf"']);
             }
-            return $this->render('account_statement.html.twig',['branch'=>$link]+compact('info','groups','account','selected','from','to','today','statement','profile','error','balances')+['totals'=>$totals ?? []]);
+            return $this->render('account_statement.html.twig',['branch'=>$link]+compact('info','groups','account','selected','from','to','today','statement','profile','error','balances','balanceList')+['totals'=>$totals ?? []]);
         }
         if ($section==='statements') {
             try {

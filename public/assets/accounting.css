@@ -960,21 +960,6 @@ html[data-theme=light] .nav-admin{border-color:var(--line)}
 /* Familiar, horizontal desktop sections; the phone keeps four destinations and More. */
 .nav-mobile-only{display:none}
 #chart-of-accounts{scroll-margin-top:6rem}
-@media screen and (min-width:1061px){
-  .staff .shell{margin-inline-start:0}
-  .sidebar{position:sticky;inset-block-start:0;width:100%;flex-direction:row;align-items:center;overflow:visible;padding:.15rem 1rem;gap:.75rem}
-  .sidebar>.brand{padding:.15rem .5rem;margin:0;border:0}
-  .sidebar>.brand img,html[data-theme=light] .sidebar>.brand img{width:116px;height:34px}
-  .sidebar>.brand img{padding-inline-start:116px}
-  html[data-theme=light] .sidebar>.brand img{padding:0;object-fit:contain}
-  .sidebar>.brand span{display:none}
-  .compact-nav{display:flex;align-items:center;gap:.1rem;padding:0}
-  .compact-nav>.nav-entry,.nav-more>summary{padding-inline:.48rem;white-space:nowrap;gap:.32rem}
-  .nav-more{position:relative}
-  .nav-more .nav-options{position:absolute;inset-inline-end:0;inset-block-start:100%;width:17rem;max-height:75vh;overflow:auto;padding:.35rem;background:var(--night);box-shadow:var(--shadow-lg)}
-  html[data-theme=light] .nav-more .nav-options{border:1px solid var(--line)}
-  .staff .topbar{position:static}
-}
 @media screen and (max-width:1060px){
   .staff .shell{margin-inline-start:0}
   .sidebar{position:sticky;inset-block-start:0;width:100%;overflow:visible;display:block;padding:0}
@@ -991,3 +976,34 @@ html[data-theme=light] .nav-admin{border-color:var(--line)}
   html[data-theme=light] .nav-more>summary[data-mobile-current]{color:var(--wine);background:var(--soft)}
   .staff .topbar{position:static}
 }
+
+.tabos-masthead,.tabos-nav{display:none}
+@media screen and (min-width:1061px){
+  .staff .shell{margin-inline-start:0}
+  .staff .topbar{position:static}
+  .sidebar{display:block;position:sticky;inset-block-start:0;width:100%;overflow:visible}
+  .compact-nav{display:none}
+  .tabos-masthead{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.3rem 1rem;background:var(--paper);color:var(--ink)}
+  .tabos-topbrand,.tabos-mast-actions{display:flex;align-items:center;gap:.8rem;min-height:2.4rem}
+  .tabos-topbrand{font-weight:600;text-decoration:none}
+  .tabos-topbrand img{width:120px;height:auto}
+  .tabos-mast-actions .logout{padding:0;margin:0;border:0}
+  .tabos-mast-actions .logout button{min-height:2rem;padding:.3rem .55rem;background:var(--rose);color:var(--wine)}
+  .tabos-nav{display:flex;min-height:3.7rem;background:var(--deep);padding-inline:.45rem}
+  .tabos-nav details{overflow:visible;position:relative;margin:0;padding:0;border:0;box-shadow:none;background:none}
+  .tabos-menu>summary{position:relative;display:grid;grid-template-columns:1fr auto;justify-items:center;gap:.18rem .25rem;padding:.42rem .7rem;min-height:3.7rem;border:0;color:#fff;font-size:.85rem;text-align:center;white-space:nowrap}
+  .tabos-menu>summary .icon{grid-column:1/-1;color:inherit;width:1.18rem;height:1.18rem}
+  .tabos-menu>summary::before{display:none}
+  .tabos-menu>summary::-webkit-details-marker,.tabos-sub>summary::-webkit-details-marker{display:none}
+  .tabos-caret{width:.3rem;height:.3rem;border-right:1px solid;border-bottom:1px solid;transform:rotate(45deg);align-self:center}
+  .tabos-menu[open]>summary,.tabos-menu[data-current]>summary,.tabos-menu>summary:hover{background:var(--paper);color:var(--wine);border:0}
+  .tabos-nav .tabos-options{position:absolute;z-index:1;inset-block-start:100%;inset-inline-start:0;width:14.5rem;padding:.35rem;margin:0;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius-sm);box-shadow:var(--shadow-lg)}
+  .tabos-nav .tabos-options a,.tabos-nav .tabos-sub>summary{display:flex;align-items:center;gap:.5rem;min-height:2.45rem;padding:.42rem .6rem;border:0;border-radius:var(--radius-sm);color:var(--ink);font-size:.85rem;text-decoration:none}
+  .tabos-nav .tabos-options a:hover,.tabos-nav .tabos-sub>summary:hover,.tabos-nav .tabos-sub[open]>summary{background:var(--soft);color:var(--wine)}
+  .tabos-sub>summary::before{display:none}
+  .tabos-sub>summary::after{content:"›";margin-inline-start:auto}
+  html[dir=rtl] .tabos-sub>summary::after{transform:scaleX(-1)}
+  .tabos-nav .tabos-sub>.tabos-options{inset-block-start:0;inset-inline-start:calc(100% - 1px)}
+  .tabos-nav :is(a,summary):focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+}
+@media print{.tabos-nav,.tabos-masthead{display:none!important}}

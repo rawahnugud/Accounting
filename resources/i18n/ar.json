@@ -942,5 +942,18 @@
   "New sales invoice": "فاتورة مبيعات جديدة",
   "Cash receipt": "استلام النقد",
   "Cash payment": "صرف النقد",
-  "Available actions": "العمليات المتاحة"
+  "Available actions": "العمليات المتاحة",
+  "Desktop navigation": "قائمة سطح المكتب",
+  "Supervisor dashboard": "نافذة المشرف",
+  "Customer balances": "أرصدة العملاء",
+  "Supplier balances": "أرصدة الموردين",
+  "Cash balances": "أرصدة النقد",
+  "Bank balances": "أرصدة البنوك",
+  "Find or edit a transaction": "عرض أو تعديل عملية",
+  "Refunds": "الاسترداد",
+  "Financial reports": "التقارير المالية",
+  "Employees": "الموظفون",
+  "Users": "المستخدمون",
+  "Control panel": "لوحة التحكم",
+  "No open balances in this list.": "لا توجد أرصدة مفتوحة في هذه القائمة."
 }

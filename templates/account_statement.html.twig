@@ -36,6 +36,8 @@
 })();
 </script>
 {% if error %}<p role="alert">{{ error|ui }}</p>{% endif %}
+{% if not statement and balanceList %}<p class="page-links"><strong>{{ (balanceList=='customer'?'Customer balances':'Supplier balances')|ui }}</strong><a href="{{ path('office',{branch:branch,section:'statement'}) }}">{{ 'All accounts'|ui }}</a></p>{% endif %}
+{% if not statement and balanceList and not balances %}<p>{{ 'No open balances in this list.'|ui }}</p>{% endif %}
 {% if not statement and balances %}<div class="statement-balances">
 {% for kind,title in {customer:['Customers','Net owed to us'],supplier:['Suppliers','Net we owe'],cash:['Banks and safes','Cash on hand']} %}{% if balances[kind]|default([]) %}
 {% set active=balances[kind]|filter(b=>b.minor!=0) %}{% set idle=balances[kind]|filter(b=>b.minor==0) %}
