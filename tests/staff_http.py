@@ -127,6 +127,10 @@ with tempfile.TemporaryDirectory() as temp:
                     picker = re.search(r'<select name="'+name+r'"[^>]*>(.*?)</select>',html,re.S)[1]
                     assert re.search(r'<option value="'+str(value)+r'"[^>]*selected',picker), url
                 assert 'href="/cash-safe?action=deposit#add-cash"' in home
+                intake=call("/cash-safe?action=deposit")
+                assert "Where did the cash come from?" in intake and 'class="cash-source"' in intake
+                assert '/transfer?destination=2' in intake and '/receipt?cash=2' in intake and '/deposit?cash=2' not in intake
+                assert 'data-entry-destination="destination"' in call("/transfer?destination=2&desk=safe&desk_field=destination")
             assert "Account statement" in call("/statement?account=cash:1")
             assert "Account statement" in call("/statement?account=cash:2")
             bank_statement = call("/statement?account=cash:1&list=bank")
@@ -258,6 +262,9 @@ with tempfile.TemporaryDirectory() as temp:
         review=call("/new",data)
         assert "Confirm posting" in review and 'class="card entry-review"' in review
         sale_page=call("/sale")
+        assert sale_page.index('id="entry-details"') < sale_page.index('id="entry-booking"') < sale_page.index('id="entry-supplier"')
+        assert 'data-fx-review' in sale_page
+        assert '/deposit?cash=2' in call("/cash-safe?action=deposit")
         assert "Fields marked with an asterisk are required." in sale_page and 'class="form-summary"' in sale_page
         assert 'name="mode" value="save"' in sale_page and 'name="mode" value="preview"' in sale_page
         assert '<details class="form-section focus-disclosure optional-notes">' in sale_page

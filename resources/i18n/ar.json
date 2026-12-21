@@ -1018,5 +1018,15 @@
   "Review amounts": "مراجعة المبالغ",
   "Pricing details and reference": "تفاصيل التسعير والمرجع",
   "Choose a task to get started.": "اختر العملية التي تريد البدء بها.",
-  "Airline and route": "شركة الطيران وخط السير"
+  "Airline and route": "شركة الطيران وخط السير",
+  "Where did the cash come from?": "من أين جاء النقد؟",
+  "Customer payment": "دفعة من عميل",
+  "Transfer from a bank or another safe": "تحويل من بنك أو خزينة أخرى",
+  "Choose the receiving safe": "اختر الخزينة المستلمة",
+  "Receiving safe": "الخزينة المستلمة",
+  "Amount sent": "المبلغ المحوّل",
+  "Customer and service": "العميل والخدمة",
+  "Price and supplier": "السعر والمورد",
+  "Rate used in this review": "سعر الصرف المستخدم في المراجعة",
+  "Review the exchange rate and converted amounts before posting.": "راجع سعر الصرف والمبالغ بعد التحويل قبل الترحيل."
 }
