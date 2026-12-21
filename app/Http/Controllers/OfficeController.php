@@ -1098,7 +1098,8 @@ final class OfficeController extends AbstractController
         // Sales show their profit in the reporting currency: revenue less supplier cost on this document.
         if ($doc && in_array($doc['kind'],['sale','reissue','refund'],true)) {
             $show=function($v,$c) use ($prec) { try { return Amounts::display(Amounts::parse((string)$v,$prec[$c] ?? 2),$prec[$c] ?? 2); } catch (\DomainException) { return $v; } };
-            $doc['price']=$show($doc['details']['amount'] ?? '0',$doc['details']['source'] ?? '');
+            // A refund with a penalty or agency fee shows the customer's net credit, never the fee.
+            $doc['price']=$show(($doc['details']['credit'] ?? '') ?: ($doc['details']['amount'] ?? '0'),$doc['details']['source'] ?? '');
             $doc['cost']=$show(($doc['details']['cost'] ?? '') ?: '0',($doc['details']['cost_currency'] ?? '') ?: ($doc['details']['source'] ?? ''));
             $doc['profit']=Amounts::display(-array_sum(array_map(fn($t)=>in_array($t['account'],['sales','service_cost'],true) ? $inView($t['currency'],(int)$t['native'],(int)$t['base']) : 0,$totals)),$prec[$view]);
         }
