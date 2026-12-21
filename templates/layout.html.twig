@@ -5,7 +5,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#85144b">
 <title>{{ title|ui }} · {{ 'Midnight Travel Accounting'|ui }}</title>
-<link rel="stylesheet" href="{{ app.request.basePath }}/assets/accounting.css?v=51">
+<link rel="stylesheet" href="{{ app.request.basePath }}/assets/accounting.css?v=52">
 <link rel="icon" href="{{ app.request.basePath }}/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="{{ app.request.basePath }}/assets/favicon.png"><link rel="apple-touch-icon" href="{{ app.request.basePath }}/assets/apple-touch-icon.png">
 <script>try{if(localStorage.getItem('theme')!=='dark')document.documentElement.dataset.theme='light'}catch(e){}</script>
 </head>
@@ -25,13 +25,13 @@
 <div class="tabos-masthead">
 <a class="tabos-topbrand" href="{{ path('home') }}"><img src="{{ app.request.basePath }}/assets/midnight-travel.png" width="600" height="176" alt="Midnight Travel"><span>{{ 'Accounting'|ui }}</span></a>
 <div class="tabos-mast-actions">
-{% if hasWorkspace %}<a href="{{ path('office',{branch:navBranch,section:'dashboard'}) }}">{{ icon('home') }} {{ 'Home'|ui }}</a>{% endif %}
+
 <form class="logout" action="{{ path('logout') }}" method="post">{{ include('csrf.html.twig') }}<button>{{ 'Sign out'|ui }}</button></form>
 </div>
 </div>
 {{ include('desktop_navigation.html.twig') }}
 <nav class="compact-nav{{ hasWorkspace?'':' compact-nav-basic' }}" aria-label="{{ 'Main navigation'|ui }}">
-<a class="nav-entry" href="{{ hasWorkspace ? path('office',{branch:navBranch,section:'dashboard'}) : path('home') }}" {% if route=='home' or routeSection=='dashboard' %}aria-current="page"{% endif %}>{{ icon('home') }}<span>{{ 'Home'|ui }}</span></a>
+<a class="nav-entry" href="{{ hasWorkspace ? path('office',{branch:navBranch,section:'dashboard'}) : path('home') }}" {% if route=='home' or routeSection=='dashboard' %}aria-current="page"{% endif %}>{{ icon('home') }}<span>{{ 'Dashboard'|ui }}</span></a>
 {% if hasWorkspace %}
 {% for area,item in {'services':['Services','sale'],'accounts':['Accounts','list'],'cash-safe':['Cash Safe','payroll'],'banks':['Banks','cash'],'staff-salaries':['Staff & Salaries','user']} %}
 <a class="nav-entry{{ area in ['services','staff-salaries']?' nav-desktop-only' }}" href="{{ path('work_area',{branch:navBranch,section:area}) }}" {% if route=='work_area' and routeSection==area %}aria-current="page"{% endif %}>{{ icon(item[1]) }}<span>{{ item[0]|ui }}</span></a>

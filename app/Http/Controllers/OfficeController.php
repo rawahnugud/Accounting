@@ -930,6 +930,29 @@ final class OfficeController extends AbstractController
                 OR number IN (SELECT 'D-'||n.document_id FROM document_numbers n WHERE instr(lower(n.label),lower(?))>0))";
             array_push($args,$term,$branch,$term,substr(json_encode($term),1,-1),$term);
         }
+        $historyViews=[
+            'sales'=>'Sales invoices','refunds'=>'Refund history',
+            'safe-in'=>'Cash receipts','safe-out'=>'Cash payments',
+            'bank-in'=>'Bank deposits','bank-out'=>'Bank withdrawals',
+        ];
+        if ($info['role']==='admin') { $historyViews['payroll']='Payroll history'; }
+        $history=in_array($section,['report','export','workbook'],true) && $slug!=='d' ? $query->get('history','') : '';
+        if (!isset($historyViews[$history])) { $history=''; }
+        if (in_array($history,['sales','refunds','payroll'],true)) {
+            $kinds=match($history) {
+                'sales'=>['sale'], 'refunds'=>['refund','customer_refund'],
+                'payroll'=>['payroll','salary_payment','advance','recovery'],
+            };
+            $where[]='kind IN ('.implode(',',array_fill(0,count($kinds),'?')).')';
+            array_push($args,...$kinds);
+        } elseif ($history!=='') {
+            [$kind,$direction]=explode('-',$history,2);
+            $comparison=$direction==='in' ? '>' : '<';
+            // Choose documents by the cash-side movement, then retain every journal line for each match.
+            $where[]="number IN (SELECT m.number FROM ledger m JOIN cash_accounts a ON m.account='cash:'||a.id AND a.branch_id=m.branch_id
+                WHERE m.branch_id=? AND a.kind=? AND m.native_minor $comparison 0)";
+            array_push($args,$branch,$kind);
+        }
         $condition=implode(' AND ',$where);
         // Forms need no totals, and only the ledger and its exports list lines.
         $totals=$section==='post' ? [] : $this->rows("SELECT account,currency,SUM(native_minor) AS native,SUM(base_minor) AS base FROM ledger WHERE $condition GROUP BY account,currency ORDER BY account",$args);
@@ -1156,7 +1179,7 @@ final class OfficeController extends AbstractController
             $preview[$i]['native']=Amounts::display($e['native'],$prec[$e['currency']]);
             $preview[$i]['base']=Amounts::display($e['base'],$prec[$info['base']]);
         }
-        return $this->render('office.html.twig',['branch'=>$link]+compact('sale','payment','section','info','metrics','dual','banks','parties','cash','names','doc','lines','totals','prec','preview','f','aging','schedule','services','pending','back','duplicate')+['profile'=>$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [],
+        return $this->render('office.html.twig',['branch'=>$link]+compact('history','historyViews','sale','payment','section','info','metrics','dual','banks','parties','cash','names','doc','lines','totals','prec','preview','f','aging','schedule','services','pending','back','duplicate')+['profile'=>$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [],
             'recentSales'=>$recentSales,'pulse'=>$pulse,'trend'=>$trend,'owe'=>$owe,'buckets'=>$buckets,'adminTypes'=>Books::ADMIN_TYPES,'truncated'=>$truncated,'expenseCategories'=>Books::EXPENSE_CATEGORIES,
             // Reissues and refunds pick from ticket sales, tagged with their customer so the list narrows to the chosen one.
             'recentDocs'=>$section==='post' ? $this->rows('SELECT id,reference,day,json_extract(details,\'$.passenger\') AS passenger,json_extract(details,\'$.ticket\') AS ticket,(SELECT substr(e.account,10) FROM entries e WHERE e.document_id=d.id AND e.account LIKE \'customer:%\' LIMIT 1) AS customer
