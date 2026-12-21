@@ -149,7 +149,7 @@ final class OfficeController extends AbstractController
         $rows=$this->rows("SELECT c.name AS company,b.id,b.name,c.reporting_currency AS currency,v.decimals,
             COALESCE(SUM(CASE WHEN l.account='sales' THEN -l.base_minor ELSE 0 END),0) AS sales,
             COALESCE(SUM(CASE WHEN l.account LIKE 'cash:%' THEN l.base_minor ELSE 0 END),0) AS cash,
-            COALESCE(SUM(CASE WHEN l.account IN ('sales','service_cost','expense','salary_expense','fx') THEN -l.base_minor ELSE 0 END),0) AS profit
+            COALESCE(SUM(CASE WHEN l.account IN ('sales','service_cost','commission','expense','salary_expense','fx') THEN -l.base_minor ELSE 0 END),0) AS profit
             FROM branches b JOIN companies c ON c.id=b.company_id JOIN currencies v ON v.code=c.reporting_currency
             LEFT JOIN ledger l ON l.branch_id=b.id GROUP BY b.id ORDER BY c.name,b.name");
         $totals=[];
@@ -205,7 +205,7 @@ final class OfficeController extends AbstractController
             'employees'=>$this->rows("SELECT p.*,b.name AS branch,l.user_id AS login_id FROM parties p JOIN branches b ON b.id=p.branch_id LEFT JOIN employee_logins l ON l.employee_id=p.id WHERE kind='employee'"),
             'leave'=>$this->rows('SELECT l.*,p.name FROM staff_leave l JOIN parties p ON p.id=l.employee_id ORDER BY l.id DESC LIMIT 100'),
             'users'=>$this->rows('SELECT id,name,email,is_admin FROM users ORDER BY name'),
-            'parties'=>$this->rows("SELECT p.*,(SELECT GROUP_CONCAT(DISTINCT e.currency) FROM entries a JOIN entries e ON e.document_id=a.document_id WHERE a.account=p.kind||':'||p.id) AS entry_currencies,b.name AS branch,t.job_title,t.salary_minor,k.limit_minor,c.decimals FROM parties p JOIN branches b ON b.id=p.branch_id JOIN currencies c ON c.code=p.currency LEFT JOIN employee_terms t ON t.employee_id=p.id LEFT JOIN credit_limits k ON k.party_id=p.id ORDER BY b.name,p.name"),
+            'parties'=>$this->rows("SELECT p.*,(SELECT GROUP_CONCAT(DISTINCT e.currency) FROM entries a JOIN entries e ON e.document_id=a.document_id WHERE a.account=p.kind||':'||p.id) AS entry_currencies,b.name AS branch,t.job_title,t.salary_minor,k.limit_minor,a.fee,c.decimals FROM parties p JOIN branches b ON b.id=p.branch_id JOIN currencies c ON c.code=p.currency LEFT JOIN employee_terms t ON t.employee_id=p.id LEFT JOIN credit_limits k ON k.party_id=p.id LEFT JOIN supplier_fees a ON a.party_id=p.id ORDER BY b.name,p.name"),
             'profiles'=>$this->rows('SELECT p.*,c.name FROM company_profiles p JOIN companies c ON c.id=p.company_id'),
             'obligations'=>$this->rows("SELECT d.id,d.reference,b.name FROM documents d JOIN branches b ON b.id=d.branch_id WHERE kind IN ('liability','loan') AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id)"),
             'banks'=>$this->rows('SELECT a.*,b.name AS branch FROM cash_accounts a JOIN branches b ON b.id=a.branch_id'),
@@ -424,6 +424,7 @@ final class OfficeController extends AbstractController
             }
             if (!$bank) {
                 $this->db->prepare('DELETE FROM credit_limits WHERE party_id=?')->execute([$id]);
+                $this->db->prepare('DELETE FROM supplier_fees WHERE party_id=?')->execute([$id]);
                 $this->db->prepare('DELETE FROM employee_terms WHERE employee_id=?')->execute([$id]);
             }
             $run("DELETE FROM $table WHERE id=?",[$id]);
@@ -465,6 +466,15 @@ final class OfficeController extends AbstractController
             } else {
                 $run('INSERT INTO credit_limits VALUES (?,?) ON CONFLICT(party_id) DO UPDATE SET limit_minor=excluded.limit_minor',[$account['id'],$minor]);
             } break;
+        case 'supplier fee':
+            // The service fee an outside supplier adds to the system price: an amount in its currency or a percentage. Empty or zero removes it.
+            $account=$this->rows("SELECT p.id,c.decimals FROM parties p JOIN currencies c ON c.code=p.currency WHERE p.id=? AND p.kind='supplier'",[$f['party'] ?? 0])[0] ?? throw new DomainException('Choose an eligible account.');
+            $fee=str_replace('٪','%',Amounts::clean((string)($f['amount'] ?? '')));
+            $percent=str_ends_with($fee,'%');
+            $minor=$fee==='' ? 0 : ($percent ? Amounts::parse(substr($fee,0,-1),4) : Amounts::parse($fee,(int)$account['decimals']));
+            if (!$minor) { $this->db->prepare('DELETE FROM supplier_fees WHERE party_id=?')->execute([$account['id']]); break; }
+            $fee=$percent ? rtrim(rtrim(Amounts::format($minor,4),'0'),'.').'%' : Amounts::format($minor,(int)$account['decimals']);
+            $run('INSERT INTO supplier_fees VALUES (?,?) ON CONFLICT(party_id) DO UPDATE SET fee=excluded.fee',[$account['id'],$fee]); break;
         case 'installment':
             $row=$this->rows("SELECT o.original_minor,c.decimals FROM open_items o JOIN currencies c ON c.code=o.currency WHERE id=? AND kind IN ('liability','loan')",[$f['document']])[0] ?? throw new DomainException('Choose an active obligation.');
             $minor=Amounts::parse($this->field($f,'amount'),$row['decimals']);
@@ -697,7 +707,7 @@ final class OfficeController extends AbstractController
             }
         }
         $prec=array_column($this->rows('SELECT * FROM currencies'),'decimals','code');
-        $parties=$this->rows('SELECT * FROM parties WHERE branch_id=? ORDER BY kind,name',[$branch]);
+        $parties=$this->rows('SELECT p.*,s.fee FROM parties p LEFT JOIN supplier_fees s ON s.party_id=p.id WHERE p.branch_id=? ORDER BY p.kind,p.name',[$branch]);
         $cash=$this->rows('SELECT * FROM cash_accounts WHERE branch_id=? ORDER BY name',[$branch]);
         // Every screen shows totals in one chosen currency: the reporting currency or any currency with a rate.
         // ?in=SDG picks it and the session remembers it. Amounts already in that currency stay as they are;
@@ -713,7 +723,7 @@ final class OfficeController extends AbstractController
             if ($currency===$view) { return $native; }
             return $view===$info['base'] ? $base : $books->fromBase($base,$view,$asOf);
         };
-        $names=['sales'=>'Sales revenue','service_cost'=>'Supplier costs','salary_expense'=>'Payroll expense','expense'=>'Other expenses','equity'=>'Owner equity','fx'=>'Exchange differences'];
+        $names=['sales'=>'Sales revenue','service_cost'=>'Supplier costs','commission'=>'Airline commission','salary_expense'=>'Payroll expense','expense'=>'Other expenses','equity'=>'Owner equity','fx'=>'Exchange differences'];
         $names=array_map([$this->language,'label'],$names);
         foreach ($cash as $a) { $names['cash:'.$a['id']]=$a['name']; }
         foreach ($parties as $a) {
@@ -860,8 +870,8 @@ final class OfficeController extends AbstractController
                 foreach ($report[$part] as &$v) { $v=Amounts::display($v,$prec[$view]); } unset($v);
             }
             foreach ($report['performance'] as &$row) {
-                $row['margin']=Amounts::display($row['sales']-$row['cost'],$prec[$view]);
-                foreach (['sales','cost'] as $col) { $row[$col]=Amounts::display($row[$col],$prec[$view]); }
+                $row['margin']=Amounts::display($row['sales']-$row['cost']+$row['commission'],$prec[$view]);
+                foreach (['sales','cost','commission'] as $col) { $row[$col]=Amounts::display($row[$col],$prec[$view]); }
             } unset($row);
             foreach ($report['flows'] as &$v) { $v=Amounts::display((int)$v,$prec[$view]); } unset($v);
             foreach ($report['aging'] as &$row) {
@@ -939,9 +949,9 @@ final class OfficeController extends AbstractController
             case 'supplier': $metrics['Supplier payables']+=max(0,-$v); break;
             case 'creditor': case 'employee': $metrics['Other obligations']+=max(0,-$v); break;
             case 'sales': $metrics['Sales']-=$v; break;
-            case 'service_cost': $metrics['Supplier costs']+=$v; break;
+            case 'service_cost': case 'commission': $metrics['Supplier costs']+=$v; break;
             }
-            if (in_array($code,['sales','service_cost','salary_expense','expense','fx'],true)) { $metrics['Net profit']-=$v; }
+            if (in_array($code,['sales','service_cost','commission','salary_expense','expense','fx'],true)) { $metrics['Net profit']-=$v; }
             $t['amount']=Amounts::display($t['native'],$prec[$t['currency']]);
             $t['report']=Amounts::display($v,$prec[$view]);
         } unset($t);
@@ -950,10 +960,10 @@ final class OfficeController extends AbstractController
         $dual=[]; $banks=[]; $pulse=[];
         if ($section==='dashboard') {
             $month=$this->rows("SELECT account,currency,SUM(native_minor) AS native,SUM(base_minor) AS base FROM ledger WHERE branch_id=? AND day BETWEEN ? AND ?
-                AND account IN ('sales','service_cost') GROUP BY account,currency",[$branch,date('Y-m-01'),date('Y-m-d')]);
+                AND account IN ('sales','service_cost','commission') GROUP BY account,currency",[$branch,date('Y-m-01'),date('Y-m-d')]);
             foreach ($month as &$m) { $m['base']=$inView($m['currency'],(int)$m['native'],(int)$m['base']); } unset($m);
             $metrics['Sales this month']=-array_sum(array_column(array_filter($month,fn($r)=>$r['account']==='sales'),'base'));
-            $metrics['Gross profit this month']=$metrics['Sales this month']-array_sum(array_column(array_filter($month,fn($r)=>$r['account']==='service_cost'),'base'));
+            $metrics['Gross profit this month']=$metrics['Sales this month']-array_sum(array_column(array_filter($month,fn($r)=>$r['account']!=='sales'),'base'));
             // Dashboard cards: change against the same days of last month, sales count and margin.
             $lastStart=date('Y-m-01',strtotime('first day of last month'));
             $lastEnd=min(date('Y-m-t',strtotime($lastStart)),substr($lastStart,0,8).date('d'));
@@ -1012,7 +1022,7 @@ final class OfficeController extends AbstractController
             // Six months of sales and gross profit for the trend chart.
             for ($i=5;$i>=0;$i--) { $trend[date('Y-m',strtotime("first day of -$i month"))]=['sales'=>0,'profit'=>0]; }
             foreach ($this->rows("SELECT substr(day,1,7) AS m,account,currency,SUM(native_minor) AS native,SUM(base_minor) AS base FROM ledger
-                WHERE branch_id=? AND day BETWEEN ? AND ? AND account IN ('sales','service_cost') GROUP BY 1,2,3",[$branch,array_key_first($trend).'-01',date('Y-m-d')]) as $r) {
+                WHERE branch_id=? AND day BETWEEN ? AND ? AND account IN ('sales','service_cost','commission') GROUP BY 1,2,3",[$branch,array_key_first($trend).'-01',date('Y-m-d')]) as $r) {
                 $v=$inView($r['currency'],(int)$r['native'],(int)$r['base']);
                 if ($r['account']==='sales') { $trend[$r['m']]['sales']-=$v; }
                 $trend[$r['m']]['profit']-=$v;
@@ -1065,7 +1075,7 @@ final class OfficeController extends AbstractController
         $recentSales=$section==='dashboard' ? $this->rows("SELECT d.id,d.kind,d.day,d.reference,
             MAX(p.name) AS customer,d.details,
             -SUM(CASE WHEN e.account='sales' THEN e.base_minor ELSE 0 END) AS revenue,
-            SUM(CASE WHEN e.account='service_cost' THEN e.base_minor ELSE 0 END) AS cost
+            SUM(CASE WHEN e.account IN ('service_cost','commission') THEN e.base_minor ELSE 0 END) AS cost
             FROM documents d JOIN entries e ON e.document_id=d.id
             LEFT JOIN parties p ON p.branch_id=d.branch_id AND e.account='customer:'||p.id
             WHERE d.id IN (SELECT s.id FROM documents s WHERE s.branch_id=? AND s.kind IN ('sale','reissue','refund')
@@ -1075,11 +1085,11 @@ final class OfficeController extends AbstractController
         $saleIds=array_map('intval',array_column($recentSales,'id')) ?: [0];
         $saleValue=[];
         foreach ($this->rows("SELECT document_id,account,currency,SUM(native_minor) AS native,SUM(base_minor) AS base FROM entries
-            WHERE document_id IN (".implode(',',$saleIds).") AND account IN ('sales','service_cost') GROUP BY 1,2,3") as $e) {
+            WHERE document_id IN (".implode(',',$saleIds).") AND account IN ('sales','service_cost','commission') GROUP BY 1,2,3") as $e) {
             $saleValue[$e['document_id']][$e['account']]=($saleValue[$e['document_id']][$e['account']] ?? 0)+$inView($e['currency'],(int)$e['native'],(int)$e['base']);
         }
         foreach ($recentSales as &$sale) {
-            $revenue=-($saleValue[$sale['id']]['sales'] ?? 0); $cost=$saleValue[$sale['id']]['service_cost'] ?? 0;
+            $revenue=-($saleValue[$sale['id']]['sales'] ?? 0); $cost=($saleValue[$sale['id']]['service_cost'] ?? 0)+($saleValue[$sale['id']]['commission'] ?? 0);
             $sale['margin']=Amounts::display($revenue-$cost,$prec[$view]);
             $sale['total']=Amounts::display($revenue,$prec[$view]);
             $meta=json_decode($sale['details'],true) ?: [];
@@ -1101,7 +1111,7 @@ final class OfficeController extends AbstractController
             // A refund with a penalty or agency fee shows the customer's net credit, never the fee.
             $doc['price']=$show(($doc['details']['credit'] ?? '') ?: ($doc['details']['amount'] ?? '0'),$doc['details']['source'] ?? '');
             $doc['cost']=$show(($doc['details']['cost'] ?? '') ?: '0',($doc['details']['cost_currency'] ?? '') ?: ($doc['details']['source'] ?? ''));
-            $doc['profit']=Amounts::display(-array_sum(array_map(fn($t)=>in_array($t['account'],['sales','service_cost'],true) ? $inView($t['currency'],(int)$t['native'],(int)$t['base']) : 0,$totals)),$prec[$view]);
+            $doc['profit']=Amounts::display(-array_sum(array_map(fn($t)=>in_array($t['account'],['sales','service_cost','commission'],true) ? $inView($t['currency'],(int)$t['native'],(int)$t['base']) : 0,$totals)),$prec[$view]);
         }
         if ($doc && $doc['kind']==='sale' && !$doc['voided'] && $query->get('download')==='invoice') { return $this->invoice($branch,$doc,$info,$prec,$r); }
         $sale=null;

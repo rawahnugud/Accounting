@@ -39,6 +39,7 @@
 {% if travel %}<label>{{ 'Service'|ui }}<select name="service"><option value="">{{ 'Choose service'|ui }}</option>{% if f.service|default('') and f.service not in services|map(s=>s.name) %}<option value="{{ f.service }}" selected>{{ f.service|ui }}</option>{% endif %}{% for s in services %}<option value="{{ s.name }}" {{ f.service|default('')==s.name?'selected' }}>{{ s.name|ui }}</option>{% endfor %}</select></label>
 {% endif %}
 {% if kind!='reverse' %}<label>{{ (kind=='sale'?'Selling price':(kind=='reissue'?'Additional selling price':(kind=='refund'?'Refund before deductions':'Amount')))|ui }}{% if 'cash' in accounts or kind=='balance_transfer' %} <bdi data-cash-currency></bdi>{% endif %}{% if currencyPicker %}<span class="joined">{% endif %}<input name="amount" inputmode="decimal" value="{{ f.amount|default('') }}" {{ not travel and kind!='payroll'?'required' }}>{% if currencyPicker %}<select name="currency" aria-label="{{ 'Amount currency'|ui }}">{% for code,n in prec %}<option {{ f.currency|default(info.base)==code?'selected' }}>{{ code }}</option>{% endfor %}</select></span>{% endif %}<small>{{ (kind=='payroll'?'Leave blank to use the employee’s saved salary.':'')|ui }}</small></label>
+{% if kind in ['sale','reissue'] %}<label>{{ 'Our service fee'|ui }} {{ '(optional)'|ui }}<input name="service_fee" value="{{ f.service_fee|default('') }}" placeholder="{{ 'Amount or %'|ui }}"><small>{{ 'Added to the supplier cost when the selling price is blank. The customer only sees the total.'|ui }}</small></label>{% endif %}
 {% if kind=='refund' %}<label>{{ 'Refund or void'|ui }}<select name="void"><option value="">{{ 'Refund'|ui }}</option><option value="1" {{ f.void|default('') ? 'selected' }}>{{ 'Void (ticket cancelled)'|ui }}</option></select><small>{{ 'Leave the amount blank for the full original price. A void with a blank supplier cost also returns the full original cost.'|ui }}</small></label>
 <label>{{ 'Airline penalty'|ui }} {{ '(optional)'|ui }}<input name="penalty" inputmode="decimal" value="{{ f.penalty|default('') }}"><small>{{ 'Taken off the customer credit. The customer sees it.'|ui }}</small></label>
 <label>{{ 'Agency fee'|ui }} {{ '(optional)'|ui }}<input name="agency_fee" inputmode="decimal" value="{{ f.agency_fee|default('') }}"><small>{{ 'Taken off the customer credit. The customer only sees the net credit, never this fee.'|ui }}</small></label>
@@ -47,7 +48,10 @@
 {% if travel %}{{ dateRef }}</div></section>
 <section class="form-section"><h2><span>2</span>{{ 'Supplier'|ui }} <small>{{ '(optional)'|ui }}</small></h2><div class="grid">
 {% set field='supplier' %}{{ include('account_field.html.twig') }}
-<label>{{ 'Supplier cost'|ui }}<span class="joined"><input name="cost" inputmode="decimal" value="{{ f.cost|default('') }}"><select name="cost_currency" aria-label="{{ 'Supplier cost currency'|ui }}">{% for code,n in prec %}<option {{ f.cost_currency|default(f.currency|default(info.base))==code?'selected' }}>{{ code }}</option>{% endfor %}</select></span><small>{{ 'Select the supplier when entering a cost.'|ui }}</small></label>
+{% if kind in ['sale','reissue'] %}<label>{{ 'System price'|ui }} {{ '(optional)'|ui }}<input name="system_price" inputmode="decimal" value="{{ f.system_price|default('') }}"><small>{{ 'The fare from the booking system, for suppliers that add their own service fee.'|ui }}</small></label>
+<label>{{ 'Supplier service fee'|ui }}<input name="supplier_fee" value="{{ f.supplier_fee|default('') }}" placeholder="{{ 'Amount or %'|ui }}"><small>{{ 'Filled in from the supplier. The supplier cost becomes the system price plus this fee.'|ui }}</small></label>
+{% endif %}<label>{{ 'Supplier cost'|ui }}<span class="joined"><input name="cost" inputmode="decimal" value="{{ f.cost|default('') }}"><select name="cost_currency" aria-label="{{ 'Supplier cost currency'|ui }}">{% for code,n in prec %}<option {{ f.cost_currency|default(f.currency|default(info.base))==code?'selected' }}>{{ code }}</option>{% endfor %}</select></span><small>{{ 'Select the supplier when entering a cost.'|ui }}</small></label>
+<label>{{ (kind=='refund'?'Airline commission returned':'Airline commission')|ui }} {{ '(optional)'|ui }}<input name="commission" value="{{ f.commission|default('') }}" placeholder="{{ 'Amount or %, such as 7%'|ui }}"><small>{{ (kind=='refund'?'The commission the airline takes back. Leave blank on a void to return the original commission.':'In the cost currency, or a percentage of the supplier cost. It lowers what we owe the supplier and only staff see it.')|ui }}</small></label>
 </div></section>
 <section class="form-section"><h2><span>3</span>{{ 'Booking details'|ui }}</h2><div class="grid">
 {% endif %}
@@ -105,6 +109,11 @@ document.querySelectorAll('.task-form select[name=customer],.task-form select[na
         if (real.length===1) { select.value=real[0].value; }
         else if (name==='cash' && real.some(o=>o.value===remembered)) { select.value=remembered; }
     });
+    // Choosing a supplier fills in its saved service fee, unless staff typed their own.
+    if (el.supplier_fee) {
+        const pick=function() { const o=el.supplier.selectedOptions[0], saved=(o && o.dataset.fee) || ''; if (!el.supplier_fee.value.trim() || el.supplier_fee.value===el.supplier_fee.dataset.auto) { el.supplier_fee.value=saved; el.supplier_fee.dataset.auto=saved; } };
+        el.supplier.addEventListener('change',pick); if (!el.supplier_fee.value) { pick(); }
+    }
     function refresh() {
         const used=new Set(accounts.map(currencyOf).filter(Boolean));
         if (el.currency) { used.add(el.currency.value); }
@@ -137,14 +146,28 @@ document.querySelectorAll('.task-form select[name=customer],.task-form select[na
     const money=(v,c)=>v.toLocaleString('en-US',{minimumFractionDigits:prec[c] ?? 2,maximumFractionDigits:prec[c] ?? 2})+(c ? ' '+c : '');
     const sum=(key,text,negative)=>{ const dd=form.querySelector('[data-sum='+key+']'); if (dd) { dd.textContent=text; dd.classList.toggle('negative',!!negative); } };
     function summarise() {
-        let amount=number(el.amount && el.amount.value); const currency=el.currency ? el.currency.value : (currencyOf(el.from ? 'from' : 'cash') || '');
+        let amount=number(el.amount && el.amount.value), currency=el.currency ? el.currency.value : (currencyOf(el.from ? 'from' : 'cash') || '');
         let cost=number(el.cost && el.cost.value), costCurrency=el.cost_currency ? el.cost_currency.value : currency;
+        // An outside supplier's cost is the system price plus its fee, and a blank price is that cost plus our fee: shown as hints, worked out on save.
+        const part=(v,of)=>{ v=(v||'').trim().replace('٪','%'); const pct=v.endsWith('%'), n=number(pct ? v.slice(0,-1) : v); return n===null ? 0 : (pct ? of*n/100 : n); };
+        const system=el.system_price ? number(el.system_price.value) : null;
+        if (el.system_price) {
+            if (cost===null && system!==null) { cost=system+part(el.supplier_fee.value,system); costCurrency=el.cost_currency.value; }
+            el.cost.placeholder=system!==null ? '= '+money(system+part(el.supplier_fee.value,system),'') : '';
+            const fill=amount===null && cost!==null && el.service_fee.value.trim();
+            if (fill) { amount=cost+part(el.service_fee.value,cost); currency=costCurrency; }
+            el.amount.placeholder=fill ? '= '+money(amount,'') : '';
+        }
+        // Airline commission lowers the net supplier cost, per passenger: an amount, or a percentage of each passenger's cost.
+        const rawCommission=el.commission ? el.commission.value.trim().replace('٪','%') : '', pct=rawCommission.endsWith('%');
+        const rate=number(pct ? rawCommission.slice(0,-1) : rawCommission), earned=c=>rate===null || c===null ? 0 : (pct ? c*rate/100 : rate);
         // Extra passengers add their own price and cost, or repeat the first passenger's when left blank.
         const firstAmount=amount, firstCost=cost;
+        if (cost!==null) { cost-=earned(cost); }
         form.querySelectorAll('[data-passengers] .passenger-row').forEach(function(row) {
-            const [a,c]=[...row.querySelectorAll('input[inputmode]')].map(i=>i.value.trim() ? number(i.value) : null);
+            const [a,c]=[...row.querySelectorAll('input[inputmode]')].map(i=>i.value.trim() ? number(i.value) : null), own=c ?? firstCost;
             if (amount!==null) { amount+=a ?? firstAmount; }
-            if (cost!==null || c!==null) { cost=(cost || 0)+(c ?? firstCost ?? 0); }
+            if (cost!==null || c!==null) { cost=(cost || 0)+(own ?? 0)-earned(own); }
         });
         // A refund's penalty and agency fee come off the customer's credit.
         if (el.penalty && amount!==null) { amount-=(number(el.penalty.value) || 0)+(number(el.agency_fee.value) || 0); }

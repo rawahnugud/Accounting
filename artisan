@@ -30,6 +30,7 @@ $cli->register('migrate')->setDescription('Apply pending Accounting schema migra
             '2026_11_29_000011_approvals' => '011_approvals.sql',
             '2026_12_18_000012_payment_details' => '012_payment_details.sql',
             '2026_12_21_000013_emd_service' => '013_emd_service.sql',
+            '2026_12_21_000014_supplier_fees' => '014_supplier_fees.sql',
         ];
         $db->exec('BEGIN IMMEDIATE');
         try {

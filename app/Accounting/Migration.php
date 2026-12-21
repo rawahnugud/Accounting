@@ -14,7 +14,7 @@ use Symfony\Component\Uid\Uuid;
 final class Migration
 {
     public const ACCOUNTS=['type','name','currency','details'];
-    public const TRANSACTIONS=['type','date','reference','customer','supplier','creditor','bank','side','amount','currency','cost','cost_currency','rate','passenger','ticket','pnr','airline','route','service','note'];
+    public const TRANSACTIONS=['type','date','reference','customer','supplier','creditor','bank','side','amount','currency','cost','cost_currency','commission','rate','passenger','ticket','pnr','airline','route','service','note'];
     public const KINDS=['opening','opening_party','sale','receipt','supplier_payment','customer_refund','supplier_refund','liability','loan','repayment','fee','deposit','withdrawal'];
     private const DETAILS=['passenger','ticket','pnr','airline','route','service','note'];
     // Fixed so the same row always gets the same request key and a second import of a file is recognised.
@@ -67,7 +67,7 @@ final class Migration
             GROUP BY d.id ORDER BY d.day,d.id",[$this->branch,...self::KINDS]) as $d) {
             $m=json_decode($d['details'],true,512,JSON_THROW_ON_ERROR);
             $row=['type'=>$d['kind'],'date'=>$d['day'],'reference'=>$d['reference'],'side'=>$m['side'] ?? '','amount'=>$m['amount'] ?? '','currency'=>$m['source'] ?? '',
-                'cost'=>$m['cost'] ?? '','cost_currency'=>($m['cost'] ?? '')!=='' ? ($m['cost_currency'] ?? '') : '','rate'=>$m['override'] ?? ''];
+                'cost'=>$m['cost'] ?? '','cost_currency'=>($m['cost'] ?? '')!=='' ? ($m['cost_currency'] ?? '') : '','commission'=>$m['commission'] ?? '','rate'=>$m['override'] ?? ''];
             foreach (explode(',',$d['accounts']) as $a) {
                 if (isset($names[$a])) { $row[str_starts_with($a,'cash:')?'bank':strtok($a,':')]=$names[$a]; }
             }
@@ -226,7 +226,7 @@ final class Migration
         $kind=strtolower($r['type']);
         if (!in_array($kind,self::KINDS,true)) { throw new DomainException('Type must be one of: '.implode(', ',self::KINDS).'.'); }
         $f=['kind'=>$kind,'day'=>self::day($r['date']),'reference'=>$r['reference'],'request_key'=>$key,'side'=>strtolower($r['side']),'amount'=>$r['amount'],
-            'currency'=>strtoupper($r['currency']),'cost'=>$r['cost'],'cost_currency'=>strtoupper($r['cost_currency']),'override'=>$r['rate']];
+            'currency'=>strtoupper($r['currency']),'cost'=>$r['cost'],'cost_currency'=>strtoupper($r['cost_currency']),'commission'=>$r['commission'],'override'=>$r['rate']];
         foreach (self::DETAILS as $k) { $f[$k]=$r[$k]; }
         foreach (['customer','supplier','creditor','bank'] as $type) {
             if ($r[$type]==='') { continue; }

@@ -312,3 +312,26 @@ same([$details['service'],$details['hotel'],$details['location'],$details['check
 denied(fn()=>$book->transact(form('sale',['customer'=>1,'amount'=>'10','service'=>'Hotel','check_in'=>'2030-02-04','check_out'=>'2030-02-01','day'=>'2030-01-04'])));
 denied(fn()=>$book->transact(form('sale',['customer'=>1,'amount'=>'10','service'=>'Visa','check_in'=>'1/2/2030','day'=>'2030-01-04'])));
 echo "PASS a hotel sale saves its hotel, city and stay dates\n";
+// Airline commission lowers the supplier's balance on the same sale and is booked as commission income; a void returns it.
+$db->exec("INSERT INTO parties VALUES (920,1,'customer','Retail','USD',''),(921,1,'supplier','Airline','USD',''),(922,1,'customer','Sub agent','USD','')");
+$entry=fn($doc,$a)=>(int)$db->query("SELECT COALESCE(SUM(native_minor),0) FROM entries WHERE document_id=$doc AND account=".$db->quote($a))->fetchColumn();
+$ticket=$post('sale',['customer'=>920,'supplier'=>921,'amount'=>'550','cost'=>'500','commission'=>'7%','day'=>'2030-01-05']);
+same([$entry($ticket,'supplier:921'),$entry($ticket,'commission'),$entry($ticket,'service_cost')],[-46500,-3500,50000]);
+same((int)$db->query("SELECT COUNT(*) FROM entries WHERE document_id=$ticket AND account='supplier:921'")->fetchColumn(),1);
+same($post('sale',['customer'=>920,'supplier'=>921,'amount'=>'550','cost'=>'500','commission'=>'20','day'=>'2030-01-05']) > 0,true);
+same($balance('commission'),-5500);
+denied(fn()=>$book->transact(form('sale',['customer'=>920,'amount'=>'550','commission'=>'20','day'=>'2030-01-05'])));
+denied(fn()=>$book->transact(form('sale',['customer'=>920,'supplier'=>921,'amount'=>'550','cost'=>'500','commission'=>'500','day'=>'2030-01-05'])));
+$void=$post('refund',['customer'=>920,'related'=>$ticket,'void'=>'1','day'=>'2030-01-06']);
+same([$entry($void,'supplier:921'),$entry($void,'commission')],[46500,3500]);
+echo "PASS airline commission reduces the supplier balance and a void returns it\n";
+// An outside supplier's cost is the system price plus its saved fee; the customer's price is that cost plus our fee. Typed totals win.
+$db->exec("INSERT INTO supplier_fees VALUES (921,'15')");
+$outside=$post('sale',['customer'=>920,'supplier'=>921,'amount'=>'','system_price'=>'400','service_fee'=>'25','day'=>'2030-01-07','passenger2'=>'B','reference'=>'OUT-1']);
+same([$entry($outside,'supplier:921'),$entry($outside,'customer:920')],[-41500,44000]);
+$parts=json_decode($db->query("SELECT details FROM documents WHERE id=$outside")->fetchColumn(),true);
+same([$parts['system_price'],$parts['supplier_fee'],$parts['service_fee'],$parts['cost'],$parts['amount']],['400.00','15.00','25.00','415.00','440.00']);
+same((int)$db->query("SELECT SUM(e.native_minor) FROM entries e JOIN documents d ON d.id=e.document_id WHERE d.reference='OUT-1' AND e.account='customer:920'")->fetchColumn(),88000);
+same($entry($post('sale',['customer'=>920,'supplier'=>921,'amount'=>'','system_price'=>'400','supplier_fee'=>'2%','service_fee'=>'10%','day'=>'2030-01-07']),'customer:920'),44880);
+same($entry($post('sale',['customer'=>920,'supplier'=>921,'amount'=>'500','system_price'=>'400','service_fee'=>'25','day'=>'2030-01-07']),'customer:920'),50000);
+echo "PASS an outside supplier's fee and our service fee build the cost and the price\n";
