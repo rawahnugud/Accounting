@@ -73,6 +73,14 @@ with tempfile.TemporaryDirectory() as temp:
             assert "Staff sign in" not in call("/login",creds)
             home = call("/")
             assert "Recent sales" in home and 'data-key="boardOpen"' in home
+            assert home.count('aria-label="Main navigation"') == 1
+            main_nav=home.split('aria-label="Main navigation">',1)[1].split('</nav>',1)[0]
+            direct, more = main_nav.split('<details class="nav-more"',1)
+            assert all(f'href="/{slug}"' in direct for slug in ("dashboard","accounts","banks","cash-safe"))
+            assert 'href="/staff-salaries"' in more and 'href="/statement"' in more
+            assert ('href="/new"' in more) == (role != "viewer")
+            assert 'href="/settings"' not in more
+
             call("/branches/2",status=404)
             call("/banks?branch=2",status=404)
             banks = call("/banks")
@@ -132,6 +140,10 @@ with tempfile.TemporaryDirectory() as temp:
         control = call("/settings")
         token = field(control,"_token")
         assert "Admin control panel" in control
+        assert 'href="/settings"' in control and 'href="/settings/activity"' in control
+        assert 'href="/settings?category=Company%20and%20accounting%20settings"' in control
+        assert 'nav-entry" data-current' in call("/reports")
+
         assert "Record an owner contribution" in call("/banks")
         assert "Record an owner withdrawal" in call("/banks")
         assert "Pay a salary" in call("/staff-salaries") and "Employee salary terms" in call("/staff-salaries")
@@ -331,6 +343,8 @@ with tempfile.TemporaryDirectory() as temp:
         print("PASS allocations, cancellations, management report, recovered sale, registrations, workbook and document numbering")
         ar = call("/dashboard?lang=ar")
         assert 'lang="ar" dir="rtl"' in ar and 'تسجيل عملية بيع' in ar
+        assert all(label in ar for label in ("الرئيسية","المزيد","البنوك","الخزينة"))
+
         assert 'تحصيل دفعة من عميل' in call("/dashboard")
         form_ar = call("/sale")
         assert 'سعر البيع' in form_ar and 'name="kind" value="sale"' in form_ar
