@@ -1,4 +1,8 @@
 {
+  "Recent transactions": "أحدث الحركات",
+  "Latest recorded documents": "آخر المستندات المسجلة",
+  "No transactions recorded yet.": "لا توجد حركات مسجلة حتى الآن.",
+  "Transaction": "الحركة",
   "Receive payment": "استلام دفعة",
   "View sale": "عرض عملية البيع",
   "Client statement": "كشف حساب العميل",

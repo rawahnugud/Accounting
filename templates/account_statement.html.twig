@@ -53,7 +53,7 @@
 </nav>{% endif %}
 {% if selected %}</div>{% endif %}
 {% if error %}<p role="alert">{{ error|ui }}</p>{% endif %}
-{% if not selected and balanceList in ['customer','supplier','bank','safe'] and not balances %}<p>{{ 'No accounts or balances to show in this section.'|ui }}</p>{% endif %}
+{% if not selected and balanceList in ['customer','supplier','bank','safe','cash'] and not balances %}<p>{{ 'No accounts or balances to show in this section.'|ui }}</p>{% endif %}
 {% if not statement and balances %}<div class="statement-balances">
 {% for kind,title in {customer:['Customers','Net owed to us'],supplier:['Suppliers','Net we owe'],cash:(balanceList=='bank'?['Bank accounts','Bank balances']:(balanceList=='safe'?['Cash accounts','Cash on hand']:['Banks and safes','Cash on hand']))} %}{% if balances[kind]|default([]) %}
 {% set active=balances[kind]|filter(b=>b.minor!=0) %}{% set idle=balances[kind]|filter(b=>b.minor==0) %}
