@@ -1,0 +1,23 @@
+{% extends 'layout.html.twig' %}
+{% set title='Daily review' %}
+{% block page_icon %}<span class="workspace-icon no-print">{{ icon('check') }}</span>{% endblock %}
+{% block page_intro %}<p class="page-intro">{{ 'Review the day’s posted activity and cash movements.'|ui }}</p>{% endblock %}
+{% block page_context %}<p class="dashboard-context no-print">{{ info.company }} · <bdi>{{ day }}</bdi></p>{% endblock %}
+{% block content %}
+<div class="review-heading no-print"><form class="review-date card" method="get">{% if branch %}<input type="hidden" name="branch" value="{{ branch }}">{% endif %}<label>{{ 'Reporting date'|ui }}<input type="date" name="day" value="{{ day }}" max="{{ today }}" required></label><button>{{ icon('check') }}{{ 'Show'|ui }}</button><a class="button secondary" href="{{ path('daily_review',{branch:branch}) }}">{{ 'Today'|ui }}</a></form><nav class="page-links"><a href="{{ path('office',{branch:branch,section:'dashboard'}) }}">{{ 'Dashboard'|ui }}</a><a href="{{ path('office',{branch:branch,section:'ledger',from:day,to:day}) }}">{{ 'Daily journal'|ui }}</a><button type="button" class="secondary" onclick="window.print()">{{ icon('print') }}{{ 'Print / save PDF'|ui }}</button></nav></div>
+<section class="day-checks" aria-label="{{ 'Daily review'|ui }}">
+    <div><span class="check-icon">{{ icon('statement') }}</span><small>{{ 'Posted journal documents'|ui }}</small><strong><bdi>{{ review.entries }}</bdi></strong></div>
+    <div><span class="check-icon">{{ icon('reverse') }}</span><small>{{ 'Reversing entries'|ui }}</small><strong><bdi>{{ review.corrections }}</bdi></strong></div>
+    <div class="{{ review.negative?'review-warning':'review-clear' }}"><span class="check-icon">{{ icon('cash') }}</span><small>{{ 'Negative closing cash accounts'|ui }}</small><strong><bdi>{{ review.negative }}</bdi></strong></div>
+    <div class="{{ review.unbalanced?'review-warning':'review-clear' }}"><span class="check-icon">{{ icon('check') }}</span><small>{{ 'Unbalanced journal documents'|ui }}</small><strong><bdi>{{ review.unbalanced }}</bdi></strong></div>
+</section>
+{% if review.unbalanced or review.negative %}<p role="alert">{{ 'Review flagged accounts and journal documents before relying on these balances.'|ui }}</p>{% endif %}
+<section class="card day-rollforward">
+    <header><div><h2>{{ 'Cash and bank movements'|ui }}</h2><p>{{ 'Opening and closing book balances at the selected date, in each account’s own currency.'|ui }}</p></div><bdi>{{ day }}</bdi></header>
+    <div class="scroll"><table class="daily-cash-table"><thead><tr><th>{{ 'Account'|ui }}</th><th>{{ 'Currency'|ui }}</th><th>{{ 'Opening balance'|ui }}</th><th>{{ 'Money in'|ui }}</th><th>{{ 'Money out'|ui }}</th><th>{{ 'Closing balance'|ui }}</th></tr></thead><tbody>{% for row in review.cash %}
+        <tr><td><a href="{{ path('office',{branch:branch,section:'statement',account:'cash:'~row.id,list:row.kind,from:day,to:day}) }}"><span>{{ icon(row.kind=='bank'?'loan':'payroll') }}</span>{{ row.name }}</a>{% if row.negative %}<small class="negative">{{ 'Overdrawn'|ui }}</small>{% endif %}</td><td><bdi>{{ row.currency }}</bdi></td><td><bdi>{{ row.opening }}</bdi></td><td><bdi>{{ row.incoming }}</bdi></td><td><bdi>{{ row.outgoing }}</bdi></td><td><strong class="{{ row.negative?'negative' }}"><bdi>{{ row.closing }}</bdi></strong></td></tr>
+        {% else %}<tr><td colspan="6">{{ 'No accounts in this section yet.'|ui }}</td></tr>{% endfor %}</tbody></table></div>
+    {% if review.byCurrency %}<h3>{{ 'Balances by currency'|ui }}</h3><div class="scroll"><table class="daily-currency-table"><thead><tr><th>{{ 'Currency'|ui }}</th><th>{{ 'Opening balance'|ui }}</th><th>{{ 'Money in'|ui }}</th><th>{{ 'Money out'|ui }}</th><th>{{ 'Closing balance'|ui }}</th></tr></thead><tbody>{% for currency,row in review.byCurrency %}<tr><th><bdi>{{ currency }}</bdi></th><td><bdi>{{ row.opening }}</bdi></td><td><bdi>{{ row.incoming }}</bdi></td><td><bdi>{{ row.outgoing }}</bdi></td><td><strong><bdi>{{ row.closing }}</bdi></strong></td></tr>{% endfor %}</tbody></table></div>{% endif %}
+    <p class="review-note">{{ 'This is a read-only book-balance check, not a completed reconciliation. Compare the closing figures with the actual cash count and bank statements. Currency totals are never added together. Opening entries and transfers can contribute to money in and out; sales or profit must be read from their own reports.'|ui }}</p>
+</section>
+{% endblock %}

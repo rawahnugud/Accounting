@@ -9,6 +9,7 @@
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/workspace.css?v=6">
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/desk.css?v=1">
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/signature.css?v=1">
+<link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/professional.css?v=1">
 <link rel="icon" href="{{ app.request.basePath }}/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="{{ app.request.basePath }}/assets/favicon.png"><link rel="apple-touch-icon" href="{{ app.request.basePath }}/assets/apple-touch-icon.png">
 <script>try{if(localStorage.getItem('theme')!=='dark')document.documentElement.dataset.theme='light'}catch(e){}</script>
 </head>
@@ -29,13 +30,13 @@
 {% set navBranch=hasWorkspace and info is defined ? branch : 0 %}
 {% set admin=is_granted('ROLE_ADMIN') %}
 {% set statementView=route=='office' and app.request.query.get('view')=='statement' %}
-{% set mobileSubmenuActive=(route=='work_area' and routeSection in ['staff-salaries','services']) or routeSection=='statements' %}
+{% set mobileSubmenuActive=(route=='work_area' and routeSection in ['staff-salaries','services']) or routeSection=='statements' or route=='daily_review' %}
 {% set submenuActive=
     ((route in ['office','task']) and routeSection not in ['dashboard','statements']) or route in ['control','activity','migration'] %}
 <aside class="sidebar">
 <div class="tabos-masthead">
 <a class="tabos-topbrand" href="{{ path('home') }}"><img src="{{ app.request.basePath }}/assets/midnight-travel.png" width="600" height="176" alt="Midnight Travel"><span>{{ 'Accounting'|ui }}</span></a>
-<div class="tabos-mast-actions"><div class="workspace-tools">{{ workspaceControls }}</div>
+<div class="tabos-mast-actions">{% if hasWorkspace %}<button type="button" class="command-trigger" aria-label="{{ 'Find anything'|ui }}" aria-haspopup="dialog" data-workspace-command>{{ icon('search') }}<span>{{ 'Find anything'|ui }}</span><kbd>Ctrl K</kbd></button>{% endif %}<div class="workspace-tools">{{ workspaceControls }}</div>
 <form class="logout" action="{{ path('logout') }}" method="post">{{ include('csrf.html.twig') }}<button>{{ 'Sign out'|ui }}</button></form>
 </div>
 </div>
@@ -54,6 +55,7 @@
 {% if hasWorkspace %}
 <a class="nav-entry nav-mobile-only" href="{{ path('work_area',{branch:navBranch,section:'services'}) }}" {% if route=='work_area' and routeSection=='services' %}aria-current="page"{% endif %}>{{ icon('sale') }}<span>{{ 'Services'|ui }}</span></a>
 {% if (info.role ?? 'admin')!='viewer' %}<a class="nav-entry" href="{{ path('office',{branch:navBranch,section:'new'}) }}" {% if routeSection=='post' %}aria-current="page"{% endif %}>{{ icon('plus') }}<span>{{ 'Record transaction'|ui }}</span></a>{% endif %}
+<a class="nav-entry" href="{{ path('daily_review',{branch:navBranch}) }}" {% if route=='daily_review' %}aria-current="page"{% endif %}>{{ icon('check') }}<span>{{ 'Daily review'|ui }}</span></a>
 <a class="nav-entry" href="{{ path('office',{branch:navBranch,section:'statement'}) }}" {% if statementView %}aria-current="page"{% endif %}>{{ icon('statement') }}<span>{{ 'Account statements'|ui }}</span></a>
 <a class="nav-entry" href="{{ path('office',{branch:navBranch,section:'ledger'}) }}" {% if routeSection=='report' and not statementView %}aria-current="page"{% endif %}>{{ icon('list') }}<span>{{ 'General ledger'|ui }}</span></a>
 <a class="nav-entry nav-mobile-only" href="{{ path('office',{branch:navBranch,section:'reports'}) }}" {% if routeSection=='statements' %}aria-current="page"{% endif %}>{{ icon('chart') }}<span>{{ 'Management reports'|ui }}</span></a>
@@ -131,7 +133,7 @@ if(head&&!t.tHead)head.classList.add('stack-head');
 for(const c of head?head.cells:[])for(let i=0;i<c.colSpan;i++)names.push(c.textContent.trim());
 for(const r of t.rows){if(r===head||r.parentElement===t.tHead)continue;let i=0;for(const c of r.cells){if(i&&names[i]&&!c.hasAttribute('data-label'))c.dataset.label=names[i];i+=c.colSpan;}}
 t.dataset.labelled=1;};
-const fit=()=>{for(const t of document.querySelectorAll('main table:not(.statement-table,.report-values)')){t.classList.remove('stack');if(!phone.matches||!t.offsetWidth)continue;
+const fit=()=>{for(const t of document.querySelectorAll('main table:not(.statement-table,.report-values,.daily-cash-table,.daily-currency-table)')){t.classList.remove('stack');if(!phone.matches||!t.offsetWidth)continue;
 const box=t.parentElement,s=getComputedStyle(box);if(t.offsetWidth<=box.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)+1)continue;
 if(!t.dataset.labelled)label(t);t.classList.add('stack');}};
 fit();phone.addEventListener('change',fit);addEventListener('toggle',fit,true);addEventListener('resize',()=>requestAnimationFrame(fit));})();
@@ -150,4 +152,5 @@ setInterval(()=>{if(busy){busy=false;fetch('{{ path('ping') }}',{credentials:'sa
 </script>
 {# Chrome and Edge fetch a page while the pointer rests on its link, so the click opens at once. Downloads and links that change the language or total currency are left alone. #}
 <script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/logout","/export*","/workbook*","/*\\?*download=*","/*\\?*lang=*","/*\\?*in=*"]}}]},"eagerness":"moderate"}]}</script>{% endif %}
+{% if app.user %}{% if hasWorkspace %}{{ include('workspace_search.html.twig') }}{% endif %}<script src="{{ app.request.basePath }}/assets/professional.js?v=1" defer></script>{% endif %}
 </body></html>
