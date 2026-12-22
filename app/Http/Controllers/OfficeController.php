@@ -1353,6 +1353,47 @@ final class OfficeController extends AbstractController
             WHERE d.branch_id=? AND d.reversal_of IS NULL
             AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id AND x.branch_id=d.branch_id)
             ORDER BY d.id DESC LIMIT 8",[$branch]) : [];
+        if ($recentTransactions) {
+            $ids=array_map('intval',array_column($recentTransactions,'id'));
+            $movements=[];
+            foreach ($this->rows("SELECT e.document_id,e.account,e.currency,e.native_minor FROM entries e
+                JOIN documents d ON d.id=e.document_id WHERE d.branch_id=? AND e.document_id IN (".implode(',',$ids).")
+                ORDER BY e.id",[$branch]) as $entry) {
+                $movements[$entry['document_id']][]=$entry;
+            }
+            foreach ($recentTransactions as &$transaction) {
+                // Show one identifiable posted account movement, not a sum of the two sides of a journal.
+                $preferred=match($transaction['kind']) {
+                    'sale','reissue','refund','receipt','customer_refund'=>['customer:'],
+                    'supplier_payment','supplier_refund'=>['supplier:'],
+                    'liability','loan','repayment'=>['creditor:'],
+                    'payroll','salary_payment'=>['employee:'],
+                    'advance','recovery'=>['advance:','employee:'],
+                    'asset_opening','asset_purchase'=>['asset:'],
+                    'asset_depreciation'=>['asset_depreciation:'],
+                    'opening_party'=>['customer:','supplier:','creditor:'],
+                    default=>['cash:'],
+                };
+                $row=null;
+                foreach ($preferred as $prefix) {
+                    foreach ($movements[$transaction['id']] ?? [] as $entry) {
+                        if (str_starts_with($entry['account'],$prefix)
+                            && ($transaction['kind']!=='transfer' || (int)$entry['native_minor']<0)) { $row=$entry; break 2; }
+                    }
+                }
+                if (!$row && $transaction['kind']==='balance_transfer') {
+                    foreach ($movements[$transaction['id']] ?? [] as $entry) {
+                        if ((int)$entry['native_minor']<0 && isset($names[$entry['account']])) { $row=$entry; break; }
+                    }
+                }
+                if ($row) {
+                    $transaction['account_name']=$names[$row['account']] ?? $row['account'];
+                    $transaction['movement']=Amounts::display(abs((int)$row['native_minor']),$prec[$row['currency']]);
+                    $transaction['movement_currency']=$row['currency'];
+                    $transaction['movement_side']=(int)$row['native_minor']<0?'Cr':'Dr';
+                }
+            } unset($transaction);
+        }
         $pending=$section==='dashboard' && $info['role']!=='viewer' ? $this->rows("SELECT r.*,u.name FROM requests r JOIN users u ON u.id=r.requested_by
             WHERE r.branch_id=? AND r.state='pending' AND (r.requested_by=? OR CAST(? AS INTEGER)=1) ORDER BY r.id",[$branch,$u['id'],$u['is_admin']]) : [];
         foreach ($pending as &$req) { $req['values']=json_decode($req['payload'],true); } unset($req);

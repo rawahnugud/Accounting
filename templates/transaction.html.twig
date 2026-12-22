@@ -128,7 +128,9 @@
 </details>
 {% endif %}
 </div>
-<aside class="form-summary" data-entry-actions>
+<aside class="form-summary studio-entry-summary" data-entry-actions>
+<div class="studio-summary-header"><span class="studio-summary-badge">{{ (f.amend|default(0)?'Amend document':'Draft entry')|ui }}</span><h2>{{ 'Transaction summary'|ui }}</h2><p>{{ chosen|ui }}</p></div>
+{% if kind!='reverse' %}<p class="studio-summary-empty">{{ 'Enter an amount to see the summary.'|ui }}</p>{% endif %}
 <small class="entry-keyboard-hint"><kbd>Ctrl</kbd> + <kbd>↵</kbd> {{ 'Review amounts'|ui }}</small>
 {% if depositField %}<p class="entry-cash-target" data-entry-destination="{{ depositField }}" hidden>{{ 'Receiving safe'|ui }}: <bdi></bdi></p>{% endif %}
 {% if saleEntry %}<p class="entry-fx-message" data-fx-review hidden>{{ 'Review the exchange rate and converted amounts before posting.'|ui }}</p>{% endif %}
@@ -205,7 +207,7 @@ document.querySelectorAll('.task-form select[name=customer],.task-form select[na
     // Same clean-up as Amounts::clean on save: Arabic digits and separators, commas and spaces.
     const number=v=>{ v=(v||'').trim().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g,'.').replace(/[٬,\s]/g,''); return /^\d+(\.\d+)?$/.test(v) ? Number(v) : null; };
     const money=(v,c)=>v.toLocaleString('en-US',{minimumFractionDigits:prec[c] ?? 2,maximumFractionDigits:prec[c] ?? 2})+(c ? ' '+c : '');
-    const sum=(key,text,negative)=>{ const dd=form.querySelector('[data-sum='+key+']'); if (dd) { dd.textContent=text; dd.parentElement.hidden=text==='—'; dd.classList.toggle('negative',!!negative); } };
+    const sum=(key,text,negative)=>{ const dd=form.querySelector('[data-sum='+key+']'); if (dd) { dd.textContent=text; dd.dir=/^[−-]?\s*\d/.test(text)?'ltr':'auto'; dd.parentElement.hidden=text==='—'; dd.classList.toggle('negative',!!negative); } };
     function summarise() {
         let amount=number(el.amount && el.amount.value), currency=el.currency ? el.currency.value : (currencyOf(el.from ? 'from' : 'cash') || '');
         let cost=number(el.cost && el.cost.value), costCurrency=el.cost_currency ? el.cost_currency.value : currency;

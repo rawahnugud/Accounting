@@ -1,4 +1,13 @@
 {
+  "Financial workspace": "مساحة العمل المالية",
+  "Daily operations and accounts in one place.": "العمليات اليومية والحسابات في مكان واحد.",
+  "Cash available": "النقدية المتاحة",
+  "Record a ticket or service": "تسجيل تذكرة أو خدمة",
+  "Receive money from a customer": "استلام مبلغ من عميل",
+  "Cash receipt or transfer": "تحصيل أو تحويل نقدي",
+  "Transaction summary": "ملخص العملية",
+  "Draft entry": "مسودة",
+  "Enter an amount to see the summary.": "أدخل المبلغ لعرض ملخص العملية.",
   "Recent transactions": "أحدث الحركات",
   "Latest recorded documents": "آخر المستندات المسجلة",
   "No transactions recorded yet.": "لا توجد حركات مسجلة حتى الآن.",
