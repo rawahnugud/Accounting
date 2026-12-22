@@ -69,7 +69,7 @@
 <details class="focus-disclosure statement-downloads"><summary>{{ icon('download') }} {{ 'Downloads and options'|ui }}</summary><div class="actions"><a href="{{ path('office',q|merge({download:'pdf'})) }}">{{ 'Download PDF'|ui }}</a>
 {% if ageing or classificationParts %}<a href="{{ path('office',q|merge({download:'pdf',analysis:1})) }}">{{ 'Download PDF with account analysis'|ui }}</a>{% endif %}
 <a href="{{ path('office',q|merge({download:'csv'})) }}">{{ 'Download CSV'|ui }}</a>
-<button type="button" class="secondary" onclick="window.print()">{{ icon('print') }}{{ 'Print'|ui }}</button>
+
 {% set party=selected|split(':') %}
 {% if info.role=='admin' and party[0] in ['cash','customer','supplier','creditor','employee','advance'] %}<a href="{{ path('control',{setup:'account maturity',branch:info.workspace_id,account:selected,day:to}) }}">{{ 'Review account maturity'|ui }}</a>{% endif %}
 {% if info.role!='viewer' and party[0] in ['customer','supplier','creditor','employee'] %}<a href="{{ path('task',{branch:branch,task:'balance-transfer',from:party[0]~':'~party[1],back:here}) }}">{{ 'Journal transfer'|ui }}</a>{% endif %}

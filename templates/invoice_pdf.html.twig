@@ -2,34 +2,36 @@
 {% import 'statement_macros.html.twig' as m %}
 {% set start=rtl?'right':'left' %}{% set end=rtl?'left':'right' %}
 <html dir="{{ rtl?'rtl':'ltr' }}"><head><style>{{ include('pdf_document_styles.html.twig') }}
-.head{width:100%;border-bottom:1pt solid #781943;margin:0 0 4.2mm}
-.head td{vertical-align:top;padding:0 0 3.2mm}
+.head{width:100%;border-bottom:1.3pt solid #781943;margin:0 0 6.5mm}
+.head td{vertical-align:top;padding:0 0 4.5mm}
 .head .company{font-size:10.2pt;color:#781943;font-weight:bold;margin-top:.4mm}
-.head .title{color:#332a2e;font-size:21pt;font-weight:bold;line-height:1.35}
+.head .title{color:#332a2e;font-size:24pt;font-weight:bold;line-height:1.35}
 .meta{margin-top:1.3mm}
 .meta td{padding:.45mm 0;font-size:8.5pt;vertical-align:baseline}
 .meta .k{color:#6c655e;font-size:8pt;padding-{{ end }}:3mm}
 .meta .v{text-align:{{ end }};font-weight:bold;color:#302b27}
 .status{margin-top:1mm;font-size:8pt;font-weight:bold;text-align:{{ end }};color:#6c655e}
 .paid{color:#356544}.open{color:#781943}
-.parties{width:100%;margin:0 0 4mm;page-break-inside:avoid}
-.parties td{vertical-align:top;padding:3mm 3.5mm;border:.5pt solid #e2dad0}
-.parties .from-cell{background:#f9f6ef}
-.parties .who{font-size:12pt;font-weight:bold;color:#292724}
+.parties{width:100%;margin:0 0 6mm;page-break-inside:avoid}
+.parties td{vertical-align:top;padding:4mm 4.5mm;border:.65pt solid #e4d7df}
+.parties .from-cell{background:#f9f6f5}
+.parties .who{font-size:14pt;font-weight:bold;color:#292724}
 .parties .muted{font-size:8.5pt;line-height:1.5}
-.lines td{padding:2.3mm 2mm;vertical-align:top}
+.lines thead th{background:#f0e9ee;color:#3e2a36;font-size:9pt;padding:2.8mm 2.1mm}
+.lines td{padding:3.3mm 2.2mm;vertical-align:top;font-size:10pt}
+.lines td.num{font-size:10pt}
 .lines tr.last td{border-bottom:.65pt solid #d5c8b7}
-.totals{margin:4mm 0 0;page-break-inside:avoid}
-.totals td{padding:1.5mm 2.2mm;vertical-align:middle}
-.totals .k{color:#625b54;font-size:9.3pt;padding-{{ end }}:12mm}
-.totals .v{font-size:10pt;text-align:{{ end }};font-family:dejavusans}
-.totals tr.grand td{background:#f6f0e8;border-top:1pt solid #781943;border-bottom:.55pt solid #e2dad0;padding:2.5mm 2.2mm;color:#781943;font-weight:bold;font-size:13.5pt}
+.totals{width:96mm;margin:5mm 0 0;page-break-inside:avoid}
+.totals td{padding:2.1mm 2.5mm;vertical-align:middle}
+.totals .k{width:38%;color:#625b54;font-size:9.3pt;padding-{{ end }}:3mm}
+.totals .v{width:62%;font-size:10.5pt;text-align:{{ end }};font-family:dejavusans}
+.totals tr.grand td{background:#56213d;border-top:1pt solid #56213d;border-bottom:.55pt solid #56213d;padding:3.6mm 3mm;color:#fff;font-weight:bold;font-size:14.2pt}
 .account{clear:both;font-size:8.3pt;text-align:{{ end }};margin-top:2mm;color:#625b54}
 .footer{margin-top:6mm;padding-top:3mm;border-top:.65pt solid #e1d9cd;color:#686259;font-size:8pt;page-break-inside:avoid}
 .footer .co{font-weight:bold;color:#3d3832;font-size:8.5pt}
 </style></head><body>
 <table class="head"><tr>
-<td style="width:55%"><img src="{{ logo }}" style="width:36mm"><div class="company" style="font-size:10.2pt;font-weight:bold;color:#781943"><span lang="ar" dir="rtl">وكالة ميد نايت للسفر و السياحة</span></div></td>
+<td style="width:55%"><img src="{{ logo }}" style="width:43mm"><div class="company" style="font-size:10.2pt;font-weight:bold;color:#781943"><span lang="ar" dir="rtl">وكالة ميد نايت للسفر و السياحة</span></div></td>
 <td style="text-align:{{ end }}"><div class="title" style="font-size:21pt;font-weight:bold;color:#332a2e;line-height:1.35">{{ 'Invoice'|ui }}</div>
 <table class="meta" align="{{ end }}"><tr><td class="k">{{ 'Invoice number'|ui }}</td><td class="v"><bdi>{{ number }}</bdi></td></tr>
 <tr><td class="k">{{ 'Date'|ui }}</td><td class="v">{{ m.day(doc.day) }}</td></tr>
@@ -40,12 +42,12 @@
 <td class="from-cell" style="width:52%"><div class="label">{{ 'Issued by'|ui }}</div><div class="who"><bdi>{{ info.company }}</bdi></div>{% if profile.address|default('') %}<div class="muted">{{ profile.address }}</div>{% endif %}{% if profile.contact|default('') %}<div class="muted">{{ profile.contact|replace({' · ':"\n"})|nl2br }}</div>{% endif %}{% if profile.registration|default('') %}<div class="muted">{{ 'Registration / tax number'|ui }}: {{ profile.registration }}</div>{% endif %}</td>
 <td style="width:48%"><div class="label">{{ 'Bill to'|ui }}</div><div class="who"><bdi>{{ customer.name }}</bdi></div></td>
 </tr></table>
-<table class="lines" repeat_header="1"><thead><tr><th style="width:5%">#</th><th style="width:24%">{{ 'Passenger name'|ui }}</th><th style="width:12%">{{ 'Service'|ui }}</th>{% set tickets=lines|filter(l=>(l.service|default('') ?: 'Ticket')=='Ticket')|length==lines|length %}<th style="width:18%">{{ (tickets?'Ticket number':'Reference')|ui }}</th><th style="width:22%">{{ tickets ? 'Airline'|ui~' / '~'Route'|ui : 'Details'|ui }}</th><th class="num" style="width:19%">{{ 'Amount'|ui }}</th></tr></thead><tbody>
-{% for line in lines %}<tr class="{{ loop.last?'last':(loop.index is even?'stripe':'') }}"><td>{{ loop.index }}</td><td><b>{{ line.passenger }}</b></td><td>{{ (line.service ?: 'Ticket')|ui }}</td><td><bdi>{{ line.ticket ?: (tickets ? '' : line.pnr|default('')) }}</bdi></td><td>{{ line.airline|default('') }}{% if line.route|default('') %}{{ line.airline|default('') ? ' · ' }}<bdi>{{ line.route|replace({'-':'‑'}) }}</bdi>{% endif %}{% set extra=[line.hotel|default(''),line.location|default(''),line.visa_type|default(''),[line.check_in|default(''),line.check_out|default('')]|filter(v=>v)|join(' → ')]|filter(v=>v) %}{% if extra %}{{ line.airline|default('') or line.route|default('') ? ' · ' }}<bdi>{{ extra|join(' · ') }}</bdi>{% endif %}</td><td class="num"><bdi>{{ line.price }} {{ line.account_currency }}</bdi></td></tr>{% endfor %}
+<table class="lines" repeat_header="1"><thead><tr><th style="width:5%">#</th><th style="width:21%">{{ 'Passenger name'|ui }}</th><th style="width:12%">{{ 'Service'|ui }}</th>{% set tickets=lines|filter(l=>(l.service|default('') ?: 'Ticket')=='Ticket')|length==lines|length %}<th style="width:17%">{{ (tickets?'Ticket number':'Reference')|ui }}</th><th style="width:21%">{{ tickets ? 'Airline'|ui~' / '~'Route'|ui : 'Details'|ui }}</th><th class="num" style="width:24%">{{ 'Amount'|ui }}</th></tr></thead><tbody>
+{% for line in lines %}<tr class="{{ loop.last?'last':(loop.index is even?'stripe':'') }}"><td>{{ loop.index }}</td><td><b>{{ line.passenger }}</b></td><td>{{ (line.service ?: 'Ticket')|ui }}</td><td><bdi>{{ line.ticket ?: (tickets ? '' : line.pnr|default('')) }}</bdi></td><td>{{ line.airline|default('') }}{% if line.route|default('') %}{{ line.airline|default('') ? ' · ' }}<bdi>{{ line.route|replace({'-':'‑'}) }}</bdi>{% endif %}{% set extra=[line.hotel|default(''),line.location|default(''),line.visa_type|default(''),[line.check_in|default(''),line.check_out|default('')]|filter(v=>v)|join(' → ')]|filter(v=>v) %}{% if extra %}{{ line.airline|default('') or line.route|default('') ? ' · ' }}<bdi>{{ extra|join(' · ') }}</bdi>{% endif %}</td><td class="num"><bdi>{{ line.price }}&nbsp;{{ line.account_currency }}</bdi></td></tr>{% endfor %}
 </tbody></table>
-<table class="totals" align="{{ end }}">{% for currency,total in totals %}<tr><td class="k">{{ 'Total'|ui }}</td><td class="v" dir="ltr"><b>{{ total }} {{ currency }}</b></td></tr>{% endfor %}
-{% if due %}<tr><td class="k">{{ 'Paid'|ui }}</td><td class="v" dir="ltr">{{ due.paid }} {{ due.currency }}</td></tr><tr class="grand"><td class="k">{{ 'Balance due'|ui }}</td><td class="v" dir="ltr">{{ due.open }} {{ due.currency }}</td></tr>{% endif %}</table>
-<div style="clear:both"></div>{% if account.minor!=0 %}<div class="account">{{ (account.minor>0?'Total account balance due':'Account credit in your favour')|ui }}: <bdi>{{ account.amount }} {{ account.currency }}</bdi></div>{% endif %}
+<table class="totals" align="{{ end }}">{% for currency,total in totals %}<tr><td class="k">{{ 'Total'|ui }}</td><td class="v" dir="ltr"><b>{{ total }}&nbsp;{{ currency }}</b></td></tr>{% endfor %}
+{% if due %}<tr><td class="k">{{ 'Paid'|ui }}</td><td class="v" dir="ltr">{{ due.paid }}&nbsp;{{ due.currency }}</td></tr><tr class="grand"><td class="k" style="color:#fff;font-size:11pt;font-weight:bold">{{ 'Balance due'|ui }}</td><td class="v" dir="ltr" style="color:#fff;font-size:14pt;font-weight:bold">{{ due.open }}&nbsp;{{ due.currency }}</td></tr>{% endif %}</table>
+<div style="clear:both"></div>
 {% if profile.payment|default('') %}<div class="pay"><div class="label">{{ 'Payment details'|ui }}</div>{{ profile.payment|nl2br }}</div>{% endif %}
 <div class="footer"><div class="thanks">{{ 'Thank you for travelling with Midnight Travel.'|ui }}</div><div class="co">{{ info.company }}</div>{% if profile.address|default('') or profile.contact|default('') %}<div>{{ [profile.address|default(''),profile.contact|default('')]|filter(v=>v)|join(' · ') }}</div>{% endif %}<div>{{ 'Issued on'|ui }} {{ m.day(today) }}</div></div>
 </body></html>

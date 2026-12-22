@@ -1,0 +1,67 @@
+{# A dedicated A4 financial document; no browser workspace styling or controls. #}
+{% import 'statement_macros.html.twig' as m %}
+{% set start=rtl?'right':'left' %}{% set end=rtl?'left':'right' %}
+<html dir="{{ rtl?'rtl':'ltr' }}"><head><style>
+{{ include('pdf_document_styles.html.twig') }}
+body{font-size:10.6pt;line-height:1.55;color:#2b2530}
+.brand{border-bottom:1.3pt solid #781943;margin-bottom:7mm}
+.brand td{padding-bottom:4.5mm;vertical-align:top}
+.brand .title{font-size:24pt;font-weight:bold;color:#40162c}
+.meta{width:100%;margin:0 0 7mm}
+.meta td{padding:3mm 3.5mm;border-bottom:.6pt solid #e3d9e1;vertical-align:top}
+.meta .k{font-size:8.5pt;color:#6f6570}
+.meta .v{font-size:10.5pt;font-weight:bold;color:#2b2530}
+.hero{width:100%;margin:0 0 6mm;page-break-inside:avoid}
+.hero td{padding:5mm 5.5mm;vertical-align:middle}
+.hero .recipient{background:#f9f6f5;border:.65pt solid #e4d7df;width:54%}
+.hero .name{font-size:15pt;font-weight:bold;color:#30232c;margin:1mm 0}
+.hero .amount{background:#56213d;color:#fff;text-align:{{ end }};width:46%}
+.hero .amount .label{color:#f5e4ed;font-size:8.5pt}
+.hero .amount .money{font-size:20pt;font-weight:bold;line-height:1.5;color:#fff}
+.secondary-money{width:100%;margin:0 0 5mm;border:.65pt solid #e4d7df}
+.secondary-money td{padding:3mm 4mm;background:#faf7f8}
+.secondary-money .value{text-align:{{ end }};font-size:11pt;font-weight:bold;color:#40162c}
+.heading{font-size:11.5pt;color:#56213d;font-weight:bold;margin:5mm 0 2mm}
+.details-table{width:100%;margin:0 0 5mm;page-break-inside:avoid}
+.details-table td{width:50%;padding:3mm 4mm 3mm 0;vertical-align:top;border-bottom:.5pt solid #e6dee3}
+.details-table .value{font-size:10.5pt;font-weight:bold;line-height:1.5}
+.internal{background:#f5eee6;color:#604533;border:.65pt solid #decdb8;padding:3mm 4mm;margin:0 0 5mm;font-size:9pt;font-weight:bold}
+.invalid{background:#fae9eb;color:#8b3040;border:.7pt solid #e9bcc5;padding:3mm 4mm;margin:0 0 5mm;font-weight:bold}
+.lines th{font-size:9pt;background:#f0e9ee;color:#3e2a36;padding:2.8mm 2.5mm}
+.lines td{font-size:10pt;padding:3mm 2.5mm}
+.lines td.num{font-size:9.5pt}
+.end{margin-top:8mm;padding-top:4mm;border-top:.7pt solid #dbcbd4;color:#625a62;font-size:8.8pt;page-break-inside:avoid}
+.end .name{font-weight:bold;color:#382b34;font-size:10pt}
+</style></head><body>
+<table class="brand"><tr>
+<td style="width:50%"><img src="{{ logo }}" style="width:43mm"><div class="company" style="font-size:10pt;font-weight:bold;color:#781943"><span lang="ar" dir="rtl">وكالة ميد نايت للسفر و السياحة</span></div></td>
+<td style="width:50%;text-align:{{ end }}"><div class="title" style="font-size:23pt;font-weight:bold;color:#40162c;line-height:1.35">{{ title|ui }}</div><div class="issue" style="font-size:9pt;color:#6c655e">{{ 'Document number'|ui }} <bdi>{{ number }}</bdi></div><div class="issue" style="font-size:9pt;color:#6c655e">{{ 'Issued on'|ui }} {{ m.day(today) }}</div></td>
+</tr></table>
+{% if not active %}<div class="invalid">{{ 'Cancelled or reversing entry — not a valid customer payment document.'|ui }}</div>{% endif %}
+{% if not external %}<div class="internal">{{ 'Internal accounting record'|ui }} · {{ doc.kind|replace({'_':' '})|capitalize|ui }}</div>{% endif %}
+<table class="meta"><tr>
+<td style="width:{{ related?33:50 }}%"><div class="k" style="font-size:8.5pt;color:#6c655e">{{ 'Transaction date'|ui }}</div><div class="v" style="font-size:11pt;font-weight:bold">{{ m.day(doc.day) }}</div></td>
+<td style="width:{{ related?33:50 }}%"><div class="k" style="font-size:8.5pt;color:#6c655e">{{ 'Reference'|ui }}</div><div class="v" style="font-size:11pt;font-weight:bold"><bdi>{{ doc.reference ?: '—' }}</bdi></div></td>
+{% if related %}<td style="width:34%"><div class="k" style="font-size:8.5pt;color:#6c655e">{{ 'Original document'|ui }}</div><div class="v" style="font-size:11pt;font-weight:bold"><bdi>{{ related.label ?: 'D-'~related.id }}</bdi></div></td>{% endif %}
+</tr></table>
+{% if external %}
+<table class="hero"><tr>
+<td class="recipient"><div class="label" style="font-size:9pt;color:#6c655e">{{ (external[0]=='customer'?'Customer':'Supplier')|ui }}</div><div class="name" style="font-size:15pt;font-weight:bold;color:#30232c"><bdi>{{ recipient.name|replace({(' ('~(external[0]|ui)~')'):''}) }}</bdi></div><div class="muted" style="font-size:9pt">{{ 'Account currency'|ui }} <bdi>{{ recipient.currency }}</bdi></div></td>
+<td class="amount" style="background:#56213d;color:#fff;width:46%;text-align:{{ end }};padding:5.5mm 5mm"><div class="label" style="font-size:9pt;color:#fff">{{ amountLabel|ui }}</div><div class="money" style="font-size:18pt;font-weight:bold;color:#fff;line-height:1.5"><bdi>{{ recipient.amount }}&nbsp;{{ recipient.currency }}</bdi></div></td>
+</tr></table>
+{% if tender and tender.currency!=recipient.currency %}
+<table class="secondary-money"><tr><td>{{ tenderLabel|ui }}</td><td class="value"><bdi>{{ tender.amount }} {{ tender.currency }}</bdi></td></tr></table>
+{% endif %}
+{% if booking %}<div class="heading">{{ 'Booking details'|ui }}</div><table class="details-table">
+{% for pair in booking|batch(2) %}<tr>{% for v in pair %}<td><div class="label">{{ v.label|ui }}</div><div class="value"><bdi>{{ v.service?v.value|ui:v.value }}</bdi></div></td>{% endfor %}{% if pair|length==1 %}<td></td>{% endif %}</tr>{% endfor %}</table>{% endif %}
+{% else %}
+<div class="heading">{{ 'Accounting details'|ui }}</div>
+<table class="lines" repeat_header="1"><thead><tr><th style="width:37%">{{ 'Account'|ui }}</th><th style="width:12%">{{ 'Currency'|ui }}</th><th class="num" style="width:16%">{{ 'Debit'|ui }}</th><th class="num" style="width:16%">{{ 'Credit'|ui }}</th><th class="num" style="width:19%">{{ 'Value in'|ui }} <bdi>{{ info.base }}</bdi></th></tr></thead><tbody>
+{% for row in journal %}<tr{{ loop.index is even?' class="stripe"' }}><td>{{ row.name }}</td><td><bdi>{{ row.currency }}</bdi></td><td class="num"><bdi>{{ row.debit }}</bdi></td><td class="num"><bdi>{{ row.credit }}</bdi></td><td class="num"><bdi>{{ row.base }}</bdi></td></tr>{% endfor %}
+</tbody></table>
+{% if doc.details.note|default('') %}<div class="heading">{{ 'Notes'|ui }}</div><p>{{ doc.details.note }}</p>{% endif %}
+{% endif %}
+<div class="end">{% if external and external[0]=='customer' %}<div class="thanks">{{ 'Thank you for travelling with Midnight Travel.'|ui }}</div>{% endif %}
+<div class="name">{{ info.company }}</div>{% if profile.address|default('') or profile.contact|default('') %}<div>{{ [profile.address|default(''),profile.contact|default('')]|filter(v=>v)|join(' · ') }}</div>{% endif %}
+{% if profile.registration|default('') %}<div>{{ 'Registration / tax number'|ui }}: <bdi>{{ profile.registration }}</bdi></div>{% endif %}</div>
+</body></html>

@@ -70,6 +70,76 @@ final class OfficeController extends AbstractController
         return new Response($pdf->Output('','S'),200,['Content-Type'=>'application/pdf','Content-Disposition'=>'inline; filename="invoice-'.$number.'.pdf"']);
     }
 
+    /** Purpose-built, immutable document PDFs. Customer/supplier copies contain
+     * only their posted native amount and necessary document/booking references.
+     * Other document kinds are explicitly internal accounting vouchers. */
+    private function voucher(int $branch,array $doc,array $info,array $prec,array $names,Request $r): Response
+    {
+        $active=!$doc['voided'] && !$doc['reversal_of'];
+        $externalTypes=[
+            'receipt'=>['customer','Payment receipt','Amount credited to customer'],
+            'customer_refund'=>['customer','Customer refund voucher','Customer account movement'],
+            'refund'=>['customer','Credit note','Credit to customer account'],
+            'reissue'=>['customer','Additional service invoice','Additional charge to customer'],
+            'supplier_payment'=>['supplier','Payment voucher','Amount paid on supplier account'],
+            'supplier_refund'=>['supplier','Supplier refund receipt','Amount credited on supplier account'],
+        ];
+        $external=$active ? ($externalTypes[$doc['kind']] ?? null) : null;
+        $movements=$doc['account_movements'];
+        $recipient=null; $tender=null;
+        if ($external) {
+            foreach ($movements as $movement) {
+                if ($movement['role']===$external[0]) { $recipient=$movement; }
+                if ($movement['role']==='cash') { $tender=$movement; }
+            }
+            if (!$recipient) { $external=null; }
+            else {
+                $party=$this->rows("SELECT p.name FROM entries e JOIN parties p ON e.account=?||':'||p.id
+                    WHERE e.document_id=? AND p.branch_id=? AND p.kind=? LIMIT 1",[$external[0],$doc['id'],$branch,$external[0]])[0] ?? null;
+                if ($party) { $recipient['name']=$party['name']; }
+            }
+        }
+        $title=$external ? $external[1] : 'Accounting voucher';
+        $amountLabel=$external ? $external[2] : '';
+        // Cash currency can differ from the customer's account. Show the actual
+        // tender separately, without exposing the internal bank or safe name.
+        $tenderLabel=in_array($doc['kind'],['receipt','supplier_refund'],true)?'Payment received':'Payment sent';
+        $related=null;
+        if ($external && $doc['related_id']) {
+            $related=$this->rows('SELECT d.id,n.label FROM documents d LEFT JOIN document_numbers n ON n.document_id=d.id
+                WHERE d.branch_id=? AND d.id=?',[$branch,$doc['related_id']])[0] ?? null;
+        }
+        $booking=[];
+        if ($external && in_array($doc['kind'],['reissue','refund'],true)) {
+            // Whitelist only customer-facing booking fields; never copy arbitrary
+            // transaction notes, supplier names, rates, fees or internal staff IDs.
+            foreach (['passenger'=>'Passenger name','ticket'=>'Ticket number','pnr'=>'Booking reference (PNR)',
+                'service'=>'Service','airline'=>'Airline','route'=>'Route','hotel'=>'Hotel name','location'=>'Travel destination',
+                'check_in'=>'Check-in date','check_out'=>'Check-out date'] as $key=>$label) {
+                if (($value=trim((string)($doc['details'][$key] ?? '')))!=='') { $booking[]=['label'=>$label,'value'=>$value,'service'=>$key==='service']; }
+            }
+        }
+        $journal=[];
+        if (!$external) {
+            foreach ($this->rows('SELECT account,currency,SUM(native_minor) AS native,SUM(base_minor) AS base FROM entries
+                WHERE document_id=? GROUP BY account,currency ORDER BY account,currency',[$doc['id']]) as $entry) {
+                $n=(int)$entry['native']; $b=(int)$entry['base'];
+                $journal[]=['name'=>$names[$entry['account']] ?? $entry['account'],'currency'=>$entry['currency'],
+                    'debit'=>$n>0?Amounts::display($n,$prec[$entry['currency']]):'',
+                    'credit'=>$n<0?Amounts::display(-$n,$prec[$entry['currency']]):'',
+                    'base'=>Amounts::display($b,$prec[$info['base']])];
+            }
+        }
+        $profile=$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [];
+        $rtl=$r->getLocale()==='ar'; $pdf=$this->documentPdf(); $pdf->SetDirectionality($rtl?'rtl':'ltr');
+        $number=$doc['label'] ?: 'D-'.$doc['id']; $pdf->SetTitle($this->language->label($title).' '.$number);
+        $pdf->setFooter($this->pageFooter());
+        $pdf->WriteHTML($this->renderView('voucher_pdf.html.twig',compact('info','doc','active','external','title','amountLabel','recipient','tender','tenderLabel','related','booking','journal','profile','rtl','number')+[
+            'logo'=>$this->getParameter('kernel.project_dir').'/public/assets/midnight-travel.png','today'=>date('Y-m-d')]));
+        $filename=preg_replace('/[^A-Za-z0-9._-]/','-',($external?strtolower(str_replace(' ','-',$title)):'accounting-voucher').'-'.$number).'.pdf';
+        return new Response($pdf->Output('','S'),200,['Content-Type'=>'application/pdf','Content-Disposition'=>'inline; filename="'.$filename.'"']);
+    }
+
     /** Stable, embedded sans-serif with Arabic shaping; no external font request or new dependency. */
     private function documentPdf(): \Mpdf\Mpdf
     {
@@ -1441,7 +1511,11 @@ final class OfficeController extends AbstractController
             $doc['book_profit']=Amounts::display(-array_sum(array_map(fn($t)=>in_array($t['account'],['sales','service_cost','commission'],true) ? (int)$t['base'] : 0,$totals)),$prec[$info['base']]);
             $doc['profit']=Amounts::display(-array_sum(array_map(fn($t)=>in_array($t['account'],['sales','service_cost','commission'],true) ? $inView($t['currency'],(int)$t['native'],(int)$t['base']) : 0,$totals)),$prec[$view]);
         }
-        if ($doc && $doc['kind']==='sale' && !$doc['voided'] && $query->get('download')==='invoice') { return $this->invoice($branch,$doc,$info,$prec,$r); }
+        if ($doc && in_array($query->get('download'),['invoice','document'],true)) {
+            if ($doc['kind']==='sale' && !$doc['voided'] && !$doc['reversal_of']) { return $this->invoice($branch,$doc,$info,$prec,$r); }
+            if ($query->get('download')==='invoice') { throw $this->createNotFoundException(); }
+            return $this->voucher($branch,$doc,$info,$prec,$names,$r);
+        }
         $sale=null;
         if ($doc && !$doc['voided'] && !$doc['reversal_of']) {
             if ($doc['kind']==='sale') { $sale=$this->saleBalance($branch,(int)$doc['id']); }

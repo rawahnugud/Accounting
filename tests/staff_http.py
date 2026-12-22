@@ -552,6 +552,9 @@ with tempfile.TemporaryDirectory() as temp:
         # A booking with three passengers saves three sales, and one invoice PDF lists them all.
         group=call("/new",sale_form(call("/sale"),reference="PNR-3",ticket="071-601",passenger2="Second",ticket2="071-602",passenger3="Third",amount3="15"))
         assert "Saved to the ledger." in group and "Customer invoice" in group
+        document_actions=group.split('<section class="card studio-doc-actions">',1)[1].split('</section>',1)[0]
+        assert 'download=invoice' in document_actions and 'window.print()' not in document_actions
+
         assert 'studio-document-workspace' in group and 'studio-doc-side' in group
         assert 'Whole customer account' in group and 'Outstanding on this sale' in group
         assert 'data-copy-reference=' in group and 'Download CSV' in group
@@ -560,6 +563,9 @@ with tempfile.TemporaryDirectory() as temp:
         first=conn.execute("SELECT min(id) FROM documents WHERE reference='PNR-3'").fetchone()[0]
         with client.open(origin+f"/d/{first}?download=invoice") as pdf:
             assert pdf.headers["Content-Type"]=="application/pdf" and pdf.read(5)==b"%PDF-"
+        with client.open(origin+f"/d/{first}?download=document") as pdf:
+            assert pdf.headers["Content-Type"]=="application/pdf" and pdf.read(5)==b"%PDF-"
+
         assert "Saved to the ledger." in call("/new",sale_form(call("/sale"),ticket="071-556"))
         sale_id=conn.execute("SELECT max(id) FROM documents WHERE kind='sale'").fetchone()[0]
         sale_path=f"/d/{sale_id}"
@@ -702,6 +708,16 @@ with tempfile.TemporaryDirectory() as temp:
         assert conn.execute("SELECT COUNT(*) FROM documents WHERE reversal_of=?",(original,)).fetchone()==(1,)
         assert conn.execute("SELECT COUNT(*) FROM documents d WHERE d.kind='sale' AND json_extract(d.details,'$.ticket')='QA-AMEND-TICKET' AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id)").fetchone()==(1,)
         print("PASS same-ticket amendment previews without posting, then reverses and replaces exactly once")
+        receipt_id=conn.execute("SELECT id FROM documents d WHERE d.kind='receipt' AND d.reversal_of IS NULL AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id) ORDER BY id DESC LIMIT 1").fetchone()[0]
+        receipt_page=call(f"/d/{receipt_id}")
+        receipt_actions=receipt_page.split('<section class="card studio-doc-actions">',1)[1].split('</section>',1)[0]
+        assert 'download=document' in receipt_actions and 'window.print()' not in receipt_actions
+        with client.open(origin+f"/d/{receipt_id}?download=document") as pdf:
+            assert pdf.headers["Content-Type"]=="application/pdf" and pdf.read(5)==b"%PDF-"
+        assert 'Use the dedicated document PDF' in receipt_page
+        assert 'window.print()' not in call(f"/statement?account=customer:{customer_id}").split('<div class="actions statement-actions">',1)[1].split('<article class="statement-paper">',1)[0]
+        print("PASS dedicated PDF buttons for invoices, receipts and statements")
+
 
 
         client = request.build_opener(request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
