@@ -1,0 +1,44 @@
+{# Simple physical-unit styling for the mPDF renderer. Only the PDF documents include this. #}
+body{font-family:dejavusans;font-size:9.3pt;line-height:1.48;color:#262522}
+bdi,.code,.num{font-family:dejavusans}
+small,.muted,.label{font-size:8pt;color:#6c655e}
+.label{font-weight:normal;margin-bottom:.65mm;line-height:1.5}
+table{border-collapse:collapse}
+.brand{width:100%;border-bottom:1pt solid #781943;margin:0 0 4.2mm}
+.brand td{vertical-align:middle;padding:0 0 3.2mm}
+.brand .company{font-size:10.2pt;color:#781943;font-weight:bold;margin-top:.4mm}
+.brand .title{font-size:21pt;font-weight:bold;line-height:1.3;color:#332a2e;text-align:{{ end }}}
+.brand .issue{font-size:8pt;color:#6c655e;text-align:{{ end }};margin-top:1.5mm}
+.overview{width:100%;margin:0 0 3.5mm;page-break-inside:avoid}
+.overview td{vertical-align:top;padding:3.2mm 3.5mm;border:.55pt solid #e2dad0}
+.overview .identity{background:#fff}
+.overview .identity strong{font-size:13pt;font-weight:bold;color:#262522}
+.overview .identity .context{font-size:8.5pt;color:#625b54;margin-top:1mm}
+.overview .balance-panel{background:#f6f0e8;border-{{ start }}:1.4pt solid #781943}
+.overview .balance-panel strong{font-size:16pt;color:#781943;font-weight:bold;line-height:1.35}
+.figures{width:100%;margin:0 0 4mm;page-break-inside:avoid}
+.figures td{width:33.33%;padding:2.2mm 3mm;border-bottom:.6pt solid #e2dad0;border-top:.6pt solid #e2dad0;vertical-align:top}
+.figures td+td{border-{{ start }}:.5pt solid #e2dad0}
+.figures strong{font-size:11pt;font-weight:bold;color:#292724}
+.ageing{width:100%;margin:0 0 4mm;border:.5pt solid #e2dad0;page-break-inside:avoid}
+.ageing td{width:25%;padding:1.6mm 2mm;text-align:center;border-{{ start }}:.5pt solid #e2dad0}
+.ageing .label{font-size:7.7pt;margin:0}
+.ageing .due{font-weight:bold;color:#781943}
+.classification-note{font-size:8pt;color:#625b54;margin:0 0 3mm}
+.lines{width:100%;border-collapse:collapse;table-layout:fixed}
+.lines thead th{background:#f1ebe2;color:#302b27;border-top:.8pt solid #d5c8b7;border-bottom:.8pt solid #d5c8b7;font-size:8.4pt;font-weight:bold;text-align:{{ start }};padding:2.1mm 2mm}
+.lines td{border-bottom:.45pt solid #e9e3da;vertical-align:top;text-align:{{ start }};padding:2mm 2mm;font-size:9pt;line-height:1.45}
+.lines .stripe td{background:#fcfaf7}
+.lines .opening td{background:#f9f6ef;color:#443b31}
+.lines .num{text-align:{{ end }};white-space:nowrap;font-size:8.8pt;font-weight:normal}
+.lines th.num{font-family:dejavusans;font-size:8pt}
+.lines td.balance{font-weight:bold}
+.lines .closing td{background:#f5eee6;color:#442b35;font-weight:bold;border-top:1.05pt solid #781943;border-bottom:.5pt solid #e2dad0}
+.what{font-weight:bold;color:#302b27;line-height:1.4}
+.refs{font-size:7.6pt;color:#625e57;line-height:1.4}
+.line-note{font-size:8pt;color:#514b45;line-height:1.4}
+.document-note{font-size:9.2pt;color:#5c203f;font-weight:bold;margin:3.5mm 0 0;text-align:{{ end }};page-break-inside:avoid}
+.pay{margin-top:4mm;background:#f9f6ef;border:.5pt solid #e2dad0;padding:2.5mm 3mm;font-size:8.6pt;color:#453e38;page-break-inside:avoid}
+.issued{margin-top:6mm;padding-top:3mm;border-top:.65pt solid #e1d9cd;color:#686259;font-size:8pt;page-break-inside:avoid}
+.issued .co{font-weight:bold;color:#3d3832;font-size:8.5pt}
+.thanks{color:#781943;font-size:9pt;font-weight:normal;margin-bottom:1mm}

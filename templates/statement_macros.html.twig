@@ -9,3 +9,5 @@
 {% macro day(value) %}{% if value %}{{ value|date('d') }} {{ value|date('M')|ui }} {{ value|date('Y') }}{% endif %}{% endmacro %}
 {# A customer balance in plain words: the amount owed, or the amount held in the customer's favour. #}
 {% macro customer_balance(item) %}<bdi>{{ item.amount }}</bdi>{% if item.side=='Cr' %} {{ 'In credit'|ui }}{% endif %}{% endmacro %}
+{# On A4 keep the operation recognizable, even when a custom note is present. #}
+{% macro print_details(line) %}<div class="what">{{ line.operation|ui }}</div><div class="refs"><bdi class="code">{{ line.number }}</bdi>{% if line.reference %} · <bdi class="code">{{ line.reference }}</bdi>{% endif %}{% if line.passenger %} · {{ line.passenger }}{% endif %}{% if line.ticket %} · {{ 'Ticket'|ui }} <bdi>{{ line.ticket }}</bdi>{% endif %}{% if line.pnr %} · PNR <bdi>{{ line.pnr }}</bdi>{% endif %}</div>{% if line.note %}<div class="line-note">{{ line.note }}</div>{% endif %}{% endmacro %}
