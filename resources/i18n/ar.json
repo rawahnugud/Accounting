@@ -1143,5 +1143,10 @@
   "Account analysis": "تحليل الحساب",
   "Posted to customer statement": "المبلغ المقيد في كشف العميل",
   "Booked profit": "الربح الدفتري",
-  "I checked the selling amount and currency and confirm this loss.": "راجعت مبلغ البيع وعملته وأؤكد تسجيل هذه الخسارة."
+  "I checked the selling amount and currency and confirm this loss.": "راجعت مبلغ البيع وعملته وأؤكد تسجيل هذه الخسارة.",
+  "Original selling quote": "سعر البيع الأصلي بعملة التسعير",
+  "Original supplier cost": "تكلفة المورد الأصلية",
+  "Supplier payable": "المبلغ المستحق للمورد",
+  "No supplier amount": "لا يوجد مبلغ للمورد",
+  "Customer account movement": "حركة حساب العميل"
 }

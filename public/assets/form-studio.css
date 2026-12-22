@@ -381,3 +381,5 @@
 }
 .staff .entry-review .studio-confirm-loss{flex-basis:100%;display:flex;align-items:center;gap:.55rem;padding:.75rem .85rem;border:1px solid #edc4cc;background:#fff5f6;border-radius:8px;color:#8d2a40;font-weight:600;font-size:.92rem;line-height:1.5}
 .staff .entry-review .studio-confirm-loss>input{width:1.15rem;height:1.15rem;flex:none}
+.staff .studio-document-workspace .studio-native-movements>div strong{color:var(--wine)}
+.staff .studio-document-workspace .studio-native-movements>div small{display:block;margin-top:.3rem;font-size:.8rem;color:#655961}

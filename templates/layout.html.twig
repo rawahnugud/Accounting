@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="{{ app.request.basePath }}/assets/financial-documents.css?v=1">
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/executive.css?v=1">
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/studio.css?v=2">
-<link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/form-studio.css?v=5">
+<link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/form-studio.css?v=6">
 <link rel="icon" href="{{ app.request.basePath }}/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="{{ app.request.basePath }}/assets/favicon.png"><link rel="apple-touch-icon" href="{{ app.request.basePath }}/assets/apple-touch-icon.png">
 <script>try{if(localStorage.getItem('studio-sidebar-theme')==='light')document.documentElement.dataset.theme='light'}catch(e){}</script>
 </head>
@@ -22,7 +22,7 @@
 {% set workspaceControls %}
 {% if app.user %}<button type="button" class="theme-toggle" aria-pressed="false" title="{{ 'Light sidebar'|ui }}" aria-label="{{ 'Light sidebar'|ui }}" onclick="var h=document.documentElement,l=h.dataset.theme!=='light';if(l)h.dataset.theme='light';else delete h.dataset.theme;this.setAttribute('aria-pressed',l);try{localStorage.setItem('studio-sidebar-theme',l?'light':'dark')}catch(e){}"></button>
 <script>document.querySelector('.theme-toggle').setAttribute('aria-pressed',document.documentElement.dataset.theme==='light')</script>{% endif %}
-{% if info.views is defined and info.views|length>1 %}<form class="view-currency" method="get">{% for k,v in app.request.query.all|filter((v,k)=>k!='in') %}{% if v is iterable %}{% for item in v %}{% if item is not iterable %}<input type="hidden" name="{{ k }}[]" value="{{ item }}">{% endif %}{% endfor %}{% else %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}<label><span>{{ 'Total in'|ui }}</span> <select name="in" aria-label="{{ 'Total in'|ui }}" onchange="this.form.submit()">{% for c in info.views %}<option {{ info.view==c?'selected' }}>{{ c }}</option>{% endfor %}</select></label><noscript><button>{{ 'Show'|ui }}</button></noscript></form>{% endif %}
+{% if info.views is defined and info.views|length>1 and app.request.query.get('view')!='statement' %}<form class="view-currency" method="get">{% for k,v in app.request.query.all|filter((v,k)=>k!='in') %}{% if v is iterable %}{% for item in v %}{% if item is not iterable %}<input type="hidden" name="{{ k }}[]" value="{{ item }}">{% endif %}{% endfor %}{% else %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}<label><span>{{ 'Total in'|ui }}</span> <select name="in" aria-label="{{ 'Total in'|ui }}" onchange="this.form.submit()">{% for c in info.views %}<option {{ info.view==c?'selected' }}>{{ c }}</option>{% endfor %}</select></label><noscript><button>{{ 'Show'|ui }}</button></noscript></form>{% endif %}
 <nav class="language" aria-label="English / العربية">{% for code,label in {'en':'English','ar':'العربية'} %}
 <a lang="{{ code }}" hreflang="{{ code }}" href="?{{ app.request.query.all|merge({lang:code})|url_encode }}" {% if app.request.locale==code %}aria-current="true"{% endif %}>{{ label }}</a>
 {% endfor %}</nav>
