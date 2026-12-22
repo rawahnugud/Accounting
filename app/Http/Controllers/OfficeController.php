@@ -59,8 +59,7 @@ final class OfficeController extends AbstractController
         $account=['amount'=>Amounts::display(abs($owed),$places),'minor'=>$owed,'currency'=>$customer['currency']];
         $profile=$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [];
         $rtl=$r->getLocale()==='ar';
-        $pdf=new \Mpdf\Mpdf(['format'=>'A4','margin_left'=>14,'margin_right'=>14,'margin_top'=>14,'margin_bottom'=>16,'default_font'=>'dejavusans',
-            'autoScriptToLang'=>true,'autoLangToFont'=>true,'tempDir'=>$this->getParameter('kernel.cache_dir').'/mpdf']);
+        $pdf=$this->documentPdf();
         $pdf->SetDirectionality($rtl?'rtl':'ltr');
         $number=$doc['label'] ?: 'D-'.$doc['id'];
         $pdf->SetTitle($this->language->label('Invoice').' '.$number);
@@ -68,6 +67,15 @@ final class OfficeController extends AbstractController
         $pdf->WriteHTML($this->renderView('invoice_pdf.html.twig',compact('info','doc','customer','lines','totals','due','account','profile','rtl','number')+[
             'logo'=>$this->getParameter('kernel.project_dir').'/public/assets/midnight-travel.png','today'=>date('Y-m-d')]));
         return new Response($pdf->Output('','S'),200,['Content-Type'=>'application/pdf','Content-Disposition'=>'inline; filename="invoice-'.$number.'.pdf"']);
+    }
+
+    /** Stable, embedded sans-serif with Arabic shaping; no external font request or new dependency. */
+    private function documentPdf(): \Mpdf\Mpdf
+    {
+        return new \Mpdf\Mpdf(['format'=>'A4','margin_left'=>14,'margin_right'=>14,'margin_top'=>13,'margin_bottom'=>16,
+            'default_font'=>'dejavusans','autoScriptToLang'=>true,'autoLangToFont'=>false,'useSubstitutions'=>true,
+            'backupSubsFont'=>['dejavusanscondensed','freesans','sun-exta'],
+            'tempDir'=>$this->getParameter('kernel.cache_dir').'/mpdf']);
     }
 
     /** "Page 1 of 2" in words, so the counter reads the right way round in Arabic too. */
@@ -1025,8 +1033,7 @@ final class OfficeController extends AbstractController
             // A real PDF file, so phones can save or share the statement without the print dialog. mPDF shapes Arabic and needs no browser.
             if ($query->get('download')==='pdf' && $statement) {
                 $rtl=$r->getLocale()==='ar';
-                $pdf=new \Mpdf\Mpdf(['format'=>'A4','margin_left'=>14,'margin_right'=>14,'margin_top'=>14,'margin_bottom'=>16,'default_font'=>'dejavusans',
-                    'autoScriptToLang'=>true,'autoLangToFont'=>true,'tempDir'=>$this->getParameter('kernel.cache_dir').'/mpdf']);
+                $pdf=$this->documentPdf();
                 $pdf->SetDirectionality($rtl?'rtl':'ltr');
                 $pdf->SetTitle($this->language->label('Account statement').' · '.$account['name']);
                 $pdf->setFooter($this->pageFooter());
