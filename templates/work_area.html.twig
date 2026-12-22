@@ -16,22 +16,41 @@
 {% import _self as links %}
 {% set here=app.request.pathInfo~(app.request.queryString?'?'~app.request.queryString:'') %}
 {% if section=='accounts' %}
-{{ include('quick_add.html.twig',{quickPage:section,quickScope:category|lower}) }}
+{% set scope=category|lower|replace({' ':'-'}) %}
+{% set top=category in ['Current assets','Non-current assets']?'Assets':(category in ['Current liabilities','Non-current liabilities']?'Liabilities':category) %}
+{{ include('quick_add.html.twig',{quickPage:section,quickScope:scope}) }}
 <nav class="page-links" aria-label="{{ 'Account shortcuts'|ui }}">
 <a href="#chart-of-accounts">{{ icon('list') }} {{ 'Chart of accounts'|ui }}</a>
 <a href="{{ path('office',{branch:branch,section:'ledger'}) }}">{{ icon('statement') }} {{ 'Daily journal'|ui }}</a>
-<a href="{{ path('office',{branch:branch,section:'statement',list:category|lower}) }}">{{ icon('search') }} {{ 'Account statement'|ui }}</a>
+<a href="{{ path('office',{branch:branch,section:'statement',list:scope}) }}">{{ icon('search') }} {{ 'Account statement'|ui }}</a>
+<a href="{{ path('office',{branch:branch,section:'reports',focus:'sheet'}) }}">{{ 'Balance sheet'|ui }}</a>
 </nav>
-
 <nav class="tabs" aria-label="{{ 'Account categories'|ui }}">
-{% for name in chart|keys %}<a href="{{ path('work_area',{branch:branch,section:'accounts',category:name}) }}" {% if category==name %}aria-current="page"{% endif %}>{{ name|ui }}</a>{% endfor %}
+{% for name in chart|keys %}<a href="{{ path('work_area',{branch:branch,section:'accounts',category:name}) }}" {% if top==name %}aria-current="page"{% endif %}>{{ name|ui }}</a>{% endfor %}
 </nav>
-<section class="card work-directory" id="chart-of-accounts"><h2>{{ category|ui }}</h2>
-{% if category in ['Assets','Liabilities'] %}<p>{{ 'Customer and supplier accounts may appear under both headings. Their balance determines how they are reported.'|ui }}</p>{% endif %}
-{% for key,a in directory %}
-<a class="work-account" href="{{ path('office',{branch:branch,section:'statement',account:key,list:category|lower}) }}"><span>{{ a.name }}</span><bdi>{{ a.currency }}</bdi></a>
+{% if top in ['Assets','Liabilities'] %}
+<nav class="tabs classification-tabs" aria-label="{{ 'Account classification'|ui }}">
+{% for name in [top]|merge(chart[top]) %}<a href="{{ path('work_area',{branch:branch,section:'accounts',category:name}) }}" {% if category==name %}aria-current="page"{% endif %}>{{ name|ui }}</a>{% endfor %}
+</nav>
+<p class="page-intro">{{ 'Classification at'|ui }} <bdi>{{ today }}</bdi>. {{ 'Accounts with no balance may appear under either relevant heading. Reviewed balances may be split.'|ui }}</p>
+{% if top=='Assets' and category!='Current assets' and info.role=='admin' %}
+<div class="task-links no-print">{% if category!='Non-current assets' %}<a href="{{ path('work_area',{branch:branch,section:'accounts',category:'Non-current assets'}) }}">{{ 'Add fixed asset account'|ui }}</a>{% endif %}{% if fixedAssets %}<a href="{{ path('task',{branch:branch,task:'asset-purchase'}) }}">{{ 'Record fixed asset purchase'|ui }}</a><a href="{{ path('task',{branch:branch,task:'asset-opening'}) }}">{{ 'Enter opening fixed asset value'|ui }}</a><a href="{{ path('task',{branch:branch,task:'asset-depreciation'}) }}">{{ 'Record depreciation'|ui }}</a>{% endif %}</div>
+{% endif %}
+{% if top=='Liabilities' and category!='Non-current liabilities' %}<p><strong>{{ 'Payroll payable'|ui }}</strong> · {{ 'Unpaid salaries and wages are current liabilities. Paying them reduces the amount owed, not expenses again.'|ui }} {% if info.role=='admin' %}<a href="{{ path('task',{branch:branch,task:'payroll'}) }}">{{ 'Record salary owed'|ui }}</a> · <a href="{{ path('task',{branch:branch,task:'salary-payment'}) }}">{{ 'Pay a salary'|ui }}</a>{% endif %}</p>{% endif %}
+{% if info.role=='admin' %}<p class="no-print"><a href="{{ path('control',{setup:'account maturity',branch:info.workspace_id,day:today}) }}">{{ 'Review account maturity'|ui }}</a></p>{% endif %}
+{% endif %}
+{% if category=='Expenses' %}<p>{{ 'Salaries and wages are expenses when earned, with unpaid amounts recorded under current liabilities.'|ui }} <a href="{{ path('work_area',{branch:branch,section:'accounts',category:'Current liabilities'}) }}">{{ 'Payroll payable'|ui }}</a> · <a href="{{ path('office',{branch:branch,section:'statement',list:'expenses',account:'salary_expense'}) }}">{{ 'Payroll expense'|ui }}</a></p>{% endif %}
+<div id="chart-of-accounts">
+{% if subgroups and category in ['Assets','Liabilities'] %}<h2>{{ category|ui }}</h2>{% endif %}
+{% for group,items in subgroups?:{(category):directory} %}
+<section class="card work-directory"><h2>{{ group|ui }}</h2>
+{% for key,a in items %}
+{% set row=classified[key~'@'~a.currency]|default(null) %}
+{% set groupScope=group|lower|replace({' ':'-'}) %}
+<a class="work-account" href="{{ path('office',{branch:branch,section:'statement',account:key,list:groupScope}) }}"><span>{{ a.name }}{% if row.needs_review|default(false) %} <small>· {{ 'Review required'|ui }}</small>{% endif %}</span><bdi>{% if row and group in ['Current assets','Current liabilities','Non-current assets','Non-current liabilities'] %}{% set n=group starts with 'Non-current' ? row.long_native : row.current_native %}{{ (n*(row.side=='liabilities'?-1:1)/(10**prec[a.currency]))|number_format(prec[a.currency]) }} {% endif %}{{ a.currency }}</bdi></a>
 {% else %}<p>{{ 'No accounts in this section yet.'|ui }}</p>{% endfor %}
-</section>
+</section>{% endfor %}
+</div>
 {% elseif section=='services' %}
 {{ include('quick_add.html.twig',{quickPage:section}) }}
 <div class="task-links">

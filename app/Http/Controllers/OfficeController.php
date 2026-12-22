@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Accounting\Amounts;
+use App\Accounting\Classification;
 use App\Accounting\Corrections;
 use App\Accounting\AccountStatement;
 use App\Language;
@@ -149,7 +150,7 @@ final class OfficeController extends AbstractController
         $rows=$this->rows("SELECT c.name AS company,b.id,b.name,c.reporting_currency AS currency,v.decimals,
             COALESCE(SUM(CASE WHEN l.account='sales' THEN -l.base_minor ELSE 0 END),0) AS sales,
             COALESCE(SUM(CASE WHEN l.account LIKE 'cash:%' THEN l.base_minor ELSE 0 END),0) AS cash,
-            COALESCE(SUM(CASE WHEN l.account IN ('sales','service_cost','commission','expense','salary_expense','fx') THEN -l.base_minor ELSE 0 END),0) AS profit
+            COALESCE(SUM(CASE WHEN l.account IN ('sales','service_cost','commission','expense','salary_expense','depreciation_expense','fx') THEN -l.base_minor ELSE 0 END),0) AS profit
             FROM branches b JOIN companies c ON c.id=b.company_id JOIN currencies v ON v.code=c.reporting_currency
             LEFT JOIN ledger l ON l.branch_id=b.id GROUP BY b.id ORDER BY c.name,b.name");
         $totals=[];
@@ -174,8 +175,10 @@ final class OfficeController extends AbstractController
             'staff-salaries'=>['employee'],
             'statement','accounts'=>match($scope) {
                 'bank','safe','customer','supplier'=>[$scope],
-                'assets'=>['customer','supplier','bank','safe'],
-                'liabilities'=>['customer','supplier','creditor','employee'],
+                'assets','current-assets'=>['customer','supplier','bank','safe'],
+                'non-current-assets'=>['asset'],
+                'liabilities','current-liabilities'=>['customer','supplier','creditor','employee'],
+                'non-current-liabilities'=>[],
                 ''=>['customer','supplier','bank','safe','creditor','employee'],
                 default=>[],
             },
@@ -201,7 +204,7 @@ final class OfficeController extends AbstractController
                 if (!in_array($kind,self::quickKinds($page,$scope),true) || !$this->rows('SELECT id FROM branches WHERE id=?',[$branch])) {
                     throw new HttpException(422,'Check the selected record.');
                 }
-                $f['action']=match($kind) {'bank','safe'=>'cash','service'=>'service category',default=>'party'};
+                $f['action']=match($kind) {'bank','safe'=>'cash','service'=>'service category','asset'=>'fixed asset',default=>'party'};
                 $quickRoute=$page==='statement'?'office':'work_area';
                 $quickParams=['branch'=>$this->homeBranch($u)===$branch ? 0 : $branch,'section'=>$page];
                 if ($page==='statement') {
@@ -211,8 +214,8 @@ final class OfficeController extends AbstractController
                             try { $quickParams[$date]=Books::date((string)$f[$date]); } catch (DomainException) {}
                         }
                     }
-                } elseif ($page==='accounts' && in_array($scope,['assets','liabilities'],true)) {
-                    $quickParams['category']=ucfirst($scope);
+                } elseif ($page==='accounts' && in_array($scope,['assets','liabilities','current-assets','current-liabilities','non-current-assets'],true)) {
+                    $quickParams['category']=match($scope) {'current-assets'=>'Current assets','current-liabilities'=>'Current liabilities','non-current-assets'=>'Non-current assets',default=>ucfirst($scope)};
                 } elseif (in_array($page,['banks','cash-safe'],true) && in_array($f['quick_view'] ?? '',['deposit','withdrawal','statement'],true)) {
                     $quickParams['action']=$f['quick_view'];
                 }
@@ -250,6 +253,7 @@ final class OfficeController extends AbstractController
         }
         return $this->render('control.html.twig',[
             'branches'=>$this->rows('SELECT b.*,c.name AS company,c.reporting_currency FROM branches b JOIN companies c ON c.id=b.company_id ORDER BY c.name,b.name'),
+            'fixedAssets'=>$this->rows('SELECT a.*,b.name AS branch FROM fixed_assets a JOIN branches b ON b.id=a.branch_id ORDER BY a.name'),
             'companies'=>$this->rows('SELECT * FROM companies ORDER BY name'),'currencies'=>$this->rows('SELECT * FROM currencies ORDER BY code'),
             'employees'=>$this->rows("SELECT p.*,b.name AS branch,l.user_id AS login_id FROM parties p JOIN branches b ON b.id=p.branch_id LEFT JOIN employee_logins l ON l.employee_id=p.id WHERE kind='employee'"),
             'leave'=>$this->rows('SELECT l.*,p.name FROM staff_leave l JOIN parties p ON p.id=l.employee_id ORDER BY l.id DESC LIMIT 100'),
@@ -552,6 +556,18 @@ final class OfficeController extends AbstractController
         case 'cash':
             $run('INSERT INTO cash_accounts(company_id,branch_id,name,kind,currency) SELECT company_id,id,?,?,? FROM branches WHERE id=?',
                 [$this->field($f,'name'),$f['kind'],$currency,$branch]); break;
+        case 'fixed asset':
+            $run('INSERT INTO fixed_assets(branch_id,name) VALUES (?,?)',[$branch,$this->field($f,'name')]); break;
+        case 'account maturity':
+            $key=$this->field($f,'account');
+            if (!Classification::eligible($key)) { throw new DomainException('Choose an eligible account, reporting date and classification reason.'); }
+            [$kind,$id]=explode(':',$key,2);
+            $record=$kind==='cash'
+                ? $this->rows('SELECT currency FROM cash_accounts WHERE branch_id=? AND id=?',[$branch,$id])
+                : $this->rows('SELECT currency FROM parties WHERE branch_id=? AND id=? AND kind=?',[$branch,$id,$kind==='advance'?'employee':$kind]);
+            if (!$record) { throw new DomainException('Check the selected record.'); }
+            (new Classification($this->db))->review($branch,$actor,$key,$record[0]['currency'],$this->field($f,'day'),$this->field($f,'amount'),$this->field($f,'reason'));
+            return json_encode(['account'=>$key,'day'=>$f['day'],'noncurrent'=>$f['amount'],'reason'=>$f['reason']],JSON_UNESCAPED_UNICODE);
         case 'party':
             $run('INSERT INTO parties(branch_id,kind,name,currency,detail) VALUES (?,?,?,?,?)',[$branch,$f['kind'],$this->field($f,'name'),$currency,$note]); break;
         case 'user':
@@ -647,11 +663,12 @@ final class OfficeController extends AbstractController
         // Where Edit, Delete and Cancel return to: a path on this site, such as the statement the person came from.
         $back=(string)($r->request->get('back') ?? $r->query->get('back') ?? '');
         if (!preg_match('#^/(?!/)[A-Za-z0-9/_-]*(\?[^\s<>"\'\\\\]*)?$#D',$back)) { $back=''; }
-        if ($section==='post' && $info['role']==='viewer') { throw $this->createAccessDeniedException(); }
+        if ($section==='post' && ($info['role']==='viewer' || ($info['role']!=='admin' && in_array($r->query->get('task'),Books::ASSET_TYPES,true)))) { throw $this->createAccessDeniedException(); }
         if ($section==='post' && $r->isMethod('GET') && $r->query->getInt('amend')) {
             if ($info['role']==='viewer') { throw $this->createAccessDeniedException(); }
             try { $f=(new Corrections($this->db,$branch,(int)$u['id']))->form($r->query->getInt('amend')); }
             catch (DomainException $e) { throw $this->createNotFoundException(); }
+            if ($info['role']!=='admin' && in_array($f['kind'],Books::ASSET_TYPES,true)) { throw $this->createAccessDeniedException(); }
             $f['back']=$back;
         }
         if ($section==='post' && $r->isMethod('GET') && $r->query->getInt('draft')) {
@@ -661,9 +678,9 @@ final class OfficeController extends AbstractController
         }
         // A statement's Record receipt or Pay supplier link opens the form with that account chosen, and Cancel returns to the statement.
         if ($section==='post' && $r->isMethod('GET') && !$f) {
-            foreach (['customer','supplier'] as $k) { if ($r->query->getInt($k)) { $f[$k]=(string)$r->query->getInt($k); } }
+            foreach (['customer','supplier','asset'] as $k) { if ($r->query->getInt($k)) { $f[$k]=(string)$r->query->getInt($k); } }
             $task=$r->query->get('task');
-            $cashFields=$task==='transfer' ? ['cash','destination'] : (in_array($task,['receipt','supplier_payment','deposit','withdrawal','fee'],true) ? ['cash'] : []);
+            $cashFields=$task==='transfer' ? ['cash','destination'] : (in_array($task,['receipt','supplier_payment','deposit','withdrawal','fee','asset_purchase'],true) ? ['cash'] : []);
             if (!in_array($task,Books::ADMIN_TYPES,true) || $info['role']==='admin') {
                 foreach ($cashFields as $field) {
                     $id=$r->query->getInt($field);
@@ -679,6 +696,10 @@ final class OfficeController extends AbstractController
             $this->csrf($r);
             $f=$r->request->all();
             if (array_filter($f,'is_array')) { throw new HttpException(422,'Invalid form fields.'); }
+            if (!$u['is_admin'] && (in_array($f['kind'] ?? '',Books::ASSET_TYPES,true) || (!empty($f['amend']) && in_array(
+                $this->rows('SELECT kind FROM documents WHERE branch_id=? AND id=?',[$branch,(int)$f['amend']])[0]['kind'] ?? '',Books::ASSET_TYPES,true)))) {
+                throw $this->createAccessDeniedException();
+            }
             if ($payment) {
                 // The sale fixes the client and currency. Books rechecks the balance under its write lock.
                 $f=array_intersect_key($f,array_flip(['request_key','cash','day','reference','amount','note']));
@@ -767,6 +788,8 @@ final class OfficeController extends AbstractController
         $prec=array_column($this->rows('SELECT * FROM currencies'),'decimals','code');
         $parties=$this->rows('SELECT p.*,s.fee FROM parties p LEFT JOIN supplier_fees s ON s.party_id=p.id WHERE p.branch_id=? ORDER BY p.kind,p.name',[$branch]);
         $cash=$this->rows('SELECT * FROM cash_accounts WHERE branch_id=? ORDER BY name',[$branch]);
+        $fixedAssets=$this->rows('SELECT * FROM fixed_assets WHERE branch_id=? ORDER BY name',[$branch]);
+        foreach ($fixedAssets as &$asset) { $asset['currency']=$info['base']; } unset($asset);
         if ($section==='services') {
             return $this->render('work_area.html.twig',['branch'=>$link,'quickKinds'=>self::quickKinds($section)]+compact('section','info','prec'));
         }
@@ -790,12 +813,16 @@ final class OfficeController extends AbstractController
             if ($currency===$view) { return $native; }
             return $view===$info['base'] ? $base : $books->fromBase($base,$view,$asOf);
         };
-        $names=['sales'=>'Sales revenue','service_cost'=>'Supplier costs','commission'=>'Airline commission','salary_expense'=>'Payroll expense','expense'=>'Other expenses','equity'=>'Owner equity','fx'=>'Exchange differences'];
+        $names=['sales'=>'Sales revenue','service_cost'=>'Supplier costs','commission'=>'Airline commission','salary_expense'=>'Payroll expense','depreciation_expense'=>'Depreciation expense','expense'=>'Other expenses','equity'=>'Owner equity','fx'=>'Exchange differences'];
         $names=array_map([$this->language,'label'],$names);
         foreach ($cash as $a) { $names['cash:'.$a['id']]=$a['name']; }
         foreach ($parties as $a) {
             $names[$a['kind'].':'.$a['id']]=$a['name'].' ('.$this->language->label($a['kind']).')';
             if ($a['kind']==='employee') { $names['advance:'.$a['id']]=$a['name'].' ('.$this->language->label('Advance').')'; }
+        }
+        foreach ($fixedAssets as $asset) {
+            $names['asset:'.$asset['id']]=$asset['name'];
+            $names['asset_depreciation:'.$asset['id']]=$asset['name'].' · '.$this->language->label('Accumulated depreciation');
         }
         $query=$r->query;
         if ($section==='report' && $query->get('view')==='statement') {
@@ -818,37 +845,14 @@ final class OfficeController extends AbstractController
                     $accounts[$c===$info['base']?$key:"$key@$c"]=['group'=>'General ledger','name'=>$label,'currency'=>$c];
                 }
             }
-            // Customers/suppliers can be assets or liabilities; FX can be a gain or a loss.
-            $chart=[
-                'Assets'=>['cash','customer','supplier','advance'],
-                'Liabilities'=>['customer','supplier','creditor','employee'],
-                'Expenses'=>['service_cost','salary_expense','expense','fx'],
-                'Revenue'=>['sales','commission','fx'],
-                'Equity'=>['equity'],
-            ];
-            $byCategory=static fn($a,$key,$category)=>in_array(preg_split('/[:@]/',$key,2)[0],$chart[$category],true);
-            if ($slug==='accounts') {
-                $category=$query->get('category','');
-                if (!isset($chart[$category])) { $category='Assets'; }
-                $directory=array_filter($accounts,static fn($a,$key)=>$byCategory($a,$key,$category),ARRAY_FILTER_USE_BOTH);
-                return $this->render('work_area.html.twig',['branch'=>$link,'section'=>'accounts','quickKinds'=>self::quickKinds('accounts',strtolower($category))]+compact('info','chart','category','directory','prec'));
+            foreach ($fixedAssets as $asset) {
+                foreach (['asset','asset_depreciation'] as $kind) {
+                    $key=$kind.':'.$asset['id'];
+                    $accounts[$key]=['group'=>'Fixed assets','name'=>$names[$key],'currency'=>$info['base']];
+                }
             }
-            $balanceList=$query->get('list','');
-            $scopeGroups=['bank'=>['Bank','Bank accounts'],'safe'=>['Safe','Cash accounts'],
-                'customer'=>['Customer','Customer balances'],'supplier'=>['Supplier','Supplier balances']];
-            $chartScopes=array_combine(array_map('strtolower',array_keys($chart)),array_keys($chart));
-            $scopeLabel='';
-            if (isset($scopeGroups[$balanceList])) {
-                [$scopeGroup,$scopeLabel]=$scopeGroups[$balanceList];
-                $accounts=array_filter($accounts,static fn($a)=>$a['group']===$scopeGroup);
-            } elseif (isset($chartScopes[$balanceList])) {
-                $scopeLabel=$chartScopes[$balanceList];
-                $accounts=array_filter($accounts,static fn($a,$key)=>$byCategory($a,$key,$scopeLabel),ARRAY_FILTER_USE_BOTH);
-            } else { $balanceList=''; }
-            $groups=[];
-            foreach ($accounts as $key=>$item) { $groups[$item['group']][$key]=$item; }
-            $selected=$query->get('account','');
-            if ($selected!=='' && !isset($accounts[$selected])) { throw $this->createNotFoundException(); }
+            $chart=['Assets'=>['Current assets','Non-current assets'],'Liabilities'=>['Current liabilities','Non-current liabilities'],
+                'Expenses'=>['service_cost','salary_expense','expense','depreciation_expense','fx'],'Revenue'=>['sales','commission','fx'],'Equity'=>['equity']];
             $today=date('Y-m-d');
             $from=$query->get('from') ?: substr($today,0,8).'01';
             $to=$query->get('to') ?: $today;
@@ -858,7 +862,63 @@ final class OfficeController extends AbstractController
                 $from=match($period) {'month'=>$month->format('Y-m-d'),'last'=>$month->modify('-1 month')->format('Y-m-d'),'year'=>substr($today,0,4).'-01-01','all'=>$this->firstDay($branch)};
                 $to=$period==='last'?$month->modify('-1 day')->format('Y-m-d'):$today;
             }
+            $classified=(new Classification($this->db))->classify($branch,$slug==='accounts'?$today:$to);
+            $sectionsFor=static fn($a,$key)=>Classification::sections($key,$classified[$key.'@'.$a['currency']] ?? null);
+            $byCategory=static function($a,$key,$category) use ($chart,$sectionsFor):bool {
+                if (isset(Classification::GROUPS[$category])) { return in_array($category,$sectionsFor($a,$key),true); }
+                if (in_array($category,['Assets','Liabilities'],true)) {
+                    return (bool)array_intersect($chart[$category],$sectionsFor($a,$key));
+                }
+                return in_array(preg_split('/[:@]/',$key,2)[0],$chart[$category],true);
+            };
+            $categoryList=array_merge(array_keys($chart),array_keys(Classification::GROUPS));
+            $slugFor=static fn($category)=>strtolower(str_replace(' ','-',$category));
+            if ($slug==='accounts') {
+                $category=$query->get('category','');
+                if (!in_array($category,$categoryList,true)) { $category='Assets'; }
+                $directory=array_filter($accounts,static fn($a,$key)=>$byCategory($a,$key,$category),ARRAY_FILTER_USE_BOTH);
+                $subgroups=[];
+                foreach ($chart[$category] ?? [] as $group) {
+                    if (isset(Classification::GROUPS[$group])) {
+                        $subgroups[$group]=array_filter($directory,static fn($a,$key)=>$byCategory($a,$key,$group),ARRAY_FILTER_USE_BOTH);
+                    }
+                }
+                if (isset(Classification::GROUPS[$category])) { $subgroups[$category]=$directory; }
+                return $this->render('work_area.html.twig',['branch'=>$link,'section'=>'accounts','quickKinds'=>self::quickKinds('accounts',$slugFor($category))]+compact('info','chart','category','directory','prec','subgroups','classified','today','fixedAssets'));
+            }
+            $balanceList=$query->get('list','');
+            $scopeGroups=['bank'=>['Bank','Bank accounts'],'safe'=>['Safe','Cash accounts'],
+                'customer'=>['Customer','Customer balances'],'supplier'=>['Supplier','Supplier balances']];
+            $chartScopes=array_combine(array_map($slugFor,$categoryList),$categoryList);
+            $scopeLabel='';
+            $selected=$query->get('account','');
+            if (isset($scopeGroups[$balanceList])) {
+                [$scopeGroup,$scopeLabel]=$scopeGroups[$balanceList];
+                $accounts=array_filter($accounts,static fn($a)=>$a['group']===$scopeGroup);
+            } elseif (isset($chartScopes[$balanceList])) {
+                $scopeLabel=$chartScopes[$balanceList];
+                // Keep the selected statement accessible when a historical date changes its classification,
+                // but never allow an unrelated account merely because it was supplied in the URL.
+                $previous=$accounts[$selected] ?? null;
+                $accounts=array_filter($accounts,static fn($a,$key)=>$byCategory($a,$key,$scopeLabel),ARRAY_FILTER_USE_BOTH);
+                if ($previous && $to!==$today && !isset($accounts[$selected]) && (isset(Classification::GROUPS[$scopeLabel]) || in_array($scopeLabel,['Assets','Liabilities'],true))) {
+                    $current=(new Classification($this->db))->classify($branch,$today)[$selected.'@'.$previous['currency']] ?? null;
+                    $allowed=Classification::sections($selected,$current);
+                    if (in_array($scopeLabel,$allowed,true) || (isset($chart[$scopeLabel]) && array_intersect($chart[$scopeLabel],$allowed))) { $accounts[$selected]=$previous; }
+                }
+            } else { $balanceList=''; }
+            $groups=[];
+            foreach ($accounts as $key=>$item) { $groups[$item['group']][$key]=$item; }
+            if ($selected!=='' && !isset($accounts[$selected])) { throw $this->createNotFoundException(); }
             $statement=null; $error=null; $account=$accounts[$selected] ?? null; $balances=[];
+            $classificationParts=[];
+            if ($account && ($row=$classified[$selected.'@'.$account['currency']] ?? null)) {
+                $sign=$row['side']==='liabilities'?-1:1;
+                foreach (Classification::sections($selected,$row) as $group) {
+                    $n=str_starts_with($group,'Non-current')?$row['long_native']:$row['current_native'];
+                    $classificationParts[$group]=Amounts::display($sign*$n,$prec[$account['currency']]);
+                }
+            }
             if (!$account && !isset($chartScopes[$balanceList])) {
                 // With no account chosen, list who owes us, whom we owe and every bank or safe, each linking to its statement.
                 $held=[]; $last=[]; $totals=[];
@@ -913,11 +973,11 @@ final class OfficeController extends AbstractController
                 $pdf->SetDirectionality($rtl?'rtl':'ltr');
                 $pdf->SetTitle($this->language->label('Account statement').' · '.$account['name']);
                 $pdf->setFooter($this->pageFooter());
-                $pdf->WriteHTML($this->renderView('account_statement_pdf.html.twig',compact('info','account','from','to','today','statement','profile','rtl','ageing')+['logo'=>$this->getParameter('kernel.project_dir').'/public/assets/midnight-travel.png']));
+                $pdf->WriteHTML($this->renderView('account_statement_pdf.html.twig',compact('info','account','from','to','today','statement','profile','rtl','ageing','classificationParts')+['logo'=>$this->getParameter('kernel.project_dir').'/public/assets/midnight-travel.png']));
                 return new Response($pdf->Output('','S'),200,['Content-Type'=>'application/pdf','Content-Disposition'=>($query->get('preview')?'inline':'attachment').'; filename="statement-'.$from.'-'.$to.'.pdf"']);
             }
             $quickScope=$balanceList ?: (isset($scopeGroups[strtolower($account['group'] ?? '')]) ? strtolower($account['group']) : '');
-            return $this->render('account_statement.html.twig',['branch'=>$link,'quickKinds'=>self::quickKinds('statement',$quickScope)]+compact('info','groups','account','selected','from','to','today','statement','profile','error','balances','ageing','balanceList','scopeLabel','prec','quickScope')+['totals'=>$totals ?? []]);
+            return $this->render('account_statement.html.twig',['branch'=>$link,'quickKinds'=>self::quickKinds('statement',$quickScope)]+compact('info','groups','account','selected','from','to','today','statement','profile','error','balances','ageing','balanceList','scopeLabel','prec','quickScope','classificationParts')+['totals'=>$totals ?? []]);
         }
         if ($section==='statements') {
             try {
@@ -1073,7 +1133,7 @@ final class OfficeController extends AbstractController
             case 'sales': $metrics['Sales']-=$v; break;
             case 'service_cost': case 'commission': $metrics['Supplier costs']+=$v; break;
             }
-            if (in_array($code,['sales','service_cost','commission','salary_expense','expense','fx'],true)) { $metrics['Net profit']-=$v; }
+            if (in_array($code,['sales','service_cost','commission','salary_expense','expense','depreciation_expense','fx'],true)) { $metrics['Net profit']-=$v; }
             $t['amount']=Amounts::display($t['native'],$prec[$t['currency']]);
             $t['report']=Amounts::display($v,$prec[$view]);
         } unset($t);
@@ -1245,7 +1305,7 @@ final class OfficeController extends AbstractController
             $preview[$i]['native']=Amounts::display($e['native'],$prec[$e['currency']]);
             $preview[$i]['base']=Amounts::display($e['base'],$prec[$info['base']]);
         }
-        return $this->render('office.html.twig',['branch'=>$link]+compact('history','historyViews','sale','payment','section','info','metrics','dual','banks','parties','cash','names','doc','lines','totals','prec','preview','f','aging','schedule','services','pending','back','duplicate')+['profile'=>$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [],
+        return $this->render('office.html.twig',['branch'=>$link]+compact('history','historyViews','sale','payment','section','info','metrics','dual','banks','parties','cash','fixedAssets','names','doc','lines','totals','prec','preview','f','aging','schedule','services','pending','back','duplicate')+['profile'=>$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [],
             'recentSales'=>$recentSales,'pulse'=>$pulse,'trend'=>$trend,'owe'=>$owe,'buckets'=>$buckets,'adminTypes'=>Books::ADMIN_TYPES,'truncated'=>$truncated,'expenseCategories'=>Books::EXPENSE_CATEGORIES,
             // Reissues and refunds pick from ticket sales, tagged with their customer so the list narrows to the chosen one.
             'recentDocs'=>$section==='post' ? $this->rows('SELECT id,reference,day,json_extract(details,\'$.passenger\') AS passenger,json_extract(details,\'$.ticket\') AS ticket,(SELECT substr(e.account,10) FROM entries e WHERE e.document_id=d.id AND e.account LIKE \'customer:%\' LIMIT 1) AS customer

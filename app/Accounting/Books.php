@@ -9,6 +9,7 @@ use Symfony\Component\Uid\Uuid;
 final class Books
 {
     public const ADMIN_TYPES = ['opening','opening_party','reverse','deposit','withdrawal','payroll','advance','recovery','salary_payment','liability','loan'];
+    public const ASSET_TYPES=['asset_opening','asset_purchase','asset_depreciation'];
     public const EXPENSE_CATEGORIES = ['Rent','Utilities','Staff costs','Visa and government fees','Bank charges','Office supplies','Marketing','Transport','Communication','Maintenance'];
     public const TYPES = [
         'sale'=>'Service sale', 'reissue'=>'Ticket reissue (incremental amounts)', 'refund'=>'Customer and supplier credit',
@@ -17,7 +18,8 @@ final class Books
         'payroll'=>'Accrue salary', 'salary_payment'=>'Pay salary', 'advance'=>'Employee advance', 'recovery'=>'Recover advance from salary',
         'opening_party'=>'Opening customer or supplier balance', 'opening'=>'Opening cash balance', 'deposit'=>'Owner contribution', 'withdrawal'=>'Owner withdrawal',
         'fee'=>'Bank fee or expense', 'transfer'=>'Bank or safe transfer',
-        'balance_transfer'=>'Journal transfer', 'reverse'=>'Reverse or delete document'
+        'balance_transfer'=>'Journal transfer', 'asset_opening'=>'Enter opening fixed asset value', 'asset_purchase'=>'Record fixed asset purchase',
+        'asset_depreciation'=>'Record depreciation', 'reverse'=>'Reverse or delete document'
     ];
     public function __construct(private PDO $db, private int $branch, private int $actor) {}
     public function rows(string $sql, array $args=[]): array
@@ -163,6 +165,7 @@ final class Books
         if (!$admin && $access['role']!=='cashier') { throw new DomainException('Posting permission required.'); }
         $kind=$f['kind'] ?? '';
         if (!isset(self::TYPES[$kind])) { throw new DomainException('Choose an operation.'); }
+        if (in_array($kind,self::ASSET_TYPES,true) && !$admin) { throw new DomainException('Administrator access required.'); }
         // Sales staff (the cashier branch role) record every operation; only the control panel stays with administrators.
         $day=self::date($f['day'] ?? '');
         $due=self::date(($f['due'] ?? '') ?: $day);
@@ -246,6 +249,10 @@ final class Books
                 if (trim((string)($f['amount'] ?? ''))==='' && trim((string)($f['converted'] ?? ''))==='') { $f['amount']=Amounts::format($total+$added,$places); $f['currency']=$currency; }
             }
         }
+        $asset=function(string $prefix='asset') use ($f,$base):array {
+            $a=$this->one('SELECT id FROM fixed_assets WHERE branch_id=? AND id=?',[$this->branch,$f['asset'] ?? 0]);
+            return [$prefix.':'.$a['id'],$base];
+        };
         $party=function(string $type) use ($f):array {
             $a=$this->one('SELECT id,currency FROM parties WHERE branch_id=? AND kind=? AND id=?',[$this->branch,$type,$f[$type] ?? 0]);
             return [$type.':'.$a['id'],$a['currency']];
@@ -282,6 +289,7 @@ final class Books
         if ($related && !in_array($kind,['reverse','reissue','refund','receipt','supplier_payment','salary_payment','repayment','customer_refund','supplier_refund'],true)) {
             throw new DomainException('This transaction cannot link an original document.');
         }
+        if ($original && in_array($original['kind'],self::ASSET_TYPES,true) && !$admin) { throw new DomainException('Administrator access required.'); }
         if ($original && $original['kind']==='revaluation') { throw new DomainException('A revaluation cannot be linked or reversed. Run a new revaluation instead.'); }
         if ($original && ($day<$original['day'] || $original['reversal_of'] || $this->rows('SELECT id FROM documents WHERE reversal_of=?',[$related]))) {
             throw new DomainException('Choose an active original document dated on or before this operation.');
@@ -480,11 +488,14 @@ final class Books
                 'recovery'=>[$party('employee'),['advance:'.explode(':',$party('employee')[0])[1],$party('employee')[1]]],
                 'opening_party'=>($side ?: (($holder[0] ?? '')==='customer'?'debit':'credit'))==='debit' ? [$party($holder[0] ?? 'supplier'),['equity',$base]] : [['equity',$base],$party($holder[0] ?? 'supplier')],
                 'opening','deposit'=>[$cash('cash'),['equity',$base]], 'withdrawal'=>[['equity',$base],$cash('cash')],
+                'asset_opening'=>[$asset(),['equity',$base]], 'asset_purchase'=>[$asset(),$cash('cash')],
+                'asset_depreciation'=>[['depreciation_expense',$base],$asset('asset_depreciation')],
                 'fee'=>[['expense',$base],$cash('cash')], 'transfer'=>[$cash('destination'),$cash('cash')],
                 // Money moves from the From account (credited) to the To account (debited).
                 'balance_transfer'=>[$any('to'),$any('from')]
             };
             if ($accounts[0]===$accounts[1]) { throw new DomainException('Choose two different accounts.'); }
+            if (in_array($kind,['asset_opening','asset_depreciation'],true)) { $source=$base; }
             foreach ($accounts as [$code,$currency]) { if (str_starts_with($code,'cash:')) { $source=$currency; } }
             if ($kind==='transfer' || $kind==='balance_transfer') { $source=$accounts[1][1]; }
             foreach ($accounts as &$account) { if (in_array($account[0],['expense','equity'],true)) { $account[1]=$source; } } unset($account);
@@ -585,6 +596,30 @@ final class Books
         $meta['override_by']=$this->overrides?$this->actor:null;
         if ($this->overrides && $override!=='') { $meta['override']=Amounts::clean($override); }
         if ($cross) { $meta['pair']=Amounts::clean($agreed); }
+        $assetChanges=[];
+        foreach ($lines as $entry) {
+            if (!preg_match('/^(asset|asset_depreciation):(\d+)$/D',$entry['account'],$m)) { continue; }
+            $assetChanges[$m[2]][$m[1]]=($assetChanges[$m[2]][$m[1]] ?? 0)+$entry['base'];
+        }
+        foreach ($assetChanges as $id=>$change) {
+            $cost=$change['asset'] ?? 0; $depreciation=$change['asset_depreciation'] ?? 0;
+            $history=$this->rows("SELECT day, SUM(CASE WHEN account=? THEN base_minor ELSE 0 END) AS cost,
+                SUM(CASE WHEN account=? THEN base_minor ELSE 0 END) AS depreciation FROM ledger
+                WHERE branch_id=? AND account IN (?,?) GROUP BY day ORDER BY day",["asset:$id","asset_depreciation:$id",$this->branch,"asset:$id","asset_depreciation:$id"]);
+            $runningCost=0; $runningDepreciation=0; $applied=false;
+            foreach (array_merge($history,[['day'=>'9999-12-31','cost'=>0,'depreciation'=>0]]) as $point) {
+                if (!$applied && $point['day']>=$day) {
+                    $runningCost+=$cost; $runningDepreciation+=$depreciation; $applied=true;
+                    if ($point['day']>$day && ($runningCost<0 || $runningDepreciation>0 || $runningCost+$runningDepreciation<0)) {
+                        throw new DomainException('Fixed asset carrying value cannot be negative. Reverse dependent depreciation first.');
+                    }
+                }
+                $runningCost+=(int)$point['cost']; $runningDepreciation+=(int)$point['depreciation'];
+                if ($applied && ($runningCost<0 || $runningDepreciation>0 || $runningCost+$runningDepreciation<0)) {
+                    throw new DomainException('Fixed asset carrying value cannot be negative. Reverse dependent depreciation first.');
+                }
+            }
+        }
         if (!$lines || array_sum(array_column($lines,'base'))!==0) { throw new DomainException('Unbalanced document.'); }
         if ($preview) { return ['id'=>null,'lines'=>$lines]; }
         if ($guard && $this->overdraws($lines,$day)) { throw new DomainException('This now leaves the bank or safe below zero. Save it again to send it for approval.'); }

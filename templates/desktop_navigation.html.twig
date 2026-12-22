@@ -32,7 +32,12 @@
 {{ link.office('reports','Management reports',navBranch) }}
 </div></details>
 <details class="tabos-menu" data-section="chart"{{ route=='work_area' and routeSection=='accounts'?' data-current' }}>{{ link.heading('Chart of accounts','list') }}<div class="tabos-options">
-{% for category in ['Assets','Liabilities','Expenses','Revenue','Equity'] %}{{ link.area('accounts',category,navBranch,{category:category}) }}{% endfor %}
+{% for category,items in {'Assets':['Current assets','Non-current assets'],'Liabilities':['Current liabilities','Non-current liabilities']} %}
+<details class="tabos-sub"><summary>{{ category|ui }}</summary><div class="tabos-options">
+{{ link.area('accounts',category,navBranch,{category:category}) }}
+{% for item in items %}{{ link.area('accounts',item,navBranch,{category:item}) }}{% endfor %}
+</div></details>{% endfor %}
+{% for category in ['Expenses','Revenue','Equity'] %}{{ link.area('accounts',category,navBranch,{category:category}) }}{% endfor %}
 {{ link.office('statement','Customer accounts',navBranch,'',{list:'customer'}) }}
 <details class="tabos-sub"><summary>{{ 'Payables accounts'|ui }}</summary><div class="tabos-options">
 {{ link.office('statement','Supplier accounts',navBranch,'',{list:'supplier'}) }}

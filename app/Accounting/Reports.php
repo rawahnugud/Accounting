@@ -40,7 +40,7 @@ final class Reports
         };
         $profit=[];
         foreach ($rows("SELECT account,currency,SUM(native_minor) AS native,SUM(base_minor) AS amount FROM ledger WHERE branch_id=? AND day BETWEEN ? AND ?
-            AND account IN ('sales','service_cost','commission','salary_expense','fx')$only GROUP BY account,currency",[$branch,$from,$to,...$extra]) as $r) {
+            AND account IN ('sales','service_cost','commission','salary_expense','depreciation_expense','fx')$only GROUP BY account,currency",[$branch,$from,$to,...$extra]) as $r) {
             $profit[$r['account']]=($profit[$r['account']] ?? 0)-$value($r['currency'],(int)$r['native'],(int)$r['amount']);
             $add('profit',$r['account'],$r['currency'],-(int)$r['native']);
         }
@@ -51,25 +51,63 @@ final class Reports
             $profit[$label]=($profit[$label] ?? 0)-$value($r['currency'],(int)$r['native'],(int)$r['amount']);
             $add('profit',$label,$r['currency'],-(int)$r['native']);
         }
-        $balances=$rows("SELECT account,currency,SUM(native_minor) AS native,SUM(base_minor) AS amount FROM ledger WHERE branch_id=? AND day<=? GROUP BY account,currency",[$branch,$to]);
-        $sheet=['Cash'=>0,'Receivables'=>0,'Staff advances'=>0,'Supplier prepayments'=>0,'Customer deposits'=>0,
-            'Supplier payables'=>0,'Creditor obligations'=>0,'Payroll payable'=>0,'Owner equity'=>0,'Accumulated earnings'=>0];
-        foreach ($balances as $r) {
+        $classification=new Classification($this->db);
+        $classified=$classification->classify($branch,$to);
+        $sections=[
+            'Current assets'=>['Cash','Receivables','Staff advances','Supplier prepayments','Other receivables'],
+            'Non-current assets'=>['Fixed assets','Accumulated depreciation','Other non-current assets'],
+            'Current liabilities'=>['Customer deposits','Supplier payables','Creditor obligations','Payroll payable','Overdrawn cash accounts','Other current liabilities'],
+            'Non-current liabilities'=>['Long-term obligations'],
+            'Equity'=>['Owner equity','Accumulated earnings'],
+        ];
+        $sheet=array_fill_keys(array_merge(...array_values($sections)),0);
+        $reviewRequired=[];
+        $put=function(string $label,string $currency,int $native,int $shown) use (&$sheet,$add):void {
+            $sheet[$label]+=$shown;
+            if ($native) { $add('sheet',$label,$currency,$native); }
+        };
+        foreach ($classification->balances($branch,$to) as $r) {
             $native=(int)$r['native']; $amount=$value($r['currency'],$native,(int)$r['amount']);
-            [$label,$sign]=match(explode(':',$r['account'])[0]) {
-                'cash'=>['Cash',1], 'advance'=>['Staff advances',1],
-                'customer'=>$amount>=0?['Receivables',1]:['Customer deposits',-1],
-                'supplier'=>$amount>=0?['Supplier prepayments',1]:['Supplier payables',-1],
-                'employee'=>['Payroll payable',-1], 'creditor'=>['Creditor obligations',-1], 'equity'=>['Owner equity',-1],
-                default=>['Accumulated earnings',-1]
+            $kind=Classification::kind($r['account']);
+            $c=$classified[$r['account'].'@'.$r['currency']] ?? null;
+            if (!$c) {
+                $put($kind==='equity'?'Owner equity':'Accumulated earnings',$r['currency'],-$native,-$amount);
+                continue;
+            }
+            $sign=$c['side']==='assets'?1:-1;
+            if ($c['needs_review']) { $reviewRequired[]=$r['account']; }
+            if ($c['fixed']) {
+                $put($kind==='asset'?'Fixed assets':'Accumulated depreciation',$r['currency'],$native,$amount);
+                continue;
+            }
+            $long=$value($r['currency'],$c['long_native'],$c['long_base']);
+            if ($c['long_native'] || $c['long_base']) {
+                $put($sign===1?'Other non-current assets':'Long-term obligations',$r['currency'],$sign*$c['long_native'],$sign*$long);
+            }
+            $label=$sign===1 ? match($kind) {
+                'cash'=>'Cash','customer'=>'Receivables','supplier'=>'Supplier prepayments','advance'=>'Staff advances',default=>'Other receivables'
+            } : match($kind) {
+                'cash'=>'Overdrawn cash accounts','customer'=>'Customer deposits','supplier'=>'Supplier payables','creditor'=>'Creditor obligations',
+                'employee'=>'Payroll payable',default=>'Other current liabilities'
             };
-            $sheet[$label]+=$sign*$amount;
-            if ($native) { $add('sheet',$label,$r['currency'],$sign*$native); }
+            $put($label,$r['currency'],$sign*$c['current_native'],$sign*($amount-$long));
         }
-        $assets=$sheet['Cash']+$sheet['Receivables']+$sheet['Staff advances']+$sheet['Supplier prepayments'];
-        $claims=array_sum(array_slice($sheet,4));
-        $sheet=array_slice($sheet,0,4)+['Total assets'=>$assets]+array_slice($sheet,4)+['Total liabilities and equity'=>$claims];
-        if ($assets!==$claims) { $sheet['Unbalanced difference']=$assets-$claims; }
+        // Sum only the actual leaf accounts; never count subtotals twice.
+        $ordered=[]; $sectionTotals=[];
+        foreach ($sections as $section=>$labels) {
+            $sectionTotal=0;
+            foreach ($labels as $label) { $ordered[$label]=$sheet[$label]; $sectionTotal+=$sheet[$label]; }
+            $sectionTotals[$section]=$sectionTotal;
+            $ordered['Total '.strtolower($section)]=$sectionTotal;
+            if ($section==='Non-current assets') { $ordered['Total assets']=$sectionTotals['Current assets']+$sectionTotal; }
+        }
+        $assets=$ordered['Total assets'];
+        $ordered['Total liabilities']=$sectionTotals['Current liabilities']+$sectionTotals['Non-current liabilities'];
+        $claims=$ordered['Total liabilities']+$sectionTotals['Equity'];
+        $ordered['Total liabilities and equity']=$claims;
+        if ($assets!==$claims) { $ordered['Unbalanced difference']=$assets-$claims; }
+        $sheet=$ordered;
+        $reviewRequired=array_values(array_unique($reviewRequired));
         $flows=[];
         foreach ($rows("SELECT kind,currency,SUM(native_minor) AS native,SUM(base_minor) AS amount FROM ledger WHERE branch_id=? AND day BETWEEN ? AND ? AND account LIKE 'cash:%'$only GROUP BY kind,currency",[$branch,$from,$to,...$extra]) as $r) {
             $flows[$r['kind']]=($flows[$r['kind']] ?? 0)+$value($r['currency'],(int)$r['native'],(int)$r['amount']);
@@ -91,7 +129,7 @@ final class Reports
         $performance=array_values($grouped);
         $exposure=$rows('SELECT currency,SUM(native_minor) AS native,SUM(base_minor) AS base FROM ledger WHERE branch_id=? AND day<=? AND instr(account,\':\')>0 GROUP BY currency',[$branch,$to]);
         foreach ($exposure as &$r) { $r['base']=$value($r['currency'],(int)$r['native'],(int)$r['base']); } unset($r);
-        return compact('group','profit','sheet','flows','performance','exposure','dual','currencies');
+        return compact('group','profit','sheet','flows','performance','exposure','dual','currencies','sections','reviewRequired');
     }
 
     /** Open customer and supplier items by days past due. Supplier amounts are shown as positive payables. */
