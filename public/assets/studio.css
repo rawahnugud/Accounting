@@ -1,0 +1,200 @@
+/* Midnight Finance Studio. The approved sidebar, financial overview and contextual
+   entry summary are real application components; print layouts are unaffected. */
+body.staff{
+ --studio-rail:15rem;--studio-top:4.35rem;
+ --canvas:#f6f5f2;--page:var(--canvas);--paper:#fff;--ink:#27242a;--body:#423c43;--muted:#71696f;
+ --line:#e8e4df;--line-2:#d4ced0;--thead:#f4f3f1;--rose:#f6eaf0;--rose-2:#e9d4df;
+ --wine:#762047;--deep:#40162c;--radius:10px;--radius-sm:7px;
+ --shadow:0 2px 4px rgba(48,24,35,.035);--shadow-lg:0 12px 30px rgba(49,21,35,.16);
+ background:var(--canvas);color:var(--body)
+}
+.studio-brand,.studio-nav-label,.studio-date,.studio-summary-header,.studio-summary-empty{display:none}
+.staff #workspace{max-width:90rem;padding-inline:clamp(.85rem,2.2vw,1.85rem)}
+.staff .page-heading{margin:.75rem 0 1.15rem;padding:.3rem 0;gap:.7rem}
+.staff .page-heading h1,.staff .entry-heading-title h2{font-size:clamp(1.5rem,2.3vw,2.05rem);font-weight:720;color:#29242a;letter-spacing:-.025em;line-height:1.4}
+html[dir=rtl] .staff .page-heading h1,html[dir=rtl] .staff .entry-heading-title h2{letter-spacing:0}
+.staff .page-heading>.workspace-icon{background:#efe5e9;color:var(--wine);width:2.7rem;height:2.7rem;border-radius:9px}
+.staff .page-intro{color:var(--muted);font-size:.87rem;line-height:1.5;margin:.25rem 0 0}
+.staff .studio-page-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.65rem;margin-inline-start:auto}
+.staff .studio-page-actions .dashboard-context{margin:0;color:var(--muted);font-size:.83rem}
+.staff .studio-page-actions .studio-new{background:var(--wine);color:#fff;border-color:var(--wine);padding:.6rem .9rem;text-decoration:none}
+.staff .studio-page-actions .studio-new:hover{background:var(--deep)}
+
+@media(min-width:1061px){
+ .staff .sidebar{position:fixed;inset-block:0;inset-inline-start:0;width:var(--studio-rail);display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;overflow:visible;background:#40162c;color:#eee2e9;border:0;border-inline-end:1px solid #492139;box-shadow:none;padding:.95rem .85rem;z-index:20}
+ .staff .studio-brand{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:.35rem;min-height:5.35rem;padding:.25rem .55rem .85rem;border-block-end:1px solid #ffffff22;text-decoration:none;color:#dac0cf;margin:0 0 .8rem}
+ .staff .studio-brand img{width:10.6rem;height:auto;max-width:100%;object-fit:contain;display:block}
+ .staff .studio-brand .studio-logo-light{display:none}
+ .staff .studio-brand span{font-size:.73rem;font-weight:620;color:#d1afbF;letter-spacing:.06em}
+ html[dir=rtl] .staff .studio-brand span{letter-spacing:0}
+ .staff .studio-nav-label{display:block;color:#c7a8b9;font-size:.72rem;margin:.15rem .6rem .55rem;font-weight:550}
+ .staff .sidebar .tabos-masthead{position:fixed;inset-block-start:0;inset-inline-start:var(--studio-rail);inset-inline-end:0;width:auto;height:var(--studio-top);padding:.5rem clamp(.8rem,2.2vw,1.85rem);color:var(--ink);background:#fff;border:0;border-block-end:1px solid var(--line);box-shadow:none;z-index:30;gap:.75rem}
+ .staff .tabos-masthead .tabos-topbrand img{display:none}
+ .staff .tabos-masthead .tabos-topbrand{gap:.6rem;min-width:0;color:#70616b}
+ .staff .tabos-masthead .tabos-topbrand>span{border:0;padding:0;color:#4f424a;font-size:.83rem;font-weight:640}
+ .staff .tabos-masthead .tabos-topbrand>.studio-date{display:block;color:#827782;font-size:.75rem;border-inline-start:1px solid var(--line);padding-inline-start:.6rem;font-weight:500}
+ .staff .sidebar .tabos-nav,html[data-theme=light] .staff .sidebar .tabos-nav{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:.2rem;height:auto;min-height:0;padding:0;margin:0;background:none;box-shadow:none;border:0;width:100%;overflow:visible}
+ .staff .sidebar .tabos-nav>.tabos-menu{min-width:0;width:100%;max-width:none;margin:0}
+ .staff .sidebar .tabos-nav :is(.tabos-menu>summary,.tabos-dashboard),html[data-theme=light] .staff .sidebar .tabos-nav :is(.tabos-menu>summary,.tabos-dashboard){display:flex;justify-content:flex-start;align-items:center;text-align:start;gap:.7rem;min-height:2.82rem;padding:.55rem .68rem;margin:0;white-space:normal;line-height:1.45;font-size:.91rem;font-weight:560;color:#eee4e9;text-decoration:none;border:1px solid transparent;border-radius:8px;background:none;box-shadow:none;width:100%}
+ .staff .sidebar .tabos-nav :is(.tabos-menu>summary,.tabos-dashboard) .icon{width:1.15rem;height:1.15rem;color:#cfb0c0;flex:none}
+ .staff .sidebar .tabos-nav :is(.tabos-menu>summary,.tabos-dashboard)>span:not(.tabos-caret){flex:1;min-width:0;overflow-wrap:anywhere}
+ .staff .sidebar .tabos-nav .tabos-caret{margin-inline-start:auto;width:.36rem;height:.36rem;transform:rotate(-45deg);color:#d9bacb;flex:none}
+ html[dir=rtl] .staff .sidebar .tabos-nav .tabos-caret{transform:rotate(135deg)}
+ .staff .sidebar .tabos-nav :is(.tabos-menu[data-current]>summary,.tabos-menu[open]>summary,.tabos-dashboard[aria-current],.tabos-menu>summary:hover,.tabos-dashboard:hover){background:#ffffff16;color:#fff;border-color:#ffffff1d;box-shadow:none}
+ .staff .sidebar .tabos-nav :is(.tabos-menu[data-current]>summary,.tabos-dashboard[aria-current]){box-shadow:inset -3px 0 #d9a1bf;font-weight:670}
+ html[dir=ltr] .staff .sidebar .tabos-nav :is(.tabos-menu[data-current]>summary,.tabos-dashboard[aria-current]){box-shadow:inset 3px 0 #d9a1bf}
+ .staff .sidebar .tabos-nav :is(.tabos-menu[data-current]>summary,.tabos-menu[open]>summary,.tabos-dashboard[aria-current],.tabos-menu>summary:hover,.tabos-dashboard:hover) .icon{color:white}
+ .staff .sidebar .tabos-nav .tabos-menu[data-section=users]{border-block-start:1px solid #ffffff20;margin-block-start:.65rem;padding-block-start:.55rem}
+ .staff .sidebar .tabos-nav .tabos-options{background:#fff;border:1px solid #e2d8de;border-radius:9px;width:16rem;padding:.4rem;margin:0;box-shadow:0 14px 28px rgba(46,17,34,.16);color:#332b33;z-index:35}
+ .staff .sidebar .tabos-nav .tabos-menu>.tabos-options,.staff .sidebar .tabos-nav .tabos-menu[data-flip]>.tabos-options{inset-block-start:var(--studio-menu-y,0px);inset-inline-start:calc(100% - 1px);inset-inline-end:auto}
+ .staff .sidebar .tabos-nav .tabos-sub>.tabos-options{inset-block-start:var(--studio-menu-y,0px);inset-inline-start:calc(100% - 1px);inset-inline-end:auto}
+ .staff .sidebar .tabos-nav .tabos-sub[data-flip]>.tabos-options{inset-inline-start:auto;inset-inline-end:calc(100% - 1px)}
+ .staff .sidebar .tabos-nav .tabos-options :is(a,.tabos-sub>summary){font-size:.89rem;min-height:2.5rem;line-height:1.45;white-space:normal;color:#423940;padding:.42rem .6rem}
+ .staff .sidebar .tabos-nav .tabos-options :is(a:hover,.tabos-sub>summary:hover,.tabos-sub[open]>summary){background:var(--rose);color:var(--wine)}
+ .staff .sidebar .tabos-nav :is(a,summary):focus-visible{outline:2px solid #c48da9;outline-offset:-2px}
+ .staff .shell{margin-inline-start:var(--studio-rail);padding-block-start:var(--studio-top);min-width:0;overflow-x:clip}
+ .staff #workspace{padding-block-start:.45rem;max-width:90rem;margin-inline:auto}
+ /* Keep a deliberate light-sidebar alternative for staff who chose it. */
+ html[data-theme=light] .staff .sidebar{background:#fff;color:var(--ink);border-inline-end:1px solid var(--line)}
+ html[data-theme=light] .staff .studio-brand{border-color:var(--line);color:var(--ink)}
+ html[data-theme=light] .staff .studio-brand .studio-logo-dark{display:none}
+ html[data-theme=light] .staff .studio-brand .studio-logo-light{display:block}
+ html[data-theme=light] .staff .studio-brand span,html[data-theme=light] .staff .studio-nav-label{color:var(--muted)}
+ html[data-theme=light] .staff .sidebar .tabos-nav :is(.tabos-menu>summary,.tabos-dashboard){color:#5f5159}
+ html[data-theme=light] .staff .sidebar .tabos-nav :is(.tabos-menu>summary,.tabos-dashboard) :is(.icon,.tabos-caret){color:#8d697d}
+ html[data-theme=light] .staff .sidebar .tabos-nav :is(.tabos-menu[data-current]>summary,.tabos-menu[open]>summary,.tabos-dashboard[aria-current],.tabos-menu>summary:hover,.tabos-dashboard:hover){background:#f5e9ee;color:var(--wine);border-color:#eddee7}
+ html[data-theme=light] .staff .sidebar .tabos-nav :is(.tabos-menu[data-current]>summary,.tabos-menu[open]>summary,.tabos-dashboard[aria-current]) .icon{color:var(--wine)}
+ html[data-theme=light] .staff .sidebar .tabos-nav .tabos-menu[data-section=users]{border-color:var(--line)}
+}
+@media(min-width:1061px) and (max-width:1290px){body.staff{--studio-rail:13rem}.staff .sidebar{padding-inline:.65rem}.staff .sidebar .tabos-nav :is(.tabos-menu>summary,.tabos-dashboard),html[data-theme=light] .staff .sidebar .tabos-nav :is(.tabos-menu>summary,.tabos-dashboard){font-size:.83rem;padding-inline:.55rem;gap:.55rem}}
+@media(min-width:1061px) and (max-height:720px){.staff .studio-brand{min-height:4rem;margin-bottom:.42rem;padding-bottom:.45rem}.staff .studio-brand img{width:9.4rem}.staff .sidebar .tabos-nav :is(.tabos-menu>summary,.tabos-dashboard),html[data-theme=light] .staff .sidebar .tabos-nav :is(.tabos-menu>summary,.tabos-dashboard){min-height:2.4rem;font-size:.82rem;padding-block:.43rem}.staff .sidebar .tabos-nav .tabos-menu[data-section=users]{margin-top:.3rem;padding-top:.3rem}}
+
+/* The approved Studio liquidity overview uses real branch figures, not illustrative values. */
+.staff .studio-dashboard{gap:1.08rem;margin-block-end:.85rem}
+.staff .studio-hero.executive-metrics{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);padding:1.36rem 1.65rem;background:#56213d;color:#fff;border:0;border-radius:13px;box-shadow:0 6px 15px #4a1d3017;overflow:hidden}
+.staff .studio-hero .executive-metric{border:0;border-radius:0;box-shadow:none;background:none;color:#fff;padding:0;text-decoration:none}
+.staff .studio-hero .executive-metric:hover{background:transparent;color:#fff}
+.staff .studio-hero-primary>span{display:flex;align-items:center;gap:.55rem;color:#f2dbe5;font-size:.93rem;font-weight:570}
+.staff .studio-hero-primary>span .icon{width:1.2rem;height:1.2rem;color:#e8ccd9}
+.staff .studio-hero-primary>strong{font-family:Inter,sans-serif;color:white;font-size:clamp(1.9rem,3.45vw,2.9rem);line-height:1.3;letter-spacing:-.045em;overflow-wrap:anywhere;font-weight:690}
+.staff .studio-hero-primary>strong small{font-size:1.1rem;letter-spacing:0;font-weight:540;color:#f0dce4}
+.staff .studio-hero .studio-hero-caption{color:#e2c1d2;font-size:.76rem;line-height:1.5}
+.staff .studio-hero-breakdown{display:grid;gap:.62rem;border-inline-start:1px solid #ffffff30;padding-inline-start:1.45rem;align-content:center}
+.staff .studio-hero-breakdown .executive-metric{display:flex;align-items:center;justify-content:space-between;gap:.6rem;min-width:0}
+.staff .studio-hero-breakdown .executive-metric>span{font-size:.82rem;color:#ead4df}
+.staff .studio-hero-breakdown .executive-metric strong{font-size:1.08rem;color:#fff;font-weight:650;letter-spacing:-.02em;line-height:1.4;text-align:end}
+.staff .studio-hero-breakdown .executive-metric strong small{color:#f2dce4;font-size:.75rem}
+.staff .studio-hero .executive-metric:focus-visible{outline:2px solid #fff;outline-offset:4px}
+.staff .studio-hero .executive-metric:hover strong{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em}
+.staff main .studio-dashboard .daily-work{border:0;background:none;box-shadow:none;margin:0;padding:0}
+.staff .studio-dashboard .daily-work-head{margin:0 0 .55rem;align-items:baseline}
+.staff .studio-dashboard .daily-work-head h2{font-size:1.1rem;color:#30292f;font-weight:690}
+.staff .studio-dashboard .daily-work .task-links.daily{grid-template-columns:repeat(4,minmax(0,1fr));gap:.65rem}
+.staff main .studio-dashboard .daily-work .task-links.daily>a{display:flex;align-items:center;justify-content:flex-start;gap:.65rem;border:1px solid var(--line);background:white;color:var(--ink);padding:.65rem .72rem;min-height:4.05rem;border-radius:10px;box-shadow:var(--shadow);white-space:normal}
+.staff main .studio-dashboard .daily-work .task-links.daily>a:hover{border-color:#c7a7ba;background:#fbf7f9;color:var(--wine)}
+.staff main .studio-dashboard .daily-work .task-links.daily>a>.icon{width:2.43rem;height:2.43rem;padding:.6rem;color:var(--wine);background:#f4e7ee;border-radius:9px;flex:none}
+.studio-task-copy{display:block;flex:1;min-width:0}
+.studio-task-copy strong{display:block;font-size:.85rem;font-weight:660;line-height:1.45;color:var(--ink)}
+.studio-task-copy small{display:block;color:#81767e;white-space:normal;font-size:.7rem;line-height:1.5;margin-top:.18rem}
+.staff main .studio-dashboard .daily-more{margin:.3rem 0 0}
+.staff .studio-dashboard .executive-desk{grid-template-columns:minmax(0,2fr) minmax(14rem,1fr);gap:1rem}
+.staff .studio-dashboard .executive-register,.staff .studio-dashboard .signature-balances{border-radius:12px;box-shadow:0 2px 4px #32182a07}
+.staff .studio-dashboard .executive-panel-head{padding:.85rem 1rem}
+.staff .studio-dashboard .executive-register table :is(th,td){padding:.58rem .58rem;line-height:1.45;font-size:.8rem;white-space:normal;vertical-align:middle}
+.staff .studio-dashboard .executive-register table thead th{background:#f4f3f1;color:#6f646b;font-size:.74rem}
+.staff .studio-dashboard .executive-register table tbody td{background:#fff}
+.staff .studio-dashboard .executive-doc-type{font-size:.81rem;display:block}
+.staff .studio-dashboard .executive-doc-type .icon{display:none}
+.staff .studio-dashboard .executive-doc-number{font-size:.85rem;display:inline-block;white-space:normal}
+.staff .studio-dashboard .executive-register td>small{font-size:.7rem;line-height:1.45}
+.staff .studio-dashboard .studio-movement bdi{font-weight:640;color:#2d272e}
+.staff .studio-dashboard .signature-balances header{padding:.85rem .85rem;gap:.35rem}
+.staff .studio-dashboard .signature-balances header h2{font-size:1rem}
+.staff .studio-dashboard .signature-balances .tiles>a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.25rem .55rem;padding:.9rem .85rem;align-items:center}
+.staff .studio-dashboard .signature-balances .tiles>a .bank-name{color:var(--ink);font-weight:600;font-size:.84rem}
+.staff .studio-dashboard .signature-balances .tiles>a .bank-name .icon{width:1.75rem;height:1.75rem;padding:.4rem;background:#f4e7ee;color:var(--wine);border-radius:6px;flex:none}
+.staff .studio-dashboard .signature-balances .tiles>a strong{font-size:.87rem;white-space:normal;text-align:end;overflow-wrap:anywhere;color:#29242a}
+.staff .studio-dashboard .signature-balances .tiles>a small{grid-column:2;font-size:.7rem;text-align:end}
+.staff .studio-bank-review{display:flex;align-items:center;gap:.45rem;padding:.7rem .85rem;color:var(--wine);border-top:1px solid var(--line);font-size:.83rem;text-decoration:none;font-weight:640}
+.staff .studio-bank-review .icon{width:1rem;height:1rem}
+.staff .studio-dashboard .executive-main .recent-sales>summary,.staff .signature-extra>.board-more>summary{border-radius:9px}
+@media(min-width:1061px) and (max-width:1270px){
+ .staff .studio-dashboard .daily-work .task-links.daily{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .staff .studio-dashboard .executive-desk{grid-template-columns:minmax(0,1.7fr) minmax(12.5rem,1fr)}
+ .staff .studio-dashboard .signature-balances .tiles>a{grid-template-columns:minmax(0,1fr)}
+ .staff .studio-dashboard .signature-balances .tiles>a strong,.staff .studio-dashboard .signature-balances .tiles>a small{grid-column:1;text-align:start}
+}
+@media(max-width:900px){
+ .staff .studio-dashboard .executive-desk{grid-template-columns:1fr}
+ .staff .studio-dashboard .daily-work .task-links.daily{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* Document composer: the familiar sections stay together, with a real live amount summary.
+   The existing financial JavaScript is the sole source of the values and FX review rules. */
+@media(min-width:1061px){
+ .staff #workspace:has(.entry-form){max-width:79rem}
+ .staff main .entry-form.with-summary{display:grid;grid-template-columns:minmax(0,1fr) minmax(14.2rem,18.25rem);align-items:start;gap:1rem;background:transparent;border:0;border-radius:0;overflow:visible;box-shadow:none;padding:0;margin:0}
+ .staff .entry-form .form-main{border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);background:white;padding:.6rem 1.25rem;min-width:0}
+ .staff .entry-form .form-section.entry-step{padding:.85rem 0 .9rem}
+ .staff .entry-form .form-section.entry-step:first-of-type{padding-top:.4rem}
+ .staff .entry-form .entry-step>h2{gap:.5rem;font-size:1.04rem;color:#322830;margin-bottom:.65rem}
+ .staff .entry-form .entry-step>h2::before{background:#f4e9ef;color:var(--wine);border:0;border-radius:6px}
+ .staff .entry-form .entry-fields .grid{gap:.62rem .85rem}
+ .staff .entry-form .entry-fields label{font-size:.91rem;color:#524851}
+ .staff .entry-form .entry-fields :is(input,select,textarea):not([type=hidden],[type=checkbox],[type=radio]){border-color:#d7d2d4;background:#fff;border-radius:6px;min-height:2.65rem}
+ .staff .entry-form .entry-fields .joined{border-color:#d7d2d4;background:white;border-radius:6px}
+ .staff .entry-form .entry-fields .joined>select{border-radius:0;background:#f2efee;color:#645961}
+ .staff .entry-form .entry-fields .joined>input{border:0;border-radius:0}
+ .staff .entry-form .studio-entry-summary{position:sticky;top:calc(var(--studio-top) + 1rem);bottom:auto;align-self:start;display:flex;flex-direction:column;align-items:stretch;gap:0;min-width:0;width:100%;max-width:none;background:white;border:1px solid var(--line);border-radius:12px;overflow:hidden;padding:0;box-shadow:var(--shadow);margin:0}
+ .staff .studio-entry-summary .studio-summary-header{display:block;background:#f3edef;border-bottom:1px solid #e8dce3;padding:1rem 1.05rem}
+ .studio-summary-badge{display:inline-block;border:1px solid #e5d3df;background:white;color:#876175;border-radius:20px;padding:.16rem .55rem;font-size:.68rem;font-weight:600;margin-bottom:.45rem}
+ .staff .studio-entry-summary .studio-summary-header h2{margin:0;font-size:1.15rem;color:#33252e;line-height:1.5;display:block}
+ .staff .studio-entry-summary .studio-summary-header p{margin:.2rem 0 0;font-size:.78rem;color:#816d79;line-height:1.5}
+ .staff .studio-entry-summary .studio-summary-empty{display:none;color:var(--muted);font-size:.85rem;line-height:1.65;padding:1.1rem 1.05rem;margin:0}
+ .staff .studio-entry-summary:has(.entry-totals[hidden]) .studio-summary-empty{display:block}
+ .staff .studio-entry-summary .entry-totals:not([hidden]){display:grid;gap:.85rem;padding:1rem 1.05rem;margin:0;border:0}
+ .staff .studio-entry-summary .entry-totals>div{display:flex;flex-direction:column;align-items:flex-start;gap:.2rem;background:none;border:0;border-radius:0;margin:0;padding:0;min-width:0}
+ .staff .studio-entry-summary .entry-totals>div dt{font-size:.79rem;font-weight:550;color:#796c76}
+ .staff .studio-entry-summary .entry-totals>div dd{font-family:Inter,"Noto Sans Arabic",sans-serif;font-size:clamp(1.2rem,1.7vw,1.6rem);line-height:1.4;color:#2b252b;font-weight:690;margin:0;overflow-wrap:anywhere}
+ .staff .studio-entry-summary .entry-totals>.total{background:none;border-block-start:1px solid var(--line);padding-block-start:.65rem}
+ .staff .studio-entry-summary .entry-totals>.total dd{color:#286653}
+ .staff .studio-entry-summary .entry-totals>.total dd.negative{color:#a33147}
+ .staff .studio-entry-summary :is(.entry-fx-message,.entry-cash-target){margin:.65rem 1.05rem 0;padding:.55rem .65rem;border-radius:7px;font-size:.78rem;line-height:1.5;overflow-wrap:anywhere}
+ .staff .studio-entry-summary .actions{display:flex;flex-direction:column;align-items:stretch;gap:.5rem;width:auto;margin:0;padding:.4rem 1.05rem 1rem}
+ .staff .studio-entry-summary .actions button{width:100%;min-height:2.7rem;text-align:center;border-radius:7px;justify-content:center;padding:.55rem .7rem;font-size:.89rem}
+ .staff .studio-entry-summary .actions button.secondary{border:1px solid var(--line-2);background:#fff;color:var(--wine)}
+ .staff .studio-entry-summary .actions a{text-align:center;font-size:.82rem;padding:.3rem}
+ .staff .studio-entry-summary .entry-keyboard-hint{display:block;order:10;font-size:.71rem;text-align:center;margin:0 1rem .85rem;white-space:normal;color:#857682}
+}
+@media(max-width:1060px){
+ .staff .studio-dashboard .studio-hero{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+ .staff .studio-dashboard .studio-hero-primary>strong{font-size:2.2rem}
+}
+@media(max-width:650px){
+ .staff #workspace{padding-inline:.7rem}
+ .staff .page-heading{margin:.55rem 0 .7rem;padding:.05rem 0}
+ .staff .page-heading h1,.staff .entry-heading-title h2{font-size:1.43rem}
+ .staff .studio-page-actions{margin:0;gap:.35rem;justify-content:space-between;grid-column:2}
+ .staff .studio-page-actions .dashboard-context{font-size:.72rem}
+ .staff .studio-page-actions .studio-new{font-size:.77rem;padding:.38rem .55rem;min-height:2.35rem}
+ .staff .studio-dashboard{gap:.78rem}
+ .staff .studio-dashboard .studio-hero{grid-template-columns:1fr;gap:.8rem;padding:1rem}
+ .staff .studio-hero-primary>strong{font-size:2rem}
+ .staff .studio-hero-primary>strong small{font-size:.9rem}
+ .staff .studio-hero-breakdown{border-inline-start:0;padding-inline-start:0;border-block-start:1px solid #ffffff2b;padding-block-start:.65rem;gap:.42rem}
+ .staff .studio-hero-breakdown .executive-metric strong{font-size:.91rem}
+ .staff .studio-hero-breakdown .executive-metric span{font-size:.77rem}
+ .staff .studio-dashboard .daily-work .task-links.daily{gap:.42rem}
+ .staff main .studio-dashboard .daily-work .task-links.daily>a{padding:.5rem .48rem;min-height:3.5rem;gap:.4rem}
+ .staff main .studio-dashboard .daily-work .task-links.daily>a>.icon{width:1.9rem;height:1.9rem;padding:.43rem}
+ .studio-task-copy strong{font-size:.82rem}
+ .studio-task-copy small{font-size:.68rem}
+ .staff .studio-dashboard .executive-desk{gap:.65rem}
+ .staff .studio-dashboard .signature-balances .tiles>a{display:flex;flex-direction:column;align-items:flex-start;gap:.3rem;padding:.65rem .7rem}
+ .staff .studio-dashboard .signature-balances .tiles>a strong,.staff .studio-dashboard .signature-balances .tiles>a small{text-align:start}
+ .staff .studio-dashboard .executive-register table.stack tbody tr{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.24rem .5rem;padding:.62rem .7rem}
+ .staff .studio-dashboard .executive-register table.stack tbody td{padding:0;border:0;font-size:.77rem}
+ .staff .studio-dashboard .executive-register table.stack tbody td:nth-child(5){grid-column:1/-1;display:flex;gap:.35rem;justify-content:flex-start}
+ .staff .studio-dashboard .executive-register table.stack tbody td:nth-child(5) small{margin:0}
+ .staff .studio-dashboard .executive-register table.stack td:nth-child(3){color:var(--ink)}
+}

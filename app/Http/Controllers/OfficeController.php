@@ -185,6 +185,7 @@ final class OfficeController extends AbstractController
             'staff-salaries'=>['employee'],
             'statement','accounts'=>match($scope) {
                 'bank','safe','customer','supplier'=>[$scope],
+                'cash'=>['bank','safe'],
                 'assets','current-assets'=>['customer','supplier','bank','safe'],
                 'non-current-assets'=>['asset'],
                 'liabilities','current-liabilities'=>['customer','supplier','creditor','employee'],
@@ -957,7 +958,10 @@ final class OfficeController extends AbstractController
             $chartScopes=array_combine(array_map($slugFor,$categoryList),$categoryList);
             $scopeLabel='';
             $selected=$query->get('account','');
-            if (isset($scopeGroups[$balanceList])) {
+            if ($balanceList==='cash') {
+                $scopeLabel='Banks and safes';
+                $accounts=array_filter($accounts,static fn($a)=>in_array($a['group'],['Bank','Safe'],true));
+            } elseif (isset($scopeGroups[$balanceList])) {
                 [$scopeGroup,$scopeLabel]=$scopeGroups[$balanceList];
                 $accounts=array_filter($accounts,static fn($a)=>$a['group']===$scopeGroup);
             } elseif (isset($chartScopes[$balanceList])) {
@@ -1342,6 +1346,54 @@ final class OfficeController extends AbstractController
             try { $sale['price']=Amounts::display(Amounts::parse((string)($meta['amount'] ?? ''),$prec[$meta['source'] ?? $info['base']] ?? 2),$prec[$meta['source'] ?? $info['base']] ?? 2).' '.($meta['source'] ?? ''); }
             catch (DomainException) { $sale['price']=trim(($meta['amount'] ?? '').' '.($meta['source'] ?? '')); }
         } unset($sale);
+        // A compact branch-scoped register of active, recently recorded documents.
+        // Use the printed document number; voids and reversals remain in the general ledger.
+        $recentTransactions=$board ? $this->rows("SELECT d.id,d.day,d.kind,d.reference,n.label,u.name AS staff
+            FROM documents d JOIN users u ON u.id=d.user_id LEFT JOIN document_numbers n ON n.document_id=d.id
+            WHERE d.branch_id=? AND d.reversal_of IS NULL
+            AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id AND x.branch_id=d.branch_id)
+            ORDER BY d.id DESC LIMIT 8",[$branch]) : [];
+        if ($recentTransactions) {
+            $ids=array_map('intval',array_column($recentTransactions,'id'));
+            $movements=[];
+            foreach ($this->rows("SELECT e.document_id,e.account,e.currency,e.native_minor FROM entries e
+                JOIN documents d ON d.id=e.document_id WHERE d.branch_id=? AND e.document_id IN (".implode(',',$ids).")
+                ORDER BY e.id",[$branch]) as $entry) {
+                $movements[$entry['document_id']][]=$entry;
+            }
+            foreach ($recentTransactions as &$transaction) {
+                // Show one identifiable posted account movement, not a sum of the two sides of a journal.
+                $preferred=match($transaction['kind']) {
+                    'sale','reissue','refund','receipt','customer_refund'=>['customer:'],
+                    'supplier_payment','supplier_refund'=>['supplier:'],
+                    'liability','loan','repayment'=>['creditor:'],
+                    'payroll','salary_payment'=>['employee:'],
+                    'advance','recovery'=>['advance:','employee:'],
+                    'asset_opening','asset_purchase'=>['asset:'],
+                    'asset_depreciation'=>['asset_depreciation:'],
+                    'opening_party'=>['customer:','supplier:','creditor:'],
+                    default=>['cash:'],
+                };
+                $row=null;
+                foreach ($preferred as $prefix) {
+                    foreach ($movements[$transaction['id']] ?? [] as $entry) {
+                        if (str_starts_with($entry['account'],$prefix)
+                            && ($transaction['kind']!=='transfer' || (int)$entry['native_minor']<0)) { $row=$entry; break 2; }
+                    }
+                }
+                if (!$row && $transaction['kind']==='balance_transfer') {
+                    foreach ($movements[$transaction['id']] ?? [] as $entry) {
+                        if ((int)$entry['native_minor']<0 && isset($names[$entry['account']])) { $row=$entry; break; }
+                    }
+                }
+                if ($row) {
+                    $transaction['account_name']=$names[$row['account']] ?? $row['account'];
+                    $transaction['movement']=Amounts::display(abs((int)$row['native_minor']),$prec[$row['currency']]);
+                    $transaction['movement_currency']=$row['currency'];
+                    $transaction['movement_side']=(int)$row['native_minor']<0?'Cr':'Dr';
+                }
+            } unset($transaction);
+        }
         $pending=$section==='dashboard' && $info['role']!=='viewer' ? $this->rows("SELECT r.*,u.name FROM requests r JOIN users u ON u.id=r.requested_by
             WHERE r.branch_id=? AND r.state='pending' AND (r.requested_by=? OR CAST(? AS INTEGER)=1) ORDER BY r.id",[$branch,$u['id'],$u['is_admin']]) : [];
         foreach ($pending as &$req) { $req['values']=json_decode($req['payload'],true); } unset($req);
@@ -1370,7 +1422,7 @@ final class OfficeController extends AbstractController
             $preview[$i]['base']=Amounts::display($e['base'],$prec[$info['base']]);
         }
         return $this->render('office.html.twig',['branch'=>$link]+compact('history','historyViews','sale','payment','section','info','metrics','dual','banks','parties','cash','fixedAssets','names','doc','lines','totals','prec','preview','f','aging','schedule','services','pending','back','duplicate')+['profile'=>$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [],
-            'recentSales'=>$recentSales,'pulse'=>$pulse,'trend'=>$trend,'owe'=>$owe,'buckets'=>$buckets,'adminTypes'=>Books::ADMIN_TYPES,'truncated'=>$truncated,'expenseCategories'=>Books::EXPENSE_CATEGORIES,
+            'recentSales'=>$recentSales,'recentTransactions'=>$recentTransactions,'pulse'=>$pulse,'trend'=>$trend,'owe'=>$owe,'buckets'=>$buckets,'adminTypes'=>Books::ADMIN_TYPES,'truncated'=>$truncated,'expenseCategories'=>Books::EXPENSE_CATEGORIES,
             // Reissues and refunds pick from ticket sales, tagged with their customer so the list narrows to the chosen one.
             'recentDocs'=>$section==='post' ? $this->rows('SELECT id,reference,day,json_extract(details,\'$.passenger\') AS passenger,json_extract(details,\'$.ticket\') AS ticket,(SELECT substr(e.account,10) FROM entries e WHERE e.document_id=d.id AND e.account LIKE \'customer:%\' LIMIT 1) AS customer
                 FROM documents d WHERE branch_id=? AND reversal_of IS NULL AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id)'

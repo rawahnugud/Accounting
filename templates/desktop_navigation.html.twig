@@ -19,18 +19,18 @@
 {% if hasWorkspace %}
 <a class="tabos-dashboard" href="{{ path('office',{branch:navBranch,section:'dashboard'}) }}" {% if routeSection=='dashboard' %}aria-current="page"{% endif %}>{{ icon('home') }}<span>{{ 'Dashboard'|ui }}</span></a>
 {% set canPost=(info.role ?? 'admin')!='viewer' %}
-<details class="tabos-menu" data-section="reports"{{ (routeSection=='statements' or route=='daily_review')?' data-current' }}>{{ link.heading('Management reports','chart') }}<div class="tabos-options">
-{{ link.office('dashboard','Supervisor dashboard',navBranch) }}
-<a href="{{ path('daily_review',{branch:navBranch}) }}">{{ 'Daily review'|ui }}</a>
-<details class="tabos-sub"><summary>{{ 'Account balances'|ui }}</summary><div class="tabos-options">
-{{ link.office('statement','Customer balances',navBranch,'',{list:'customer'}) }}
-{{ link.office('statement','Supplier balances',navBranch,'',{list:'supplier'}) }}
-{{ link.area('cash-safe','Cash balances',navBranch,{action:'statement'}) }}
-{{ link.area('banks','Bank balances',navBranch,{action:'statement'}) }}
-{{ link.office('reports','Balance sheet',navBranch,'report-sheet') }}
+<details class="tabos-menu" data-section="services"{{ (route=='work_area' and routeSection=='services') or app.request.attributes.get('task') in ['sale','reissue','refund','customer-refund']?' data-current' }}>{{ link.heading('Services','sale') }}<div class="tabos-options">
+<details class="tabos-sub"><summary>{{ 'Sales'|ui }}</summary><div class="tabos-options">
+{% if canPost %}{{ link.task('sale','New sales invoice',navBranch) }}{{ link.task('reissue','Record a ticket reissue',navBranch) }}{% endif %}
+{{ link.office('ledger','Sales invoices',navBranch,'',{history:'sales'}) }}
 </div></details>
-{{ link.office('reports','Profit and loss',navBranch,'report-profit') }}
-{{ link.office('reports','Management reports',navBranch) }}
+<details class="tabos-sub"><summary>{{ 'Refunds'|ui }}</summary><div class="tabos-options">
+{% if canPost %}{{ link.task('refund','Issue a customer credit',navBranch) }}{{ link.task('customer-refund','Pay a customer refund',navBranch) }}{% endif %}
+{{ link.office('ledger','Refund history',navBranch,'',{history:'refunds'}) }}
+</div></details>
+{{ link.office('reports','Sales reports',navBranch,'report-performance') }}
+{{ link.area('services','Services',navBranch) }}
+{{ link.office('statement','Account statement',navBranch,'',{list:'customer'}) }}
 </div></details>
 <details class="tabos-menu" data-section="chart"{{ route=='work_area' and routeSection=='accounts'?' data-current' }}>{{ link.heading('Chart of accounts','list') }}<div class="tabos-options">
 {% for category,items in {'Assets':['Current assets','Non-current assets'],'Liabilities':['Current liabilities','Non-current liabilities']} %}
@@ -47,19 +47,6 @@
 {{ link.area('cash-safe','Cash accounts',navBranch,{action:'statement'}) }}
 {{ link.area('banks','Bank accounts',navBranch,{action:'statement'}) }}
 {{ link.office('statement','Account statements',navBranch) }}
-</div></details>
-<details class="tabos-menu" data-section="services"{{ (route=='work_area' and routeSection=='services') or app.request.attributes.get('task') in ['sale','reissue','refund','customer-refund']?' data-current' }}>{{ link.heading('Services','sale') }}<div class="tabos-options">
-<details class="tabos-sub"><summary>{{ 'Sales'|ui }}</summary><div class="tabos-options">
-{% if canPost %}{{ link.task('sale','New sales invoice',navBranch) }}{{ link.task('reissue','Record a ticket reissue',navBranch) }}{% endif %}
-{{ link.office('ledger','Sales invoices',navBranch,'',{history:'sales'}) }}
-</div></details>
-<details class="tabos-sub"><summary>{{ 'Refunds'|ui }}</summary><div class="tabos-options">
-{% if canPost %}{{ link.task('refund','Issue a customer credit',navBranch) }}{{ link.task('customer-refund','Pay a customer refund',navBranch) }}{% endif %}
-{{ link.office('ledger','Refund history',navBranch,'',{history:'refunds'}) }}
-</div></details>
-{{ link.office('reports','Sales reports',navBranch,'report-performance') }}
-{{ link.area('services','Services',navBranch) }}
-{{ link.office('statement','Account statement',navBranch,'',{list:'customer'}) }}
 </div></details>
 <details class="tabos-menu" data-section="accounts"{{ routeSection=='report'?' data-current' }}>{{ link.heading('Accounts','statement') }}<div class="tabos-options">
 {{ link.area('accounts','Chart of accounts',navBranch) }}
@@ -79,7 +66,7 @@
 {{ link.office('reports','Management reports',navBranch) }}
 </div></details>
 </div></details>
-{% for section,group in {'cash-safe':['Cash desk','payroll','Cash receipts','Cash payments','Cash receipt','Cash payment','safe'],'banks':['Banks','cash','Bank deposits','Bank withdrawals','Bank deposit','Bank withdrawal','bank']} %}
+{% for section,group in {'cash-safe':['Cash Safe','payroll','Cash receipts','Cash payments','Cash receipt','Cash payment','safe'],'banks':['Banks','cash','Bank deposits','Bank withdrawals','Bank deposit','Bank withdrawal','bank']} %}
 <details class="tabos-menu" data-section="{{ section }}"{{ route=='work_area' and routeSection==section?' data-current' }}>{{ link.heading(group[0],group[1]) }}<div class="tabos-options">
 <details class="tabos-sub"><summary>{{ group[2]|ui }}</summary><div class="tabos-options">
 {% if canPost %}{{ link.area(section,group[4],navBranch,{action:'deposit'}) }}{% endif %}
@@ -92,7 +79,7 @@
 {{ link.area(section,'Account statement',navBranch,{action:'statement'}) }}
 </div></details>
 {% endfor %}
-<details class="tabos-menu" data-section="staff"{{ route=='work_area' and routeSection=='staff-salaries'?' data-current' }}>{{ link.heading('Employees','user') }}<div class="tabos-options">
+<details class="tabos-menu" data-section="staff"{{ route=='work_area' and routeSection=='staff-salaries'?' data-current' }}>{{ link.heading('Staff & Salaries','user') }}<div class="tabos-options">
 {% if admin %}
 <details class="tabos-sub"><summary>{{ 'Jobs and salaries'|ui }}</summary><div class="tabos-options">
 {{ link.setting('salary terms','Employee salary terms',navBranch) }}
@@ -107,6 +94,19 @@
 {{ link.setting('leave','Record staff leave',navBranch) }}
 {% endif %}
 {{ link.area('staff-salaries','Staff & Salaries',navBranch) }}
+</div></details>
+<details class="tabos-menu" data-section="reports"{{ (routeSection=='statements' or route=='daily_review')?' data-current' }}>{{ link.heading('Reports','chart') }}<div class="tabos-options">
+{{ link.office('dashboard','Supervisor dashboard',navBranch) }}
+<a href="{{ path('daily_review',{branch:navBranch}) }}">{{ 'Daily review'|ui }}</a>
+<details class="tabos-sub"><summary>{{ 'Account balances'|ui }}</summary><div class="tabos-options">
+{{ link.office('statement','Customer balances',navBranch,'',{list:'customer'}) }}
+{{ link.office('statement','Supplier balances',navBranch,'',{list:'supplier'}) }}
+{{ link.area('cash-safe','Cash balances',navBranch,{action:'statement'}) }}
+{{ link.area('banks','Bank balances',navBranch,{action:'statement'}) }}
+{{ link.office('reports','Balance sheet',navBranch,'report-sheet') }}
+</div></details>
+{{ link.office('reports','Profit and loss',navBranch,'report-profit') }}
+{{ link.office('reports','Management reports',navBranch) }}
 </div></details>
 {% endif %}
 {% if admin %}

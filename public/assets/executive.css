@@ -1,0 +1,201 @@
+/* Executive workspace. The navigation and posting model stay unchanged; this is a real
+   working dashboard/register and a redesigned document composer, not a new pile of cards. */
+body.staff{
+ --canvas:#f4f5f5;--paper:#fff;--ink:#23272b;--body:#41484c;--muted:#687078;
+ --line:#e1e4e4;--line-2:#c9cfd0;--thead:#f1f3f3;--rose:#f8edf1;--rose-2:#e7d1db;
+ --wine:#73163d;--deep:#43122b;--radius:8px;--radius-sm:6px;--desk-width:89rem;
+ --shadow:0 1px 2px rgba(27,34,38,.045);--shadow-lg:0 10px 25px rgba(27,34,38,.12);
+ background:var(--canvas);color:var(--body)
+}
+.staff #workspace{max-width:var(--desk-width);padding-inline:clamp(.85rem,2.6vw,2rem)}
+.staff .tabos-masthead{border-block-end:1px solid #e5e8e9;min-height:3.5rem}
+.staff .tabos-topbrand img{width:9.1rem}
+.staff .page-heading{padding-block:.5rem .3rem;margin:.7rem 0 .9rem;min-height:3.1rem}
+.staff .page-heading h1,.staff .entry-heading-title h2{color:#24272b;font-size:clamp(1.45rem,2.3vw,2.05rem);font-weight:730;line-height:1.4}
+.staff .page-heading>.workspace-icon{border:0;border-radius:6px;background:#e8e9e9;color:#495359;width:2.55rem;height:2.55rem}
+.staff .page-heading .context{font-size:.89rem;color:var(--muted)}
+.staff .page-heading .context span{background:#e9ecec;color:#465056;border:0}
+@media(min-width:1061px){
+ html[data-theme=light] .staff .sidebar .tabos-nav{background:#fff;border:0;border-block-end:1px solid #d7dcdc;min-height:3.1rem;padding-block:0}
+ html[data-theme=light] .staff .sidebar .tabos-nav :is(.tabos-menu>summary,.tabos-dashboard){border:0;border-block-end:3px solid transparent;border-radius:0;color:#434b50;background:none;font-size:.88rem;padding:.62rem .53rem;min-height:3.05rem}
+ html[data-theme=light] .staff .sidebar .tabos-nav :is(.tabos-menu[data-current]>summary,.tabos-menu[open]>summary,.tabos-dashboard[aria-current],.tabos-menu>summary:hover,.tabos-dashboard:hover){border-block-end-color:var(--wine);background:#f9f0f3;color:var(--wine);box-shadow:none}
+}
+@media(min-width:1061px) and (max-width:1280px){html[data-theme=light] .staff .sidebar .tabos-nav :is(.tabos-menu>summary,.tabos-dashboard){font-size:.77rem;padding-inline:.3rem}}
+/* The dashboard is a working register: quick operations, four figures, documents and liquid accounts. */
+.executive-dashboard{display:grid;gap:1rem;min-width:0;margin-block-end:1rem}
+.staff main .executive-dashboard .daily-work{background:none;border:0;padding:0;margin:0;box-shadow:none}
+.staff .executive-dashboard .daily-work-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 .55rem;gap:.6rem}
+.staff .executive-dashboard .daily-work-head h2{font-size:1rem;color:#3f474b;font-weight:650;margin:0}
+.staff .executive-dashboard .daily-work .review-shortcut{color:var(--wine);font-size:.83rem;border:0;background:transparent;padding:.1rem}
+.staff .executive-dashboard .task-links.daily{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:.55rem}
+.staff .executive-dashboard .task-links.daily>a{display:flex;align-items:center;justify-content:flex-start;gap:.6rem;min-height:3.3rem;line-height:1.4;padding:.65rem .8rem;border:1px solid var(--line-2);background:#fff;border-radius:7px;font-size:.95rem;font-weight:650;box-shadow:none;color:#32383d}
+.staff .executive-dashboard .task-links.daily>a.daily-primary{color:white;border-color:#73163d;background:#73163d}
+.staff main .executive-dashboard .task-links.daily>a>.icon{width:1.25rem;height:1.25rem;padding:0;border:0;border-radius:0;background:none;flex:none;color:inherit}
+.staff .executive-dashboard .task-links.daily>a:not(.daily-primary):hover{background:var(--rose);color:var(--wine)}
+.staff .executive-dashboard .daily-more{margin:.35rem 0 0}
+.staff main .executive-dashboard .daily-more summary{box-shadow:none;min-height:0;background:none;border:0;padding:.18rem 0;font-size:.81rem;color:var(--wine)}
+.staff .executive-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:white;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+.staff .executive-metric{display:grid;grid-template-rows:auto auto auto;gap:.3rem;min-width:0;padding:1rem 1.15rem;border-inline-end:1px solid var(--line);color:var(--ink);text-decoration:none}
+.staff .executive-metric:last-child{border-inline-end:0}
+.staff .executive-metric:hover{background:#f9f5f7}
+.executive-metric-label{display:flex;align-items:center;gap:.5rem;color:#5d666a;font-size:.87rem;font-weight:590;line-height:1.4}
+.executive-metric-label .icon{width:1rem;height:1rem;color:#68757b;flex:none}
+.executive-metric strong{color:#23292d;font-size:clamp(1.4rem,2.5vw,2.12rem);font-weight:700;line-height:1.3;letter-spacing:-.04em;overflow-wrap:anywhere}
+.executive-metric small{font-size:.8rem;color:#69747a;line-height:1.4}
+.executive-desk{display:grid;grid-template-columns:minmax(0,2.6fr) minmax(16rem,1fr);gap:1rem;align-items:start;min-width:0}
+.executive-desk>.executive-main,.executive-desk>.executive-side{display:grid;gap:.75rem;min-width:0}
+.executive-register{background:#fff;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);min-width:0}
+.executive-panel-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.84rem 1rem;border-block-end:1px solid var(--line)}
+.executive-panel-head h2{font-size:1.14rem;color:var(--ink);margin:0;font-weight:700}
+.executive-panel-head p{font-size:.82rem;color:var(--muted);margin:.18rem 0 0}
+.executive-panel-head>a{color:var(--wine);font-size:.85rem;font-weight:600;display:flex;align-items:center;gap:.35rem;white-space:nowrap}
+.executive-panel-head>a .icon{width:.95rem;height:.95rem}
+.staff .executive-register .scroll{margin:0;border:0;border-radius:0;box-shadow:none;padding:0}
+.staff .executive-register table{border:0;width:100%;margin:0;border-radius:0;min-width:0}
+.staff .executive-register table :is(th,td){padding:.64rem .75rem;line-height:1.4;font-size:.87rem;vertical-align:middle}
+.staff .executive-register table thead th{background:#f2f4f4;color:#525d61;font-weight:640;white-space:nowrap;border-block-end:1px solid var(--line);text-transform:none}
+.staff .executive-register table tbody tr:last-child td{border:0}
+.staff .executive-register table tbody td{background:#fff}
+.staff .executive-register table tbody tr:hover td{background:#f8f9f9}
+.executive-doc-number{color:var(--wine);font-weight:670;font-size:.91rem;white-space:nowrap}
+.executive-register td>small{display:block;color:var(--muted);font-size:.76rem;margin:.16rem 0 0;overflow-wrap:anywhere}
+.executive-doc-type{display:flex;align-items:center;gap:.4rem;color:#343b3f;font-weight:540}
+.executive-doc-type .icon{color:#647278;width:1rem;height:1rem;flex:none}
+.staff .executive-side .signature-balances{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);margin:0}
+.staff .executive-side .signature-balances header{display:flex;flex-wrap:wrap;padding:.85rem 1rem}
+.staff .executive-side .signature-balances header h2{font-size:1.08rem}
+.staff .executive-side .signature-balances .tiles>a{padding:.92rem 1rem;display:flex;flex-direction:column;align-items:flex-start;gap:.35rem}
+.staff .executive-side .signature-balances .tiles .bank-name{color:var(--muted);font-size:.89rem}
+.staff .executive-side .signature-balances .tiles>a>strong{font-size:1.17rem;font-weight:680;color:var(--ink);letter-spacing:-.02em}
+.staff .executive-side .signature-balances .tiles>a>strong.negative{color:#a33044}
+.staff .executive-main .recent-sales{margin:0;border-radius:var(--radius);background:#fff}
+.staff .executive-main .recent-sales>summary,.staff .signature-extra>.board-more>summary{background:#fff;color:#343b3f;font-weight:650}
+.staff .executive-main .recent-sales>summary{padding:.65rem .85rem}
+.staff .executive-main .recent-sales .scroll{margin:.5rem .75rem}
+.staff .executive-main .recent-sales .recent-register{margin:.5rem .75rem}
+/* Actual form layout: no side labels or extra panels; the document flows in compact numbered sections. */
+.staff #workspace:has(.entry-form,.entry-review,.linked-payment-form){max-width:65rem}
+.staff .entry-form .form-main{padding:.55rem 1.45rem .45rem}
+.staff main .entry-form.with-summary{border:1px solid var(--line-2);border-radius:9px;box-shadow:none}
+.staff .entry-form .required-hint{font-size:.78rem;color:var(--muted)}
+.staff .entry-form .form-section.entry-step{display:block;padding:.7rem 0 .82rem;border-block-start:1px solid var(--line)}
+.staff .entry-form .entry-step:first-of-type{border-block-start:0;padding-block-start:.38rem}
+.staff .entry-form .entry-step>h2{display:flex;flex-direction:row;align-items:center;gap:.55rem;margin:0 0 .5rem;line-height:1.35;font-size:1.05rem;color:#303a3e;font-weight:700}
+.staff .entry-form .entry-step>h2::before{width:1.7rem;height:1.6rem;background:#edf0f0;color:#566468;border:0;border-radius:5px;font-size:.75rem}
+.staff .entry-form .entry-fields .grid{gap:.65rem .9rem}
+.staff .entry-form .entry-fields label,.staff .linked-payment-form label{font-size:.92rem;line-height:1.45;color:#414b50;font-weight:620}
+.staff .entry-form .entry-fields :is(input,select,textarea):not([type=hidden],[type=checkbox],[type=radio]){background:#fff;border:1px solid #c9d0d1;border-radius:5px;min-height:2.55rem;padding:.42rem .64rem;font-size:1rem;color:#292f32}
+.staff .entry-form .entry-fields .joined{background:white;border-color:#c9d0d1;border-radius:5px}
+.staff .entry-form .entry-fields .joined>select{background:#f0f2f2;border-radius:0;color:#47575c}
+.staff .entry-form .entry-fields .joined>input{border:0;border-radius:0}
+.staff .entry-form .entry-fields :is(input,select,textarea):focus{outline:2px solid #a8608255;border-color:#8b315b}
+.staff .entry-form .entry-options summary,.staff .entry-form .optional-notes>summary{font-size:.85rem;color:#6d2446}
+.staff .entry-form .form-summary{background:#f8f9f9;border-block-start:1px solid #d9dfe0;padding:.65rem 1.45rem;box-shadow:none}
+.staff .entry-form .form-summary .actions button{border-radius:6px;min-height:2.65rem;font-size:.95rem}
+.staff .entry-form .form-summary .entry-totals{font-variant-numeric:tabular-nums}
+.staff main .entry-review{padding:1.2rem;border-radius:9px;border:1px solid var(--line-2);box-shadow:none}
+.staff main .entry-review .scroll{border-color:var(--line);box-shadow:none}
+/* Cohesive directories/statement/register pages, using the same flat, legible surface. */
+.staff main .account-directory .work-directory,.staff main .work-list .work-directory{background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:none}
+.staff main .account-directory .directory-header{background:#f1f3f3;border-block-end:1px solid var(--line);padding:.63rem .85rem}
+.staff main .account-directory .work-account{min-height:2.75rem;padding:.55rem .85rem;border-block-end:1px solid var(--line);font-size:.94rem}
+.staff main .account-directory .work-account:hover{background:#f7f4f6;color:var(--wine)}
+.staff main .account-directory .work-account .account-amount{color:#293237;font-weight:650;font-variant-numeric:tabular-nums}
+.staff main .statement-paper{border-color:var(--line);border-radius:8px;box-shadow:none}
+.staff main .statement-overview .statement-hero-balance{background:#f0f3f2;border-inline-start-color:#73163d}
+.staff main .statement-paper .statement-figures{background:white}
+.staff main .scroll table:not(.statement-table) thead th{background:#f1f3f3}
+.staff main .statement-table thead th{background:#edf0ef}
+.staff main .statement-table tbody.month>tr[data-line]:nth-child(even)>td{background:#f8faf9}
+.staff main nav.tabs{border-radius:6px;background:white}
+.staff main .report-total-band{background:white}
+@media(max-width:900px){
+ .executive-desk{grid-template-columns:minmax(0,1fr)}
+ .executive-desk>.executive-side{grid-row:2}
+ .staff .executive-side .signature-balances .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr))}
+ .staff .executive-side .signature-balances .tiles>a{border-inline-end:1px solid var(--line);border-block-end:0}
+ .staff .executive-dashboard .task-links.daily{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:650px){
+ .staff #workspace{padding-inline:.7rem}
+ .staff .page-heading{margin:.45rem 0 .6rem;padding:0}
+ .staff .page-heading h1,.staff .entry-heading-title h2{font-size:1.45rem}
+ .executive-dashboard{gap:.65rem}
+ .staff .executive-dashboard .task-links.daily>a{min-height:3rem;padding:.5rem .55rem;font-size:.88rem;gap:.4rem}
+ .staff main .executive-dashboard .task-links.daily>a>.icon{width:1.1rem;height:1.1rem}
+ .staff .executive-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .staff .executive-metric{padding:.68rem .75rem;gap:.2rem}
+ .staff .executive-metric:nth-child(2){border-inline-end:0}
+ .staff .executive-metric:nth-child(-n+2){border-block-end:1px solid var(--line)}
+ .executive-metric-label{font-size:.78rem}
+ .executive-metric strong{font-size:1.35rem;letter-spacing:-.02em}
+ .executive-metric small{font-size:.71rem}
+ .executive-desk{gap:.7rem}
+ .staff .executive-side .signature-balances .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .staff .executive-side .signature-balances .tiles>a{padding:.6rem .65rem;border-block-end:1px solid var(--line)}
+ .staff .executive-side .signature-balances .tiles>a>strong{font-size:.99rem}
+ .executive-panel-head{padding:.7rem .75rem}
+ .executive-panel-head h2{font-size:1.04rem}
+ .staff .executive-register table:not(.stack){min-width:30rem}
+ .staff .executive-register table.stack :is(th,td){padding:.4rem .55rem}
+ .staff .entry-form .form-main{padding:.45rem .7rem}
+ .staff .entry-form .entry-step>h2{font-size:1.02rem}
+ .staff .entry-form .entry-fields .grid{gap:.52rem}
+ .staff .entry-form .entry-fields :is(input,select,textarea):not([type=hidden],[type=checkbox],[type=radio]){font-size:16px;min-height:43px}
+ .staff .entry-form .form-summary{padding:.45rem .65rem calc(.45rem + env(safe-area-inset-bottom))}
+ .staff .entry-form .form-summary .actions button{font-size:.85rem;padding:.45rem .55rem}
+}
+
+.staff main .executive-dashboard .daily-more{border:0;box-shadow:none;background:none}
+.staff main .executive-dashboard .task-links.daily>a:not(.daily-primary){background:#fff;color:#32383d}
+.staff main .executive-dashboard .task-links.daily>a:not(.daily-primary):hover{background:#f8edf1;color:var(--wine)}
+.staff .executive-metric:first-child{box-shadow:inset 0 3px 0 #73163d}
+.staff .executive-register table tbody td:first-child{border-inline-start:2px solid transparent}
+.staff .executive-register table tbody tr:hover td:first-child{border-inline-start-color:var(--wine)}
+@media(max-width:650px){
+ .staff #workspace:has(.executive-dashboard)>.page-heading{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.15rem .5rem;align-items:center}
+ .staff #workspace:has(.executive-dashboard)>.page-heading .page-heading-text{grid-column:2}
+ .staff #workspace:has(.executive-dashboard)>.page-heading .dashboard-context{grid-column:2;max-width:none;margin:0;font-size:.76rem;text-align:start}
+ .staff .entry-form .form-summary .entry-keyboard-hint{display:none!important}
+ .staff .entry-form .form-summary .actions{width:100%;display:flex;flex-wrap:wrap;gap:.45rem}
+ .staff .entry-form .form-summary .actions button{flex:1;white-space:normal;min-width:0}
+ .staff .executive-side .signature-balances header{padding:.6rem .7rem}
+ .staff .executive-register table.stack td{overflow-wrap:anywhere}
+}
+/* Chart-of-accounts becomes a true grouped register, avoiding half-empty card grids. */
+.staff main .executive-account-register{display:grid;grid-template-columns:minmax(0,1fr);gap:.85rem;scroll-margin-top:calc(var(--workspace-menu-height,6rem) + .75rem)}
+.staff main .executive-account-group{--account-grid:minmax(0,1fr) minmax(4.4rem,.25fr) minmax(9rem,.35fr)}
+.staff main .executive-account-group.has-balance{--account-grid:minmax(0,1fr) minmax(4.4rem,.2fr) minmax(7rem,.35fr) minmax(9rem,.35fr)}
+.staff main .executive-account-register .directory-header{background:#fff;padding:.75rem 1rem;border-block-end:1px solid var(--line)}
+.staff main .executive-account-register .directory-header h2{font-size:1.12rem;color:#303b40;font-weight:700}
+.staff main .executive-account-register :is(.work-account,.account-register-columns){display:grid;grid-template-columns:var(--account-grid);align-items:center;gap:.75rem;padding:.6rem 1rem}
+.staff main .executive-account-register .account-register-columns{background:#f0f3f2;border-block-end:1px solid var(--line);font-size:.81rem;font-weight:630;color:#53616a}
+.staff main .executive-account-register .work-account{min-height:2.85rem;background:#fff}
+.staff main .executive-account-register .work-account:nth-of-type(even){background:#fafbfb}
+.staff main .executive-account-register .work-account:hover{background:#f8f0f3}
+.staff main .executive-account-register .account-currency{font-size:.81rem;color:#56676c;font-weight:600;justify-self:start}
+.staff main .executive-account-register .account-amount{justify-self:start;text-align:start}
+.staff main .executive-account-register .account-name{font-weight:580;color:#30393e}
+.staff main .executive-account-register .account-register-action{display:flex;align-items:center;gap:.4rem;justify-self:start;color:#73163d;font-size:.82rem;font-weight:600}
+.staff main .executive-account-register .account-register-action>.icon{width:1rem;height:1rem;color:inherit}
+.staff main .executive-account-register .work-account[hidden]{display:none!important}
+@media(max-width:650px){
+ .staff main .executive-account-group{--account-grid:minmax(0,1fr) 3.8rem 1.3rem}
+ .staff main .executive-account-group.has-balance{--account-grid:minmax(0,1fr) 3.3rem minmax(4.2rem,auto) 1.3rem}
+ .staff main .executive-account-register :is(.work-account,.account-register-columns){padding:.54rem .65rem;gap:.4rem}
+ .staff main .executive-account-register .account-register-columns{font-size:.73rem}
+ .staff main .executive-account-register .account-register-columns>span:last-child,.staff main .executive-account-register .account-register-action>span{font-size:0}
+ .staff main .executive-account-register .account-name{font-size:.87rem;overflow-wrap:anywhere}
+ .staff main .executive-account-register .account-currency{font-size:.78rem}
+ .staff main .executive-account-register .account-amount{font-size:.85rem;overflow-wrap:anywhere;min-width:0}
+}
+@media(max-width:650px){
+ .staff .executive-register table.stack tbody tr{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:.2rem .55rem;padding:.65rem .7rem;border-block-end:1px solid var(--line);align-items:start}
+ .staff .executive-register table.stack tbody td{padding:0;border:0;background:none;text-align:start;min-width:0;font-size:.79rem;line-height:1.45}
+ .staff .executive-register table.stack tbody td::before{display:none}
+ .staff .executive-register table.stack tbody td[colspan]{grid-column:1/-1}
+ .staff .executive-register table.stack tbody td:nth-child(3),.staff .executive-register table.stack tbody td:nth-child(4){color:var(--muted);font-size:.75rem}
+ .staff .executive-register table.stack .executive-doc-type{font-size:.86rem;line-height:1.5}
+ .staff .executive-register table.stack .executive-doc-number{font-size:.9rem}
+ .staff .executive-register table.stack td>small{font-size:.72rem;margin:.08rem 0 0}
+}

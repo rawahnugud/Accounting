@@ -9,10 +9,11 @@
 {% set tasks={} %}{% for group in groups %}{% set tasks=tasks|merge(group) %}{% endfor %}
 {% set kind=f.kind|default(app.request.query.get('task','')) %}
 {% set chosen=tasks[kind]|default('') %}
-{% set title=section=='dashboard'?'Dashboard':(section=='post'?(preview?'Review transaction':(chosen?:'Choose a task')):(doc?((types[doc.kind]|default(doc.kind))|ui)~' '~(doc.label ?: 'D-'~doc.id):'General ledger')) %}
+{% set title=section=='dashboard'?'Financial workspace':(section=='post'?(preview?'Review transaction':(chosen?:'Choose a task')):(doc?((types[doc.kind]|default(doc.kind))|ui)~' '~(doc.label ?: 'D-'~doc.id):'General ledger')) %}
 {% set choosing=section=='post' and not chosen and not payment %}
 {% block page_icon %}{% if section=='dashboard' %}<span class="workspace-icon no-print" aria-hidden="true">{{ icon('home') }}</span>{% endif %}{% endblock %}
-{% block page_context %}{% if section=='dashboard' or choosing or (section=='report' and not doc) %}<p class="context dashboard-context no-print">{{ info.company }} <span>{{ info.view }}</span></p>{% endif %}{% endblock %}
+{% block page_intro %}{% if section=='dashboard' %}<p class="page-intro">{{ 'Daily operations and accounts in one place.'|ui }}</p>{% endif %}{% endblock %}
+{% block page_context %}{% if section=='dashboard' %}<div class="studio-page-actions no-print"><p class="context dashboard-context">{{ info.company }} <span>{{ info.view }}</span></p>{% if info.role!='viewer' %}<a class="button studio-new" href="{{ path('office',{branch:branch,section:'new'}) }}">{{ icon('plus') }}{{ 'Record transaction'|ui }}</a>{% endif %}</div>{% elseif choosing or (section=='report' and not doc) %}<p class="context dashboard-context no-print">{{ info.company }} <span>{{ info.view }}</span></p>{% endif %}{% endblock %}
 {% block print_meta %}{% if doc %}<dl class="print-only print-meta"><dt>{{ 'Date'|ui }}</dt><dd><bdi>{{ doc.day }}</bdi></dd><dt>{{ 'Recorded by'|ui }}</dt><dd>{{ doc.staff }}</dd>{% if doc.voided %}<dt>{{ 'Status'|ui }}</dt><dd class="deleted">{{ 'Deleted'|ui }}</dd>{% endif %}</dl>{% endif %}{% if section=='report' and not doc %}<div class="print-only ledger-print-context">
 {% if app.request.query.get('from') or app.request.query.get('to') %}{{ 'From'|ui }}: <bdi>{{ app.request.query.get('from') ?: '—' }}</bdi> · {{ 'Through'|ui }}: <bdi>{{ app.request.query.get('to') ?: '—' }}</bdi> · {% endif %}
 {{ 'Total in'|ui }} <bdi>{{ info.view }}</bdi>{% if app.request.query.get('account') %} · {{ names[app.request.query.get('account')]|default(app.request.query.get('account')) }}{% endif %}{% if history %} · {{ historyViews[history]|ui }}{% endif %}{% if app.request.query.get('search') %} · {{ 'Search'|ui }}: {{ app.request.query.get('search') }}{% endif %}{% if app.request.query.get('user') %} · {{ 'Staff'|ui }}: {% for person in staff %}{% if person.id==app.request.query.get('user') %}{{ person.name }}{% endif %}{% endfor %}{% endif %}
@@ -33,14 +34,20 @@
 {% if drafts %}<section class="unfinished"><h2>{{ 'Unfinished entries'|ui }}</h2>
 {% for r in drafts %}<div class="actions"><a href="{{ path('office',{branch:branch,section:'new',draft:r.id}) }}">{{ (types[r.values.kind]|default(r.values.kind))|ui }} · {{ r.values.reference }} · {{ r.values.amount|default('') }} {{ r.values.currency|default('') }} — {{ 'Continue entry'|ui }}</a> <form method="post" action="{{ path('office',{branch:branch,section:'new'}) }}">{{ include('csrf.html.twig') }}<input type="hidden" name="draft" value="{{ r.id }}"><button class="secondary" name="mode" value="discard">{{ icon('close') }}{{ 'Discard'|ui }}</button></form></div>{% endfor %}</section>{% endif %}
 {% if info.role=='admin' and not cash %}<p class="setup-note">{{ 'To record money coming in or going out,'|ui }} <a href="{{ path('control',{setup:'cash',branch:branch}) }}#setup-cash">{{ 'add the first bank or safe'|ui }}</a>.</p>{% endif %}
-<div class="signature-board"><div class="signature-work"><section class="daily-work no-print" aria-labelledby="daily-work-title">
-<div class="daily-work-head"><div><h2 id="daily-work-title">{{ 'Daily operations'|ui }}</h2><p>{{ 'Choose a task to get started.'|ui }}</p></div><a class="review-shortcut" href="{{ path('daily_review',{branch:branch}) }}">{{ icon('check') }}{{ 'Daily review'|ui }}</a></div>
+<div class="executive-dashboard studio-dashboard"><section class="studio-hero executive-metrics no-print" aria-label="{{ 'Business figures'|ui }}">
+<a class="studio-hero-primary executive-metric" href="{{ path('office',{branch:branch,section:'statement',list:'cash'}) }}"><span>{{ icon('cash') }}{{ 'Cash available'|ui }}</span><strong><bdi>{{ metrics['Cash'] }} <small>{{ info.view }}</small></bdi></strong><small class="studio-hero-caption">{{ 'Bank and safe balances'|ui }} · {{ 'Total in'|ui }} <bdi>{{ info.view }}</bdi></small></a>
+<div class="studio-hero-breakdown">
+{% for label,target in {'Sales this month':monthly,'Receivables':path('office',{branch:branch,section:'statement',list:'customer'}),'Supplier payables':path('office',{branch:branch,section:'statement',list:'supplier'})} %}
+<a class="executive-metric" href="{{ target }}"><span>{{ label|ui }}</span><strong><bdi>{{ metrics[label] }} <small>{{ info.view }}</small></bdi></strong></a>
+{% endfor %}
+</div></section><section class="daily-work no-print" aria-labelledby="daily-work-title">
+<div class="daily-work-head"><h2 id="daily-work-title">{{ 'Daily operations'|ui }}</h2><a class="review-shortcut" href="{{ path('daily_review',{branch:branch}) }}">{{ icon('check') }}{{ 'Daily review'|ui }}</a></div>
 <div class="task-links daily">
 {% if info.role!='viewer' %}
-{% for k in ['sale','receipt'] %}<a{{ k=='sale' ? ' class="daily-primary"' }} href="{{ path('task',{branch:branch,task:k|replace({'_':'-'})}) }}">{{ icon(k) }}<span>{{ (tasks[k])|ui }}</span></a>{% endfor %}
-<a href="{{ path('work_area',{branch:branch,section:'cash-safe',action:'deposit'}) }}#add-cash">{{ icon('transfer') }}<span>{{ 'Add cash'|ui }}</span></a>
+{% for k in ['sale','receipt'] %}<a{{ k=='sale' ? ' class="daily-primary"' }} href="{{ path('task',{branch:branch,task:k|replace({'_':'-'})}) }}">{{ icon(k) }}<span class="studio-task-copy"><strong>{{ (tasks[k])|ui }}</strong><small>{{ (k=='sale'?'Record a ticket or service':'Receive money from a customer')|ui }}</small></span></a>{% endfor %}
+<a href="{{ path('work_area',{branch:branch,section:'cash-safe',action:'deposit'}) }}#add-cash">{{ icon('transfer') }}<span class="studio-task-copy"><strong>{{ 'Add cash'|ui }}</strong><small>{{ 'Cash receipt or transfer'|ui }}</small></span></a>
 {% endif %}
-<a href="{{ path('office',{branch:branch,section:'statement'}) }}">{{ icon('search') }}<span>{{ 'Find a statement'|ui }}</span></a>
+<a href="{{ path('office',{branch:branch,section:'statement'}) }}">{{ icon('search') }}<span class="studio-task-copy"><strong>{{ 'Find a statement'|ui }}</strong><small>{{ 'Find account by name'|ui }}</small></span></a>
 {% if info.role=='viewer' %}<a href="{{ path('work_area',{branch:branch,section:'banks',action:'statement'}) }}">{{ icon('cash') }}<span>{{ 'Bank statements'|ui }}</span></a>{% endif %}
 </div>
 {% if info.role!='viewer' %}
@@ -51,19 +58,19 @@
 </div></details>
 {% endif %}
 </section>
-<details class="board-more recent-sales" data-key="salesOpen" open><summary>{{ icon('sale') }}{{ 'Recent sales'|ui }}</summary>
+<div class="executive-desk"><div class="signature-work executive-main"><section class="executive-register" aria-labelledby="recent-transaction-title">
+<header class="executive-panel-head"><div><h2 id="recent-transaction-title">{{ 'Recent transactions'|ui }}</h2><p>{{ 'Latest recorded documents'|ui }}</p></div><a href="{{ path('office',{branch:branch,section:'ledger'}) }}">{{ 'General ledger'|ui }} {{ icon('list') }}</a></header>
+<div class="scroll executive-register-table"><table><thead><tr><th>{{ 'Document'|ui }}</th><th>{{ 'Transaction'|ui }}</th><th>{{ 'Account'|ui }}</th><th>{{ 'Account movement'|ui }}</th><th>{{ 'Date'|ui }}</th></tr></thead>
+<tbody>{% for row in recentTransactions %}<tr><td><a class="executive-doc-number" href="{{ path('office',{branch:branch,section:'d',doc:row.id}) }}"><bdi>{{ row.label ?: 'D-'~row.id }}</bdi></a>{% if row.reference %}<small><bdi>{{ row.reference }}</bdi></small>{% endif %}</td><td><span class="executive-doc-type">{{ icon(row.kind=='receipt'?'receipt':(row.kind=='sale'?'sale':(row.kind=='transfer'?'transfer':'statement'))) }}{{ (types[row.kind]|default(row.kind))|ui }}</span></td><td>{{ row.account_name|default('—') }}</td><td class="studio-movement">{% if row.movement is defined %}<bdi>{{ row.movement }} {{ row.movement_currency }}</bdi><small>{{ row.movement_side|ui }}</small>{% else %}—{% endif %}</td><td><bdi>{{ row.day }}</bdi><small>{{ row.staff }}</small></td></tr>
+{% else %}<tr><td colspan="5">{{ 'No transactions recorded yet.'|ui }}</td></tr>{% endfor %}</tbody></table></div>
+</section><details class="board-more recent-sales" data-key="salesOpen"><summary>{{ icon('sale') }}{{ 'Recent sales'|ui }}</summary>
 <p class="page-links recent-register"><a href="{{ path('office',{branch:branch,section:'ledger'}) }}">{{ 'General ledger'|ui }}</a></p>
 <div class="scroll"><table class="signature-recent-table"><thead><tr><th>{{ 'Document'|ui }}</th><th>{{ 'Customer'|ui }}</th><th>{{ 'Selling price'|ui }}</th><th>{{ 'Gross profit'|ui }} ({{ info.view }})</th>{% if info.role!='viewer' %}<th></th>{% endif %}</tr></thead>
 <tbody>{% for sale in recentSales %}<tr><td><div class="signature-document"><a href="{{ path('office',{branch:branch,section:'d',doc:sale.id}) }}">D-{{ sale.id }}</a> <span>{{ sale.reference }}</span></div><small><bdi>{{ sale.day }}</bdi></small></td><td>{{ sale.customer }}</td><td><bdi>{{ sale.price }}</bdi>{% if sale.price != sale.total~' '~info.view %}<small>{{ 'Sales'|ui }} · <bdi>{{ sale.total }} {{ info.view }}</bdi></small>{% endif %}</td><td><strong class="signature-profit"><bdi>{{ sale.margin }}</bdi></strong></td>{% if info.role!='viewer' %}<td>{{ include('row_actions.html.twig',{id:sale.id}) }}</td>{% endif %}</tr>{% else %}<tr><td colspan="{{ info.role!='viewer'?5:4 }}">{{ 'Saved sales will appear here.'|ui }}</td></tr>{% endfor %}</tbody></table></div>
 </details>
-</div><aside class="signature-summary no-print" aria-label="{{ 'Business figures'|ui }}"><section class="dashboard-totals no-print" aria-label="{{ 'Business figures'|ui }}"><header><h2>{{ 'Business figures'|ui }}</h2><bdi>{{ info.view }}</bdi></header>
-{% for label,target in {'Cash':reports,'Sales this month':monthly,'Receivables':reports} %}
-<a href="{{ target }}"><span class="metric-icon">{{ icon({'Sales this month':'sale','Receivables':'statement','Cash':'cash'}[label]) }}</span><span class="metric-label">{{ label|ui }}</span><strong><bdi>{{ metrics[label] }}</bdi><small><bdi>{{ info.view }}</bdi></small></strong></a>
-{% endfor %}
-</section>
-{% if banks %}<section class="office-list banks signature-balances"><header><h2>{{ 'Bank and safe balances'|ui }}</h2><a href="{{ path('office',{branch:branch,section:'statement'}) }}">{{ 'Account statement'|ui }}</a></header>
-<div class="tiles">{% for b in banks|slice(0,5) %}<a href="{{ path('office',{branch:branch,section:'statement',account:'cash:'~b.id,list:b.kind}) }}"><span class="bank-name">{{ icon(b.kind=='bank'?'loan':'payroll') }}<span>{{ b.name }}</span></span><strong class="{{ b.balance starts with '-' ? 'negative' }}"><bdi>{{ b.balance }}</bdi> <bdi>{{ b.currency }}</bdi></strong>{% if b.currency!=info.view %}<small><bdi>{{ b.report }} {{ info.view }}</bdi></small>{% endif %}</a>{% endfor %}</div></section>{% endif %}
-</aside></div><div class="dashboard-secondary signature-extra"><details class="board-more" data-key="boardOpen"><summary>{{ icon('chart') }}{{ 'Detailed business figures'|ui }}</summary>
+</div><aside class="signature-summary executive-side no-print" aria-label="{{ 'Bank and safe balances'|ui }}">{% if banks %}<section class="office-list banks signature-balances"><header><h2>{{ 'Bank and safe balances'|ui }}</h2><a href="{{ path('office',{branch:branch,section:'statement',list:'cash'}) }}">{{ 'Account statement'|ui }}</a></header>
+<div class="tiles">{% for b in banks|slice(0,5) %}<a href="{{ path('office',{branch:branch,section:'statement',account:'cash:'~b.id,list:b.kind}) }}"><span class="bank-name">{{ icon(b.kind=='bank'?'loan':'payroll') }}<span>{{ b.name }}</span></span><strong class="{{ b.balance starts with '-' ? 'negative' }}"><bdi>{{ b.balance }}</bdi> <bdi>{{ b.currency }}</bdi></strong>{% if b.currency!=info.view %}<small><bdi>{{ b.report }} {{ info.view }}</bdi></small>{% endif %}</a>{% endfor %}</div><a class="studio-bank-review" href="{{ path('daily_review',{branch:branch}) }}">{{ icon('check') }}{{ 'Daily review'|ui }}</a></section>{% endif %}
+</aside></div></div><div class="dashboard-secondary signature-extra"><details class="board-more" data-key="boardOpen"><summary>{{ icon('chart') }}{{ 'Detailed business figures'|ui }}</summary>
 <div class="kpis">
   <a class="kpi month-sales" href="{{ monthly }}">
     <svg viewBox="0 0 160 130" fill="none" aria-hidden="true">

@@ -77,7 +77,7 @@ with tempfile.TemporaryDirectory() as temp:
 
             assert home.count('aria-label="Main navigation"') == 1
             desktop=home.split('aria-label="Desktop navigation">',1)[1].split('</nav>',1)[0]
-            assert re.findall(r'data-section="([^"]+)"', desktop) == ["reports","chart","services","accounts","cash-safe","banks","staff"]
+            assert re.findall(r'data-section="([^"]+)"', desktop) == ["services","chart","accounts","cash-safe","banks","staff","reports"]
             assert '/accounts?category=Equity' in desktop and '/banks?action=statement' in desktop
             assert re.search(r'class="tabos-dashboard" href="/dashboard"\s+aria-current="page"', desktop)
             assert desktop.index('class="tabos-dashboard"') < desktop.index('data-section="reports"')
@@ -195,7 +195,7 @@ with tempfile.TemporaryDirectory() as temp:
         token = field(control,"_token")
         assert "Admin control panel" in control
         desk=control.split('aria-label="Desktop navigation">',1)[1].split('</nav>',1)[0]
-        assert re.findall(r'data-section="([^"]+)"', desk)[-3:] == ["staff","users","control"]
+        assert re.findall(r'data-section="([^"]+)"', desk)[-3:] == ["reports","users","control"]
         assert 'href="/payroll"' in desk and 'setup=user' in desk
 
         assert 'href="/settings"' in control and 'href="/settings/activity"' in control
@@ -224,7 +224,13 @@ with tempfile.TemporaryDirectory() as temp:
         for category, label in [("Company and accounting settings","Who saved, edited, deleted"),("Staff and permissions","Leave register")]:
             assert label in call("/settings?"+parse.urlencode({"category":category}))
         dashboard = call("/")
-        assert "Recent sales" in dashboard and "Journal entries" not in dashboard and "board-more" in dashboard
+        assert "Recent sales" in dashboard and "Recent transactions" in dashboard and "Journal entries" not in dashboard and "board-more" in dashboard
+        assert "executive-register" in dashboard and "studio-hero" in dashboard and "list=cash" in dashboard
+        assert 'class="studio-brand"' in dashboard and "Account movement" in dashboard
+        cash_list=call("/statement?list=cash")
+        cash_options=cash_list.split('id="statement-account"',1)[1].split("</select>",1)[0]
+        assert 'value="cash:' in cash_options and 'value="customer:' not in cash_options and 'value="supplier:' not in cash_options
+        assert 'name="quick_scope" value="cash"' in cash_list
         menu = call("/new")
         daily = menu.split('<div class="task-links daily">',1)[1].split("</div>",1)[0]
         assert daily.count("<a ") == 5 and 'href="/sale"' in daily and 'href="/transfer"' in daily and 'href="/balance-transfer"' in daily
@@ -265,7 +271,7 @@ with tempfile.TemporaryDirectory() as temp:
         assert sale_page.index('id="entry-details"') < sale_page.index('id="entry-booking"') < sale_page.index('id="entry-supplier"')
         assert 'data-fx-review' in sale_page
         assert '/deposit?cash=2' in call("/cash-safe?action=deposit")
-        assert "Fields marked with an asterisk are required." in sale_page and 'class="form-summary"' in sale_page
+        assert "Fields marked with an asterisk are required." in sale_page and 'class="form-summary studio-entry-summary"' in sale_page and 'Transaction summary' in sale_page
         assert 'name="mode" value="save"' in sale_page and 'name="mode" value="preview"' in sale_page
         assert '<details class="form-section focus-disclosure optional-notes">' in sale_page
         assert 'class="entry-heading"' in sale_page and 'with-summary entry-form' in sale_page
