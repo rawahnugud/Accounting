@@ -280,7 +280,7 @@ with tempfile.TemporaryDirectory() as temp:
         assert 'data-fx-review' in sale_page
         assert '/deposit?cash=2' in call("/cash-safe?action=deposit")
         assert "Fields marked with an asterisk are required." in sale_page and 'class="form-summary studio-entry-summary"' in sale_page and 'Transaction summary' in sale_page
-        assert 'form-studio.css?v=5' in sale_page and 'entry-heading-meta' in sale_page
+        assert 'form-studio.css?v=6' in sale_page and 'entry-heading-meta' in sale_page
         assert '<label class="entry-supplier-account">' in sale_page
         assert sale_page.index('id="entry-details"') < sale_page.index('id="entry-booking"') < sale_page.index('id="entry-supplier"')
         receipt_page=call("/receipt")
@@ -661,6 +661,26 @@ with tempfile.TemporaryDirectory() as temp:
         call("/settings",dict(_token=field(page,"_token"),action="quick-add",branch=1,quick_page="statement",quick_scope="customer",kind="customer",name="Not saved",currency="USD"),403)
         client=admin
         print("PASS contextual Quick Add, statement/date return, branch, audit and role restrictions")
+
+        # A customer's native statement and saved sale must stay SDG even when
+        # the report view is USD; the supplier remains USD. PDF is generated
+        # from actual account entries, not the quote metadata.
+        quick("/statement?list=customer",branch=1,quick_page="statement",quick_scope="customer",kind="customer",
+              name="Test native SDG",currency="SDG")
+        customer_id=conn.execute("SELECT id FROM parties WHERE name='Test native SDG'").fetchone()[0]
+        supplier_id=conn.execute("SELECT id FROM parties WHERE name='Supplier One'").fetchone()[0]
+        cross=call("/new",sale_form(call("/sale"),customer=customer_id,supplier=supplier_id,
+                    amount="100",currency="USD",cost="100",cost_currency="USD",override="13100",reference="TEST-NATIVE-SDG"))
+        assert "Saved to the ledger." in cross
+        native_id=conn.execute("SELECT id FROM documents WHERE reference='TEST-NATIVE-SDG'").fetchone()[0]
+        native=call(f"/d/{native_id}?in=USD")
+        assert "Customer statement charge" in native and "1,310,000.00 SDG" in native and "100.00 USD" in native
+        native_statement=call(f"/statement?account=customer:{customer_id}&from=2026-01-01&to=2026-01-31&in=USD")
+        assert "1,310,000.00" in native_statement and 'class="view-currency"' not in native_statement
+        assert "100.00 USD" not in native_statement.split('<article class="statement-paper">',1)[1].split('</article>',1)[0]
+        with client.open(origin+f"/d/{native_id}?download=invoice&in=USD") as pdf:
+            assert pdf.headers["Content-Type"]=="application/pdf" and pdf.read(5)==b"%PDF-"
+        print("PASS native customer statement and saved sale use SDG irrespective of global currency")
 
         client = request.build_opener(request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         page = call("/login")

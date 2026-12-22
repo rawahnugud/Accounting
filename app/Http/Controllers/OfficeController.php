@@ -28,34 +28,35 @@ final class OfficeController extends AbstractController
     private function invoice(int $branch,array $doc,array $info,array $prec,Request $r): Response
     {
         $customer=$this->rows("SELECT p.id,p.name,p.currency FROM entries e JOIN parties p ON e.account='customer:'||p.id WHERE e.document_id=? LIMIT 1",[$doc['id']])[0] ?? throw $this->createNotFoundException();
-        $lines=$this->rows("SELECT d.id,d.day,d.details FROM documents d WHERE d.branch_id=? AND d.kind='sale' AND d.reference=?
-            AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id) AND EXISTS(SELECT 1 FROM entries e WHERE e.document_id=d.id AND e.account=?) ORDER BY d.id",
-            [$branch,$doc['reference'],'customer:'.$customer['id']]);
-        $totals=[];
+        // Invoices must agree with the customer's native posted statement, not the
+        // supplier currency, original quote, or a later reporting exchange rate.
+        $account='customer:'.$customer['id']; $currency=$customer['currency']; $places=$prec[$currency] ?? 2;
+        $lines=$this->rows("SELECT d.id,d.day,d.details,e.currency AS account_currency,SUM(e.native_minor) AS native
+            FROM documents d JOIN entries e ON e.document_id=d.id AND e.account=?
+            WHERE d.branch_id=? AND d.kind='sale' AND d.reference=?
+            AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id)
+            GROUP BY d.id,e.currency ORDER BY d.id",[$account,$branch,$doc['reference']]);
+        $total=0;
         foreach ($lines as &$line) {
+            if ($line['account_currency']!==$currency) {
+                throw new HttpException(409,'The invoice contains an account currency mismatch. Review the posted entry before printing.');
+            }
             $line+=json_decode($line['details'],true) ?: [];
-            $places=$prec[$line['source']] ?? 2;
-            $minor=Amounts::parse((string)$line['amount'],$places);
-            $totals[$line['source']]=($totals[$line['source']] ?? 0)+$minor;
+            $minor=(int)$line['native']; $total+=$minor;
             $line['price']=Amounts::display($minor,$places);
         } unset($line);
-        $totalsMinor=$totals;
-        foreach ($totals as $c=>&$v) { $v=Amounts::display($v,$prec[$c] ?? 2); } unset($v);
-        // Customers pay on account, so the account balance is spread over the newest charges first (oldest paid first);
-        // what lands on this invoice's sales is its balance due. Only when the invoice is in the account's currency.
-        $account='customer:'.$customer['id']; $places=$prec[$customer['currency']] ?? 2;
-        $owed=(int)$this->rows('SELECT COALESCE(SUM(native_minor),0) AS n FROM ledger WHERE account=? AND currency=?',[$account,$customer['currency']])[0]['n'];
-        $due=null;
-        if (array_keys($totals)===[$customer['currency']]) {
-            $left=max($owed,0); $open=0; $ids=array_column($lines,'id');
-            foreach ($this->rows("SELECT d.id,e.native_minor AS n FROM entries e JOIN documents d ON d.id=e.document_id WHERE e.account=? AND e.currency=? AND e.native_minor>0
-                AND d.reversal_of IS NULL AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id) ORDER BY d.day DESC,d.id DESC",[$account,$customer['currency']]) as $charge) {
-                $part=min($left,(int)$charge['n']); $left-=$part;
-                if (in_array($charge['id'],$ids)) { $open+=$part; }
-            }
-            $total=$totalsMinor[$customer['currency']];
-            $due=['paid'=>Amounts::display($total-$open,$places),'open'=>Amounts::display($open,$places),'settled'=>$open<=0,'currency'=>$customer['currency']];
+        $totals=[$currency=>Amounts::display($total,$places)];
+        // Customers pay on account; retain the existing oldest-first balance allocation.
+        $owed=(int)$this->rows('SELECT COALESCE(SUM(native_minor),0) AS n FROM ledger WHERE branch_id=? AND account=? AND currency=?',[$branch,$account,$currency])[0]['n'];
+        $left=max($owed,0); $open=0; $ids=array_column($lines,'id');
+        foreach ($this->rows("SELECT d.id,e.native_minor AS n FROM entries e JOIN documents d ON d.id=e.document_id
+            WHERE d.branch_id=? AND e.account=? AND e.currency=? AND e.native_minor>0
+            AND d.reversal_of IS NULL AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id)
+            ORDER BY d.day DESC,d.id DESC",[$branch,$account,$currency]) as $charge) {
+            $part=min($left,(int)$charge['n']); $left-=$part;
+            if (in_array($charge['id'],$ids)) { $open+=$part; }
         }
+        $due=['paid'=>Amounts::display($total-$open,$places),'open'=>Amounts::display($open,$places),'settled'=>$open<=0,'currency'=>$currency];
         $account=['amount'=>Amounts::display(abs($owed),$places),'minor'=>$owed,'currency'=>$customer['currency']];
         $profile=$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [];
         $rtl=$r->getLocale()==='ar';
@@ -98,7 +99,7 @@ final class OfficeController extends AbstractController
         $sale['balance']=Amounts::display((int)$sale['outstanding_minor'],(int)$sale['decimals']);
         $sale['posted_charge']=Amounts::display((int)$sale['original_minor'],(int)$sale['decimals']);
         // Customers pay on account, so the saved sale shows what the whole account owes rather than this one sale.
-        $sale['owed']=(int)$this->rows('SELECT COALESCE(SUM(native_minor),0) AS n FROM entries WHERE account=?',[$sale['account']])[0]['n'];
+        $sale['owed']=(int)$this->rows('SELECT COALESCE(SUM(native_minor),0) AS n FROM ledger WHERE branch_id=? AND account=? AND currency=?',[$branch,$sale['account'],$sale['currency']])[0]['n'];
         $sale['owed_display']=Amounts::display(abs($sale['owed']),(int)$sale['decimals']);
         return $sale;
     }
@@ -1338,7 +1339,8 @@ final class OfficeController extends AbstractController
             $item['amount']=Amounts::display($item['amount_minor'],$prec[$item['currency']]);
         } unset($item);
         $recentSales=$section==='dashboard' ? $this->rows("SELECT d.id,d.kind,d.day,d.reference,
-            MAX(p.name) AS customer,d.details,
+            MAX(p.name) AS customer,MAX(CASE WHEN p.id IS NOT NULL THEN e.currency END) AS customer_currency,
+            SUM(CASE WHEN p.id IS NOT NULL THEN e.native_minor ELSE 0 END) AS customer_native,d.details,
             -SUM(CASE WHEN e.account='sales' THEN e.base_minor ELSE 0 END) AS revenue,
             SUM(CASE WHEN e.account IN ('service_cost','commission') THEN e.base_minor ELSE 0 END) AS cost
             FROM documents d JOIN entries e ON e.document_id=d.id
@@ -1357,9 +1359,7 @@ final class OfficeController extends AbstractController
             $revenue=-($saleValue[$sale['id']]['sales'] ?? 0); $cost=($saleValue[$sale['id']]['service_cost'] ?? 0)+($saleValue[$sale['id']]['commission'] ?? 0);
             $sale['margin']=Amounts::display($revenue-$cost,$prec[$view]);
             $sale['total']=Amounts::display($revenue,$prec[$view]);
-            $meta=json_decode($sale['details'],true) ?: [];
-            try { $sale['price']=Amounts::display(Amounts::parse((string)($meta['amount'] ?? ''),$prec[$meta['source'] ?? $info['base']] ?? 2),$prec[$meta['source'] ?? $info['base']] ?? 2).' '.($meta['source'] ?? ''); }
-            catch (DomainException) { $sale['price']=trim(($meta['amount'] ?? '').' '.($meta['source'] ?? '')); }
+            $sale['price']=$sale['customer_currency'] ? Amounts::display((int)$sale['customer_native'],$prec[$sale['customer_currency']]).' '.$sale['customer_currency'] : '—';
         } unset($sale);
         // A compact branch-scoped register of active, recently recorded documents.
         // Use the printed document number; voids and reversals remain in the general ledger.
@@ -1418,12 +1418,24 @@ final class OfficeController extends AbstractController
             if ($entry) { $doc['import_amount']=Amounts::format(abs((int)$entry[0]['native_minor']),2); }
         }
         if ($doc) { $doc['details']=json_decode($doc['details'],true); }
+        if ($doc) {
+            $doc['account_movements']=[];
+            foreach ($this->rows('SELECT account,currency,SUM(native_minor) AS native FROM entries WHERE document_id=? GROUP BY account,currency',[$doc['id']]) as $entry) {
+                $role=explode(':',$entry['account'])[0];
+                if (!in_array($role,['customer','supplier','cash','creditor','employee','advance','asset','asset_depreciation'],true)) { continue; }
+                $doc['account_movements'][]=['role'=>$role,'name'=>$names[$entry['account']] ?? $entry['account'],'amount'=>Amounts::display(abs((int)$entry['native']),$prec[$entry['currency']]),'currency'=>$entry['currency'],'native'=>(int)$entry['native']];
+            }
+        }
         // Sales show their profit in the reporting currency: revenue less supplier cost on this document.
         if ($doc && in_array($doc['kind'],['sale','reissue','refund'],true)) {
             $show=function($v,$c) use ($prec) { try { return Amounts::display(Amounts::parse((string)$v,$prec[$c] ?? 2),$prec[$c] ?? 2); } catch (\DomainException) { return $v; } };
             // A refund with a penalty or agency fee shows the customer's net credit, never the fee.
             $doc['price']=$show(($doc['details']['credit'] ?? '') ?: ($doc['details']['amount'] ?? '0'),$doc['details']['source'] ?? '');
             $doc['cost']=$show(($doc['details']['cost'] ?? '') ?: '0',($doc['details']['cost_currency'] ?? '') ?: ($doc['details']['source'] ?? ''));
+            $doc['posted_accounts']=[];
+            foreach ($doc['account_movements'] as $movement) {
+                if (in_array($movement['role'],['customer','supplier'],true)) { $doc['posted_accounts'][$movement['role']]=$movement; }
+            }
             $doc['book_profit']=Amounts::display(-array_sum(array_map(fn($t)=>in_array($t['account'],['sales','service_cost','commission'],true) ? (int)$t['base'] : 0,$totals)),$prec[$info['base']]);
             $doc['profit']=Amounts::display(-array_sum(array_map(fn($t)=>in_array($t['account'],['sales','service_cost','commission'],true) ? $inView($t['currency'],(int)$t['native'],(int)$t['base']) : 0,$totals)),$prec[$view]);
         }
