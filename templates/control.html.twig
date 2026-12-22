@@ -5,7 +5,7 @@
 {% macro select(name,label,values) %}<label>{{ (label)|ui }}<select name="{{ name }}" required>{% for value,text in values %}<option value="{{ value }}" {{ name=='kind' and app.request.query.get('kind')==value?'selected' }}>{{ (text)|ui }}</option>{% endfor %}</select></label>{% endmacro %}
 {% macro rates(rates,base) %}<h3>{{ 'Current rates'|ui }}</h3>{% for company,c in rates %}{% if rates|length>1 %}<p>{{ company }}</p>{% endif %}<div class="scroll"><table><tr><th>{{ 'One unit of'|ui }}</th>{% for to in c.rates|keys %}<th>= {{ to }}</th>{% endfor %}</tr>{% for from,row in c.cross %}<tr><th><bdi>1 {{ from }}</bdi>{% if c.rates[from].effective %} <small>{{ 'since'|ui }} {{ c.rates[from].effective }}</small>{% endif %}</th>{% for to,v in row %}<td><bdi>{{ from==to?'—':v }}</bdi></td>{% endfor %}</tr>{% endfor %}</table></div>{% else %}<p>{{ 'No exchange rates yet.'|ui }}</p>{% endfor %}<small>{{ 'Read each row across: the first column is one unit, the other columns are what it is worth. Rates between two foreign currencies come from their rates against {base}.'|ui|replace({'{base}':base}) }}</small>{% endmacro %}
 {% macro manage(row,directory) %}
-<details><summary>{{ 'Manage account'|ui }}</summary><form method="post">{{ include('csrf.html.twig') }}
+<details><summary>{{ 'Manage account'|ui }}</summary><form class="directory-entry" method="post">{{ include('csrf.html.twig') }}
 <input type="hidden" name="directory" value="{{ directory }}"><input type="hidden" name="record" value="{{ row.id }}">
 <label>{{ 'Name'|ui }}<input name="name" value="{{ row.name }}" maxlength="200" required></label>
 {% if directory!='bank' %}<label>{{ 'Details'|ui }}<textarea name="detail">{{ row.detail }}</textarea></label>{% endif %}

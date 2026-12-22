@@ -280,6 +280,13 @@ with tempfile.TemporaryDirectory() as temp:
         assert 'data-fx-review' in sale_page
         assert '/deposit?cash=2' in call("/cash-safe?action=deposit")
         assert "Fields marked with an asterisk are required." in sale_page and 'class="form-summary studio-entry-summary"' in sale_page and 'Transaction summary' in sale_page
+        assert 'form-studio.css?v=5' in sale_page and 'entry-heading-meta' in sale_page
+        assert '<label class="entry-supplier-account">' in sale_page
+        assert sale_page.index('id="entry-details"') < sale_page.index('id="entry-booking"') < sale_page.index('id="entry-supplier"')
+        receipt_page=call("/receipt")
+        assert receipt_page.index('id="entry-details"') < receipt_page.index('id="entry-amount"')
+        assert "Amount and reference" in receipt_page
+
         assert 'name="mode" value="save"' in sale_page and 'name="mode" value="preview"' in sale_page
         assert '<details class="form-section focus-disclosure optional-notes">' in sale_page
         assert 'class="entry-heading"' in sale_page and 'with-summary entry-form' in sale_page
@@ -545,6 +552,10 @@ with tempfile.TemporaryDirectory() as temp:
         # A booking with three passengers saves three sales, and one invoice PDF lists them all.
         group=call("/new",sale_form(call("/sale"),reference="PNR-3",ticket="071-601",passenger2="Second",ticket2="071-602",passenger3="Third",amount3="15"))
         assert "Saved to the ledger." in group and "Customer invoice" in group
+        assert 'studio-document-workspace' in group and 'studio-doc-side' in group
+        assert 'Whole customer account' in group and 'Outstanding on this sale' in group
+        assert 'data-copy-reference=' in group and 'Download CSV' in group
+
         assert conn.execute("SELECT count(*) FROM documents WHERE reference='PNR-3'").fetchone()==(3,)
         first=conn.execute("SELECT min(id) FROM documents WHERE reference='PNR-3'").fetchone()[0]
         with client.open(origin+f"/d/{first}?download=invoice") as pdf:

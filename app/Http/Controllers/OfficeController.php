@@ -96,6 +96,7 @@ final class OfficeController extends AbstractController
         $sale['payable']=$sale['outstanding_minor']>0 && !$sale['matched'];
         $sale['amount']=Amounts::format((int)$sale['outstanding_minor'],(int)$sale['decimals']);
         $sale['balance']=Amounts::display((int)$sale['outstanding_minor'],(int)$sale['decimals']);
+        $sale['posted_charge']=Amounts::display((int)$sale['original_minor'],(int)$sale['decimals']);
         // Customers pay on account, so the saved sale shows what the whole account owes rather than this one sale.
         $sale['owed']=(int)$this->rows('SELECT COALESCE(SUM(native_minor),0) AS n FROM entries WHERE account=?',[$sale['account']])[0]['n'];
         $sale['owed_display']=Amounts::display(abs($sale['owed']),(int)$sale['decimals']);
@@ -1050,7 +1051,8 @@ final class OfficeController extends AbstractController
                 $pdf->SetDirectionality($rtl?'rtl':'ltr');
                 $pdf->SetTitle($this->language->label('Account statement').' · '.$account['name']);
                 $pdf->setFooter($this->pageFooter());
-                $pdf->WriteHTML($this->renderView('account_statement_pdf.html.twig',compact('info','account','from','to','today','statement','profile','rtl','ageing','classificationParts')+['logo'=>$this->getParameter('kernel.project_dir').'/public/assets/midnight-travel.png']));
+                $includeAnalysis=$query->getBoolean('analysis');
+                $pdf->WriteHTML($this->renderView('account_statement_pdf.html.twig',compact('info','account','from','to','today','statement','profile','rtl','ageing','classificationParts','includeAnalysis')+['logo'=>$this->getParameter('kernel.project_dir').'/public/assets/midnight-travel.png']));
                 return new Response($pdf->Output('','S'),200,['Content-Type'=>'application/pdf','Content-Disposition'=>($query->get('preview')?'inline':'attachment').'; filename="statement-'.$from.'-'.$to.'.pdf"']);
             }
             $quickScope=$balanceList ?: (isset($scopeGroups[strtolower($account['group'] ?? '')]) ? strtolower($account['group']) : '');
@@ -1422,6 +1424,7 @@ final class OfficeController extends AbstractController
             // A refund with a penalty or agency fee shows the customer's net credit, never the fee.
             $doc['price']=$show(($doc['details']['credit'] ?? '') ?: ($doc['details']['amount'] ?? '0'),$doc['details']['source'] ?? '');
             $doc['cost']=$show(($doc['details']['cost'] ?? '') ?: '0',($doc['details']['cost_currency'] ?? '') ?: ($doc['details']['source'] ?? ''));
+            $doc['book_profit']=Amounts::display(-array_sum(array_map(fn($t)=>in_array($t['account'],['sales','service_cost','commission'],true) ? (int)$t['base'] : 0,$totals)),$prec[$info['base']]);
             $doc['profit']=Amounts::display(-array_sum(array_map(fn($t)=>in_array($t['account'],['sales','service_cost','commission'],true) ? $inView($t['currency'],(int)$t['native'],(int)$t['base']) : 0,$totals)),$prec[$view]);
         }
         if ($doc && $doc['kind']==='sale' && !$doc['voided'] && $query->get('download')==='invoice') { return $this->invoice($branch,$doc,$info,$prec,$r); }
@@ -1430,11 +1433,25 @@ final class OfficeController extends AbstractController
             if ($doc['kind']==='sale') { $sale=$this->saleBalance($branch,(int)$doc['id']); }
             if ($doc['kind']==='receipt' && $doc['related_id']) { $sale=$this->saleBalance($branch,(int)$doc['related_id']); }
         }
+        $previewImpact=null;
+        if ($preview && in_array($f['kind'] ?? '',['sale','reissue','refund'],true)) {
+            $accountImpact=[]; $profit=0;
+            foreach ($preview as $entry) {
+                if (in_array($entry['account'],['sales','service_cost','commission'],true)) { $profit-=(int)$entry['base']; }
+                $role=explode(':',$entry['account'])[0];
+                if (!in_array($role,['customer','supplier'],true)) { continue; }
+                $k=$entry['account'].'@'.$entry['currency'];
+                $accountImpact[$k]??=['role'=>$role,'name'=>$names[$entry['account']] ?? $entry['account'],'currency'=>$entry['currency'],'native'=>0];
+                $accountImpact[$k]['native']+=(int)$entry['native'];
+            }
+            foreach ($accountImpact as &$impact) { $impact['amount']=Amounts::display(abs($impact['native']),$prec[$impact['currency']]); } unset($impact);
+            $previewImpact=['accounts'=>array_values($accountImpact),'profit'=>Amounts::display($profit,$prec[$info['base']]),'loss'=>$profit<0];
+        }
         foreach ($preview ?? [] as $i=>$e) {
             $preview[$i]['native']=Amounts::display($e['native'],$prec[$e['currency']]);
             $preview[$i]['base']=Amounts::display($e['base'],$prec[$info['base']]);
         }
-        return $this->render('office.html.twig',['branch'=>$link]+compact('history','historyViews','sale','payment','section','info','metrics','dual','banks','parties','cash','fixedAssets','names','doc','lines','totals','prec','preview','f','aging','schedule','services','pending','back','duplicate')+['profile'=>$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [],
+        return $this->render('office.html.twig',['branch'=>$link]+compact('history','historyViews','sale','payment','section','info','metrics','dual','banks','parties','cash','fixedAssets','names','doc','lines','totals','prec','preview','previewImpact','f','aging','schedule','services','pending','back','duplicate')+['profile'=>$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [],
             'rateContext'=>$rateContext,'recentSales'=>$recentSales,'recentTransactions'=>$recentTransactions,'pulse'=>$pulse,'trend'=>$trend,'owe'=>$owe,'buckets'=>$buckets,'adminTypes'=>Books::ADMIN_TYPES,'truncated'=>$truncated,'expenseCategories'=>Books::EXPENSE_CATEGORIES,
             // Reissues and refunds pick from ticket sales, tagged with their customer so the list narrows to the chosen one.
             'recentDocs'=>$section==='post' ? $this->rows('SELECT id,reference,day,json_extract(details,\'$.passenger\') AS passenger,json_extract(details,\'$.ticket\') AS ticket,(SELECT substr(e.account,10) FROM entries e WHERE e.document_id=d.id AND e.account LIKE \'customer:%\' LIMIT 1) AS customer

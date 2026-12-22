@@ -340,3 +340,24 @@ same((int)$db->query("SELECT SUM(e.native_minor) FROM entries e JOIN documents d
 same($entry($post('sale',['customer'=>920,'supplier'=>921,'amount'=>'','system_price'=>'400','supplier_fee'=>'2%','service_fee'=>'10%','day'=>'2030-01-07']),'customer:920'),44880);
 same($entry($post('sale',['customer'=>920,'supplier'=>921,'amount'=>'500','system_price'=>'400','service_fee'=>'25','day'=>'2030-01-07']),'customer:920'),50000);
 echo "PASS an outside supplier's fee and our service fee build the cost and the price\n";
+
+// A USD selling quote to an SDG customer uses the agreed rate on the customer
+// ledger; USD supplier cost is never copied to the customer's statement.
+$db->exec("INSERT INTO parties VALUES (991,1,'customer','SDG quote customer','SDG',''),(992,1,'supplier','USD quote supplier','USD','')");
+$quote=form('sale',['customer'=>991,'supplier'=>992,'amount'=>'100','currency'=>'USD','cost'=>'100','cost_currency'=>'USD','override'=>'13100','reference'=>'USD-QUOTE-SDG-CUSTOMER','day'=>'2031-01-01']);
+$before=(int)$db->query('SELECT COUNT(*) FROM documents')->fetchColumn();
+$quotePreview=$book->transact($quote,true)['lines'];
+same((int)$db->query('SELECT COUNT(*) FROM documents')->fetchColumn(),$before);
+$customerPreview=array_values(array_filter($quotePreview,fn($e)=>$e['account']==='customer:991'))[0];
+$supplierPreview=array_values(array_filter($quotePreview,fn($e)=>$e['account']==='supplier:992'))[0];
+same([$customerPreview['native'],$customerPreview['currency'],$supplierPreview['native'],$supplierPreview['currency']],[131000000,'SDG',-10000,'USD']);
+$book->transact($quote);
+$sdgStatement=(new App\Accounting\AccountStatement($db))->read(1,'customer:991','SDG',2,'2031-01-01','2031-01-01');
+same($sdgStatement['debits'],'1,310,000.00');
+same($sdgStatement['closing_minor'],131000000);
+$usdStatement=(new App\Accounting\AccountStatement($db))->read(1,'supplier:992','USD',2,'2031-01-01','2031-01-01');
+same($usdStatement['credits'],'100.00');
+// An intentionally SDG-quoted sale must remain in SDG, not be multiplied a second time.
+$book->transact(form('sale',['customer'=>991,'supplier'=>992,'amount'=>'1310000','currency'=>'SDG','cost'=>'100','cost_currency'=>'USD','override'=>'13100','day'=>'2031-01-01']));
+same($balance('customer:991'),262000000);
+echo "PASS USD quote converts to SDG statement at 13,100; supplier remains USD; explicit SDG quote is not converted twice.\n";

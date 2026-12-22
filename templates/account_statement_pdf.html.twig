@@ -18,15 +18,15 @@
 <td><div class="label">{{ customer ? 'Total charges'|ui : inLabel }}</div><strong><bdi>{{ statement.debits }}</bdi></strong></td>
 <td><div class="label">{{ customer ? 'Total payments'|ui : outLabel }}</div><strong><bdi>{{ statement.credits }}</bdi></strong></td>
 </tr></table>
-{% if classificationParts %}<p class="classification-note">{{ 'Classification at'|ui }} <bdi>{{ to }}</bdi>: {% for label,amount in classificationParts %}{{ label|ui }} <bdi>{{ amount }} {{ account.currency }}</bdi>{{ not loop.last?' · ' }}{% endfor %}. {{ 'The statement shows all movements on this account.'|ui }}</p>{% endif %}
-{% if ageing %}<table class="ageing"><tr>{% for label,v in {'0–30 days':ageing[0],'31–60 days':ageing[1],'61–90 days':ageing[2],'Over 90 days':ageing[3]} %}<td{{ v matches '/[1-9]/'?' class="due"' }}><div class="label">{{ label|ui }}</div><bdi>{{ v }}</bdi></td>{% endfor %}</tr></table>{% endif %}
+{% if includeAnalysis and classificationParts %}<p class="classification-note">{{ 'Classification at'|ui }} <bdi>{{ to }}</bdi>: {% for label,amount in classificationParts %}{{ label|ui }} <bdi>{{ amount }} {{ account.currency }}</bdi>{{ not loop.last?' · ' }}{% endfor %}. {{ 'The statement shows all movements on this account.'|ui }}</p>{% endif %}
+{% if includeAnalysis and ageing %}<table class="ageing"><tr>{% for label,v in {'0–30 days':ageing[0],'31–60 days':ageing[1],'61–90 days':ageing[2],'Over 90 days':ageing[3]} %}<td{{ v matches '/[1-9]/'?' class="due"' }}><div class="label">{{ label|ui }}</div><bdi>{{ v }}</bdi></td>{% endfor %}</tr></table>{% endif %}
 <table class="lines" repeat_header="1"><thead><tr><th style="width:16%">{{ 'Date'|ui }}</th><th style="width:39%">{{ 'Details'|ui }}</th><th class="num" style="width:14%">{{ inLabel }}</th><th class="num" style="width:14%">{{ outLabel }}</th><th class="num" style="width:17%">{{ 'Balance'|ui }}</th></tr></thead><tbody>
 <tr class="opening"><td>{{ m.day(from) }}</td><td colspan="3">{{ 'Opening balance'|ui }}</td><td class="num balance">{{ s.bal(statement.opening,customer) }}</td></tr>
 {% for line in statement.lines %}<tr{{ loop.index is even ? ' class="stripe"' }}><td>{{ m.day(line.day) }}</td><td>{{ m.print_details(line) }}</td><td class="num">{{ m.amount(line.debit) }}</td><td class="num">{{ m.amount(line.credit) }}</td><td class="num balance">{{ s.bal(line.balance,customer) }}</td></tr>
 {% else %}<tr><td colspan="5">{{ 'No activity in this period.'|ui }}</td></tr>{% endfor %}
 <tr class="closing"><td>{{ m.day(to) }}</td><td>{{ 'Closing balance'|ui }}</td><td class="num"><bdi>{{ statement.debits }}</bdi></td><td class="num"><bdi>{{ statement.credits }}</bdi></td><td class="num balance">{{ s.bal(statement.closing,customer) }}</td></tr>
 </tbody></table>
-{% if account.group in ['Customer','Supplier'] %}<div class="document-note">{{ m.closing_note(account,statement) }}</div>{% endif %}
+{% if account.group=='Supplier' %}<div class="document-note">{{ m.closing_note(account,statement) }}</div>{% endif %}
 {% if customer and profile.payment|default('') %}<div class="pay"><div class="label">{{ 'Payment details'|ui }}</div>{{ profile.payment|nl2br }}</div>{% endif %}
 <div class="issued">{% if customer %}<div class="thanks">{{ 'Thank you for travelling with Midnight Travel.'|ui }}</div>{% endif %}<div class="co">{{ info.company }}</div>{% if profile.address|default('') or profile.contact|default('') %}<div>{{ [profile.address|default(''),profile.contact|default('')]|filter(v=>v)|join(' · ') }}</div>{% endif %}{{ 'Issued on'|ui }} {{ m.day(today) }}{% if profile.registration|default('') %} · {{ 'Registration / tax number'|ui }} <bdi>{{ profile.registration }}</bdi>{% endif %}</div>
 </body></html>

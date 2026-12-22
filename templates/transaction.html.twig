@@ -12,9 +12,20 @@
 <section class="card entry-review" aria-labelledby="posting-review-title">
 <div class="workspace-block-title"><span class="workspace-icon">{{ icon('check') }}</span><div><h2 id="posting-review-title">{{ (chosen)|ui }}</h2><p>{% if f.reference %}{{ f.reference }} · {% endif %}<bdi>{{ f.day }}</bdi></p></div></div>
 <p>{{ 'Check the accounts and amounts below, then confirm to save this transaction.'|ui }}</p>
+{% if previewImpact %}
+<div class="studio-review-impact" aria-label="{{ 'Statement impact'|ui }}">
+{% for impact in previewImpact.accounts %}<div class="studio-impact-card{{ impact.role=='customer'?' customer-impact' }}">
+<span>{{ (impact.role=='customer'?(impact.native<0?'Customer statement credit':'Customer statement charge'):'Supplier account movement')|ui }}</span>
+<strong><bdi>{{ impact.amount }} {{ impact.currency }}</bdi></strong><small>{{ impact.name }}{% if impact.role=='supplier' %} · {{ (impact.native<0?'Cr':'Dr')|ui }}{% endif %}</small></div>{% endfor %}
+<div class="studio-impact-card"><span>{{ 'Gross profit'|ui }} · <bdi>{{ info.base }}</bdi></span><strong class="{{ previewImpact.loss?'negative':'' }}"><bdi>{{ previewImpact.profit }} {{ info.base }}</bdi></strong><small>{{ 'Based on the posting rates'|ui }}</small></div>
+</div>
+{% if previewImpact.loss and kind=='sale' %}<p class="studio-loss-warning" role="alert">{{ icon('info') }} {{ 'This sale records a loss. Check the selling price, its currency and the exchange rate before confirming.'|ui }}</p>{% endif %}
+{% endif %}
+
 {% set hasFx=preview|filter(e=>e.currency!=info.base)|length>0 %}
 <div class="scroll"><table><tr><th>{{ 'Account'|ui }}</th><th>{{ 'Account movement'|ui }}</th><th>{{ 'Value in'|ui }} <bdi>{{ info.base }}</bdi></th>{% if hasFx %}<th>{{ 'Rate used in this review'|ui }}</th>{% endif %}</tr>{% for e in preview %}<tr><td>{{ names[e.account]|default(e.account) }}</td><td><bdi>{{ e.native }}</bdi> {{ e.currency }}</td><td><bdi>{{ e.base }}</bdi></td>{% if hasFx %}<td>{% if e.currency!=info.base %}<bdi>1 {{ info.base }} = {{ e.rate }} {{ e.currency }}</bdi>{% endif %}</td>{% endif %}</tr>{% endfor %}</table></div>
 <form class="actions review-actions" method="post">{{ include('csrf.html.twig') }}{% for k,v in f %}{% if k not in ['_token','mode'] %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+{% if previewImpact.loss|default(false) and kind=='sale' %}<label class="studio-confirm-loss"><input type="checkbox" name="confirm_loss" value="1" required> {{ 'I checked the selling amount and currency and confirm this loss.'|ui }}</label>{% endif %}
 <button name="mode" value="confirm">{{ icon('save') }}{{ 'Confirm posting'|ui }}</button> <button class="secondary" name="mode" value="edit">{{ icon('edit') }}{{ 'Edit details'|ui }}</button>{% if f.amend|default(0) or f.back|default('') %} <a href="{{ f.back|default('') ? app.request.basePath~f.back : path('office',{branch:branch,section:'d',doc:f.amend}) }}">{{ 'Cancel'|ui }}</a>{% endif %}</form>
 </section>
 {% else %}
@@ -28,15 +39,15 @@
 {% set linked=kind in ['reissue','refund','receipt','customer_refund','supplier_payment','supplier_refund','repayment','salary_payment','reverse'] %}
 {% set saleEntry=kind=='sale' %}
 {% set depositField=app.request.query.get('desk')=='safe' and kind in ['transfer','receipt','deposit'] and app.request.query.get('desk_field')==(kind=='transfer'?'destination':'cash') ? (kind=='transfer'?'destination':'cash') : '' %}
-{% set detailTitle=saleEntry?'Customer and service':(travel?'Customer and price':(kind=='reverse'?'Details':'Accounts and amount')) %}
+{% set detailTitle=saleEntry?'Customer and service':(travel?'Customer and price':(kind=='reverse'?'Details':'Accounts')) %}
 {% set cancel=f.back|default('') ? app.request.basePath~f.back : (f.amend|default(0) ? path('office',{branch:branch,section:'d',doc:f.amend}) : '') %}
 <div class="entry-heading">
-  <div class="entry-heading-title"><h2>{{ chosen|ui }}</h2></div>
-  <a class="back-link" href="{{ cancel ?: path('office',{branch:branch,section:'new'}) }}">{{ (cancel?'Back':'Choose a different task')|ui }}</a>
+  <div class="entry-heading-title"><span class="workspace-icon entry-heading-icon" aria-hidden="true">{{ icon(kind) }}</span><h2>{{ chosen|ui }}</h2></div>
+  <div class="entry-heading-meta"><a class="back-link" href="{{ cancel ?: path('office',{branch:branch,section:'new'}) }}">{{ (cancel?'Back':'Choose a different task')|ui }}</a>
+  <p class="required-hint">{{ 'Fields marked with an asterisk are required.'|ui }}</p></div>
 </div>
 <form class="card task-form with-summary entry-form" method="post">{{ include('csrf.html.twig') }}
 <div class="form-main">
-<p class="required-hint">{{ 'Fields marked with an asterisk are required.'|ui }}</p>
 {% if f.amend|default(0) %}<h2>{{ 'Amend document'|ui }} D-{{ f.amend }}</h2><input type="hidden" name="amend" value="{{ f.amend }}">{% endif %}{% if f.back|default('') %}<input type="hidden" name="back" value="{{ f.back }}">{% endif %}
 <input type="hidden" name="kind" value="{{ kind }}">{% if f.side|default('') %}<input type="hidden" name="side" value="{{ f.side }}">{% endif %}<input type="hidden" name="request_key" value="{{ f.request_key|default(key) }}">
 {% if kind=='asset_opening' %}<p>{{ 'Only enter an opening value not already recorded in the books. Do not record an existing purchase twice.'|ui }}</p>{% endif %}
@@ -46,7 +57,7 @@
 {% set dateField %}<label>{{ 'Transaction date'|ui }}<input type="date" name="day" value="{{ f.day|default(today) }}" required></label>{% endset %}
 {% set referenceField %}<label>{{ 'Reference'|ui }}<input name="reference" maxlength="160" placeholder="{{ 'Generated if blank'|ui }}" value="{{ f.reference|default('') }}"></label>{% endset %}
 {% set currencyPicker=kind not in ['reverse','balance_transfer','asset_opening','asset_depreciation'] and 'cash' not in accounts %}
-{% set amountField %}<label>{{ (kind=='sale'?'Selling price':(kind=='reissue'?'Additional selling price':(kind=='refund'?'Refund before deductions':'Amount')))|ui }}{% if 'cash' in accounts or kind=='balance_transfer' %} <bdi data-cash-currency></bdi>{% elseif kind in ['asset_opening','asset_depreciation'] %} <bdi>{{ info.base }}</bdi>{% endif %}{% if currencyPicker %}<span class="joined">{% endif %}<input name="amount" inputmode="decimal" value="{{ f.amount|default('') }}" {{ not travel and kind!='payroll'?'required' }}>{% if currencyPicker %}<select name="currency" aria-label="{{ 'Amount currency'|ui }}">{% for code,n in prec %}<option {{ f.currency|default(info.base)==code?'selected' }}>{{ code }}</option>{% endfor %}</select></span>{% endif %}<small>{{ (kind=='payroll'?'Leave blank to use the employee’s saved salary.':'')|ui }}</small></label>
+{% set amountField %}<label>{{ (kind=='sale'?'Selling price (quote currency)':(kind=='reissue'?'Additional selling price':(kind=='refund'?'Refund before deductions':'Amount')))|ui }}{% if 'cash' in accounts or kind=='balance_transfer' %} <bdi data-cash-currency></bdi>{% elseif kind in ['asset_opening','asset_depreciation'] %} <bdi>{{ info.base }}</bdi>{% endif %}{% if currencyPicker %}<span class="joined">{% endif %}<input name="amount" inputmode="decimal" placeholder="0.00" value="{{ f.amount|default('') }}" {{ not travel and kind!='payroll'?'required' }}>{% if currencyPicker %}<select name="currency" aria-label="{{ 'Amount currency'|ui }}">{% for code,n in prec %}<option {{ f.currency|default(info.base)==code?'selected' }}>{{ code }}</option>{% endfor %}</select></span>{% endif %}{% if saleEntry %}<small data-quote-hint>{{ 'Choose the currency of the quoted selling price, not the customer’s account currency.'|ui }}</small>{% endif %}{% if kind=='payroll' %}<small>{{ 'Leave blank to use the employee’s saved salary.'|ui }}</small>{% endif %}</label>
 {% endset %}
 <section id="entry-details" class="form-section entry-step" aria-labelledby="entry-details-title" tabindex="-1">
 <h2 id="entry-details-title">{{ detailTitle|ui }}</h2>
@@ -57,6 +68,10 @@
 {% if travel %}<label>{{ 'Service'|ui }}<select name="service"><option value="">{{ 'Choose service'|ui }}</option>{% if f.service|default('') and f.service not in services|map(s=>s.name) %}<option value="{{ f.service }}" selected>{{ f.service|ui }}</option>{% endif %}{% for s in services %}<option value="{{ s.name }}" {{ f.service|default('')==s.name?'selected' }}>{{ s.name|ui }}</option>{% endfor %}</select></label>
 {% endif %}
 {% if travel and not saleEntry %}{{ dateField }}{% endif %}
+{% if not travel and kind!='reverse' %}</div></div></section>
+<section id="entry-amount" class="form-section entry-step" aria-labelledby="entry-amount-title" tabindex="-1">
+<h2 id="entry-amount-title">{{ 'Amount and reference'|ui }}</h2><div class="entry-fields"><div class="grid">
+{% endif %}
 {% if kind!='reverse' %}{% if not saleEntry %}{{ amountField }}{% endif %}
 {% if kind=='refund' %}<label>{{ 'Refund or void'|ui }}<select name="void"><option value="">{{ 'Refund'|ui }}</option><option value="1" {{ f.void|default('') ? 'selected' }}>{{ 'Void (ticket cancelled)'|ui }}</option></select><small>{{ 'Leave the amount blank for the full original price. A void with a blank supplier cost also returns the full original cost.'|ui }}</small></label>
 <label>{{ 'Airline penalty'|ui }} {{ '(optional)'|ui }}<input name="penalty" inputmode="decimal" value="{{ f.penalty|default('') }}"><small>{{ 'Taken off the customer credit. The customer sees it.'|ui }}</small></label>
@@ -66,9 +81,9 @@
 {% if travel %}</div></div></section>
 {% set pricingSection %}<section id="entry-supplier" class="form-section entry-step" aria-labelledby="entry-supplier-title" tabindex="-1">
 <h2 id="entry-supplier-title">{{ (saleEntry?'Price and supplier':'Supplier')|ui }}</h2><div class="entry-fields"><div class="grid">
-{% if saleEntry %}{{ amountField }}{% endif %}
 {% set field='supplier' %}{{ include('account_field.html.twig') }}
-<label>{{ 'Supplier cost'|ui }}<span class="joined"><input name="cost" inputmode="decimal" value="{{ f.cost|default('') }}"><select name="cost_currency" aria-label="{{ 'Supplier cost currency'|ui }}">{% for code,n in prec %}<option {{ f.cost_currency|default(f.currency|default(info.base))==code?'selected' }}>{{ code }}</option>{% endfor %}</select></span><small>{{ 'Select the supplier when entering a cost.'|ui }}</small></label></div>
+{% if saleEntry %}{{ amountField }}{% endif %}
+<label>{{ 'Supplier cost'|ui }}<span class="joined"><input name="cost" inputmode="decimal" placeholder="0.00" value="{{ f.cost|default('') }}"><select name="cost_currency" aria-label="{{ 'Supplier cost currency'|ui }}">{% for code,n in prec %}<option {{ f.cost_currency|default(f.currency|default(info.base))==code?'selected' }}>{{ code }}</option>{% endfor %}</select></span><small>{{ 'Select the supplier when entering a cost.'|ui }}</small></label>{% if saleEntry %}<div class="studio-currency-guide" data-currency-guide hidden role="status"><span>{{ icon('info') }} {{ 'Customer statement currency'|ui }}: <strong data-customer-statement-currency></strong></span><p>{{ 'The selling price is converted to the customer’s account currency during review. The supplier cost stays separate.'|ui }}</p></div>{% endif %}</div>
 {% set extraFields=['reference','service_fee','system_price','supplier_fee','commission'] %}
 {% set extraOpen=false %}
 {% for name in extraFields %}{% if f[name]|default('') is not same as('') %}{% set extraOpen=true %}{% endif %}{% endfor %}
@@ -144,7 +159,16 @@
 // Default the amount currency to the chosen account's currency, so an SDG amount is not saved as USD by mistake.
 document.querySelectorAll('.task-form select[name=customer],.task-form select[name=supplier],.task-form select[name=creditor],.task-form select[name=employee]').forEach(function(select) {
     const form=select.form, target=form.elements[select.name==='supplier' && form.elements.cost_currency ? 'cost_currency' : 'currency'];
-    if (target) { select.addEventListener('change',function() { const option=select.selectedOptions[0]; if (option && option.dataset.currency) { target.value=option.dataset.currency; } }); }
+    if (target) { select.addEventListener('change',function() {
+        const option=select.selectedOptions[0]; if(!option?.dataset.currency)return;
+        // Sales choose a quote currency independently; choosing a later account never reinterprets a typed price.
+        if(form.elements.kind.value==='sale'){
+            const written=select.name==='supplier'?form.elements.cost.value:form.elements.amount.value;
+            if(!written.trim()&&!target.dataset.explicit)target.value=option.dataset.currency;
+            return;
+        }
+        target.value=option.dataset.currency;
+    }); }
 });
 (function() {
     const form=document.querySelector('.task-form'), el=form.elements, accounts=['customer','supplier','creditor','employee','cash','destination','from','to'].filter(n=>el[n]);
@@ -160,6 +184,20 @@ document.querySelectorAll('.task-form select[name=customer],.task-form select[na
         if (real.length===1) { select.value=real[0].value; }
         else if (name==='cash' && real.some(o=>o.value===remembered)) { select.value=remembered; }
     });
+    {% if saleEntry %}
+    // The supplier's quote currency is the sensible default on a NEW blank sale.
+    // Staff can explicitly quote SDG (or any currency); never swap the unit underneath a typed number.
+    if({{ (f.currency is defined)|json_encode|raw }})el.currency.dataset.explicit='1';
+    if({{ (f.cost_currency is defined)|json_encode|raw }})el.cost_currency.dataset.explicit='1';
+    el.currency.addEventListener('change',()=>el.currency.dataset.explicit='1');
+    el.cost_currency.addEventListener('change',()=>el.cost_currency.dataset.explicit='1');
+    const syncQuote=()=>{
+        const customer=currencyOf('customer'), supplier=currencyOf('supplier');
+        if(!el.amount.value.trim()&&!el.currency.dataset.explicit&&(supplier||customer))el.currency.value=supplier||customer;
+        if(!el.cost.value.trim()&&!el.cost_currency.dataset.explicit&&supplier)el.cost_currency.value=supplier;
+    };
+    el.customer.addEventListener('change',syncQuote);el.supplier.addEventListener('change',syncQuote);syncQuote();
+    {% endif %}
     // Choosing a supplier fills in its saved service fee, unless staff typed their own.
     if (el.supplier_fee) {
         const pick=function() { const o=el.supplier.selectedOptions[0], saved=(o && o.dataset.fee) || ''; if (!el.supplier_fee.value.trim() || el.supplier_fee.value===el.supplier_fee.dataset.auto) { el.supplier_fee.value=saved; el.supplier_fee.dataset.auto=saved; } };
@@ -178,6 +216,8 @@ document.querySelectorAll('.task-form select[name=customer],.task-form select[na
             feeCaption.hidden=!fee;
             feeCaption.querySelector('bdi').textContent=fee;
         }
+        const guide=form.querySelector('[data-currency-guide]');
+        if(guide){const customer=currencyOf('customer');guide.hidden=!customer;guide.querySelector('[data-customer-statement-currency]').textContent=customer||'';}
         const used=new Set(accounts.map(currencyOf).filter(Boolean));
         if (el.currency) { used.add(el.currency.value); }
         if (el.cost_currency && el.cost && el.cost.value.trim()) { used.add(el.cost_currency.value); }

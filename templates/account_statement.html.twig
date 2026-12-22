@@ -67,6 +67,7 @@
 {% set q={branch:branch,section:'statement',account:selected,from:from,to:to}|merge(listParam) %}
 <div class="actions statement-actions"><a class="button" href="{{ path('office',q|merge({download:'pdf',preview:1})) }}" target="_blank" rel="noopener">{{ icon('statement') }}{{ 'View PDF'|ui }}</a>
 <details class="focus-disclosure statement-downloads"><summary>{{ icon('download') }} {{ 'Downloads and options'|ui }}</summary><div class="actions"><a href="{{ path('office',q|merge({download:'pdf'})) }}">{{ 'Download PDF'|ui }}</a>
+{% if ageing or classificationParts %}<a href="{{ path('office',q|merge({download:'pdf',analysis:1})) }}">{{ 'Download PDF with account analysis'|ui }}</a>{% endif %}
 <a href="{{ path('office',q|merge({download:'csv'})) }}">{{ 'Download CSV'|ui }}</a>
 <button type="button" class="secondary" onclick="window.print()">{{ icon('print') }}{{ 'Print'|ui }}</button>
 {% set party=selected|split(':') %}
@@ -78,7 +79,7 @@
 {% set party=selected|split(':') %}
 {% if info.role!='viewer' and party[0] in ['customer','supplier'] %}<span class="push"></span><a class="button secondary" href="{{ path('task',{branch:branch,task:party[0]=='customer'?'receipt':'supplier-payment',(party[0]):party[1],back:here}) }}">{{ icon(party[0]=='customer'?'receipt':'supplier_payment') }}{{ (party[0]=='customer'?'Record receipt':'Pay supplier')|ui }}</a>{% endif %}
 </div>
-{# The paper on screen is the same statement as the PDF: same wording, dates, totals, ageing and payment details. #}
+{# Daily statement and default PDF show only the account's actual movements; internal analysis is optional. #}
 {% set customer=account.group=='Customer' %}{% set cashBook=account.group in ['Bank','Safe'] %}
 {% set inLabel=(cashBook?'Money in':(customer?'Charges':'Debit'))|ui %}{% set outLabel=(cashBook?'Money out':(customer?'Payments':'Credit'))|ui %}
 <article class="statement-paper">
@@ -91,21 +92,25 @@
 <div class="statement-figures statement-totals"><div><small>{{ 'Opening balance'|ui }}</small><strong>{{ _self.bal(statement.opening,customer) }} <bdi>{{ account.currency }}</bdi></strong></div>
 <div><small>{{ customer ? 'Total charges'|ui : inLabel }}</small><strong><bdi>{{ statement.debits }}</bdi></strong></div>
 <div><small>{{ customer ? 'Total payments'|ui : outLabel }}</small><strong><bdi>{{ statement.credits }}</bdi></strong></div></div>
-{% if classificationParts %}<p class="classification-note">{{ 'Classification at'|ui }} <bdi>{{ to }}</bdi>: {% for label,amount in classificationParts %}{{ label|ui }} <bdi>{{ amount }} {{ account.currency }}</bdi>{{ not loop.last?' · ' }}{% endfor %}. {{ 'The statement shows all movements on this account.'|ui }}</p>{% endif %}
-{% if ageing %}<div class="statement-ageing">{% for label,v in {'0–30 days':ageing[0],'31–60 days':ageing[1],'61–90 days':ageing[2],'Over 90 days':ageing[3]} %}<div{{ v matches '/[1-9]/' ? ' class="due"' }}><small>{{ label|ui }}</small><bdi>{{ v }}</bdi></div>{% endfor %}</div>{% endif %}
+<p class="studio-statement-currency no-print">{{ 'All amounts in'|ui }} <bdi>{{ account.currency }}</bdi></p>
 <div class="scroll"><table class="statement-table" data-statement-state="{{ [branch,selected,from,to,balanceList]|join(':') }}"><thead><tr><th>{{ 'Date'|ui }}</th><th>{{ 'Details'|ui }}</th><th class="num">{{ inLabel }}</th><th class="num">{{ outLabel }}</th><th class="num">{{ 'Balance'|ui }}</th>{% if info.role!='viewer' %}<th class="no-print"></th>{% endif %}</tr></thead><tbody>
 {% set edit=info.role!='viewer' %}
 <tr class="opening"><td>{{ m.day(from) }}</td><td colspan="3" class="label">{{ 'Opening balance'|ui }}</td><td class="num">{{ _self.bal(statement.opening,customer) }}</td>{% if edit %}<td class="no-print"></td>{% endif %}</tr></tbody>
 {# Each month is its own group under a heading row with its totals; on screen, a click on the heading folds or opens the month. #}
-{% set shown='' %}{% for line in statement.lines %}{% set month=line.day|slice(0,7) %}{% if month!=shown %}{% set t=statement.months[month] %}{% if shown %}</tbody>{% endif %}{% set shown=month %}<tbody class="month"><tr class="month-head no-print"><td><button type="button" class="month-toggle" aria-expanded="true">{{ (month~'-01')|date('M')|ui }} <bdi>{{ month|slice(0,4) }}</bdi></button></td><td class="count">{{ t.count }} {{ 'entries'|ui }}</td><td class="num" data-label="{{ inLabel }}">{{ m.amount(t.debit) }}</td><td class="num" data-label="{{ outLabel }}">{{ m.amount(t.credit) }}</td><td class="num" data-label="{{ 'Balance'|ui }}">{{ _self.bal(t.balance,customer) }}</td>{% if edit %}<td></td>{% endif %}</tr>{% endif %}
+{% set grouped=statement.months|length>1 and statement.lines|length>20 %}
+{% set shown='' %}{% for line in statement.lines %}{% set month=line.day|slice(0,7) %}{% if month!=shown %}{% set t=statement.months[month] %}{% if shown %}</tbody>{% endif %}{% set shown=month %}<tbody class="month">{% if grouped %}<tr class="month-head no-print"><td><button type="button" class="month-toggle" aria-expanded="true">{{ (month~'-01')|date('M')|ui }} <bdi>{{ month|slice(0,4) }}</bdi></button></td><td class="count">{{ t.count }} {{ 'entries'|ui }}</td><td class="num" data-label="{{ inLabel }}">{{ m.amount(t.debit) }}</td><td class="num" data-label="{{ outLabel }}">{{ m.amount(t.credit) }}</td><td class="num" data-label="{{ 'Balance'|ui }}">{{ _self.bal(t.balance,customer) }}</td>{% if edit %}<td></td>{% endif %}</tr>{% endif %}{% endif %}
 <tr data-line><td><time datetime="{{ line.day }}">{{ m.day(line.day) }}</time></td><td class="details"><div class="line">{{ m.details(line,line.doc?path('office',{branch:branch,section:'d',doc:line.doc,back:here}):null) }}</div><div class="print-only printed-line-details">{{ m.print_details(line) }}</div></td><td class="num" data-label="{{ inLabel }}">{{ m.amount(line.debit) }}</td><td class="num" data-label="{{ outLabel }}">{{ m.amount(line.credit) }}</td><td class="num" data-label="{{ 'Balance'|ui }}">{{ _self.bal(line.balance,customer) }}</td>{% if edit %}<td class="no-print">{% if line.doc %}{{ include('row_actions.html.twig',{id:line.doc}) }}{% endif %}</td>{% endif %}</tr>{% if loop.last %}</tbody>{% endif %}
 {% else %}<tbody><tr><td colspan="{{ edit?6:5 }}" class="label">{{ 'No activity in this period.'|ui }}</td></tr></tbody>{% endfor %}
 <tbody><tr id="no-match" hidden><td colspan="{{ edit?6:5 }}" class="label">{{ 'No lines match your search.'|ui }}</td></tr>
 <tr class="closing"><td>{{ m.day(to) }}</td><th>{{ 'Closing balance'|ui }}</th><td class="num" data-label="{{ inLabel }}"><bdi>{{ statement.debits }}</bdi></td><td class="num" data-label="{{ outLabel }}"><bdi>{{ statement.credits }}</bdi></td><td class="num" data-label="{{ 'Balance'|ui }}">{{ _self.bal(statement.closing,customer) }}</td>{% if edit %}<td class="no-print"></td>{% endif %}</tr></tbody></table></div>
-{% if account.group in ['Customer','Supplier'] %}<p class="balance-note">{{ m.closing_note(account,statement) }}</p>{% endif %}
+{% if account.group=='Supplier' %}<p class="balance-note">{{ m.closing_note(account,statement) }}</p>{% endif %}
 {% if customer and profile.payment|default('') %}<div class="statement-pay"><small>{{ 'Payment details'|ui }}</small>{{ profile.payment|nl2br }}</div>{% endif %}
 <footer class="print-foot">{% if customer %}<p class="thanks">{{ 'Thank you for travelling with Midnight Travel.'|ui }}</p>{% endif %}<p class="company">{{ info.company }}</p>{% if profile.address|default('') or profile.contact|default('') %}<p class="contact">{{ [profile.address|default(''),profile.contact|default('')]|filter(v=>v)|join(' · ') }}</p>{% endif %}<p class="contact">{{ 'Issued on'|ui }} {{ m.day(today) }}{% if profile.registration|default('') %} · {{ 'Registration / tax number'|ui }} {{ profile.registration }}{% endif %}</p></footer>
 </article>
+{% if classificationParts or ageing %}<details class="studio-statement-analysis no-print"><summary>{{ icon('chart') }} {{ 'Account analysis'|ui }}</summary>
+{% if classificationParts %}<p class="classification-note">{{ 'Classification at'|ui }} <bdi>{{ to }}</bdi>: {% for label,amount in classificationParts %}{{ label|ui }} <bdi>{{ amount }} {{ account.currency }}</bdi>{{ not loop.last?' · ' }}{% endfor %}. {{ 'The statement shows all movements on this account.'|ui }}</p>{% endif %}
+{% if ageing %}<div class="statement-ageing">{% for label,v in {'0–30 days':ageing[0],'31–60 days':ageing[1],'61–90 days':ageing[2],'Over 90 days':ageing[3]} %}<div{{ v matches '/[1-9]/' ? ' class="due"' }}><small>{{ label|ui }}</small><bdi>{{ v }}</bdi></div>{% endfor %}</div>{% endif %}
+</details>{% endif %}
 <script>
 (() => {
  const field=document.getElementById('line-search');
@@ -121,9 +126,9 @@
 })();
 // Past months start folded so the latest month is in view; print and search always show every line.
 document.querySelectorAll('.statement-table tbody.month').forEach((group,i,all)=>{
- const button=group.querySelector('.month-toggle');
+ const button=group.querySelector('.month-toggle');if(!button)return;
  const fold=closed=>{group.classList.toggle('folded',closed);button.setAttribute('aria-expanded',String(!closed));};
- fold(i<all.length-1);
+ fold(document.querySelectorAll('.statement-table tr[data-line]').length>50 && i<all.length-1);
  group.querySelector('.month-head').addEventListener('click',()=>fold(!group.classList.contains('folded')));
 });
 // Restore only this statement, once, in the same tab after opening an entry.
@@ -142,7 +147,7 @@ document.querySelectorAll('.statement-table tbody.month').forEach((group,i,all)=
    try{state=JSON.parse(sessionStorage.getItem(key));sessionStorage.removeItem(key);}catch(_){return;}
    if(!state || Date.now()-state.time>30*60*1000)return;
    if(field){field.value=state.term;field.dispatchEvent(new Event('input'));}
-   groups.forEach((g,i)=>{if(typeof state.folded?.[i]!=='boolean')return;g.classList.toggle('folded',state.folded[i]);g.querySelector('.month-toggle').setAttribute('aria-expanded',String(!state.folded[i]));});
+   groups.forEach((g,i)=>{if(typeof state.folded?.[i]!=='boolean'||!g.querySelector('.month-toggle'))return;g.classList.toggle('folded',state.folded[i]);g.querySelector('.month-toggle').setAttribute('aria-expanded',String(!state.folded[i]));});
    requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo(0,state.top)));
  };
  window.addEventListener('pageshow',restore);
