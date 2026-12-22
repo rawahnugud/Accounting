@@ -47,6 +47,7 @@ final class Kernel extends BaseKernel
                 'cookie_secure' => 'auto',
                 'cookie_samesite' => 'lax',
                 'cookie_httponly' => true,
+                'gc_maxlifetime' => 1800,
             ],
         ]);
         // Recompile a template when its file changes, so a git pull shows new screens without clearing the cache.
@@ -75,6 +76,8 @@ final class Kernel extends BaseKernel
         $services->set(Icons::class);
         $services->set(FormExpired::class);
         $services->set(SecurityHeaders::class);
+        $services->set(\App\Security\StaffSecurity::class);
+        $services->set(\App\Http\Controllers\SecurityController::class)->public();
         $services->set(StaffProvider::class);
         $services->set(OfficeController::class)->public();
         $services->set(Staff::class)->public();
@@ -87,6 +90,7 @@ final class Kernel extends BaseKernel
         $routes->add('daily_review','/daily-review')->controller([OfficeController::class,'dailyReview'])->methods(['GET']);
         $routes->add('overview','/overview')->controller([OfficeController::class,'overview'])->methods(['GET']);
         $routes->add('migration','/settings/import')->controller([OfficeController::class,'migration'])->methods(['GET','POST']);
+        $routes->add('security_panel','/settings/security')->controller([\App\Http\Controllers\SecurityController::class,'panel'])->methods(['GET','POST']);
         $routes->add('activity','/settings/activity')->controller([OfficeController::class,'activity'])->methods(['GET']);
         $routes->add('control','/settings')->controller([OfficeController::class,'control'])->methods(['GET','POST']);
         $routes->add('work_area','/{section}')->controller([OfficeController::class,'office'])->defaults(['branch'=>0])

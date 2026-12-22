@@ -115,12 +115,13 @@
 {{ link.setting('access','Manage staff access',navBranch) }}
 {{ link.setting('staff password','Set staff password',navBranch) }}
 </div></details>
-<details class="tabos-menu" data-section="control"{{ (route=='control' and not settingsUser) or route in ['activity','migration']?' data-current' }}>{{ link.heading('Control panel','settings') }}<div class="tabos-options">
+<details class="tabos-menu" data-section="control"{{ (route=='control' and not settingsUser) or route in ['activity','migration','security_panel']?' data-current' }}>{{ link.heading('Control panel','settings') }}<div class="tabos-options">
 <a href="{{ path('control') }}">{{ 'Administration'|ui }}</a>
 {{ link.setting('company profile','Company details',navBranch) }}
 {{ link.setting('currency','Add currency',navBranch) }}
 {{ link.setting('rate','Set exchange rate',navBranch) }}
 <a href="{{ path('activity') }}">{{ 'Activity log'|ui }}</a>
+<a href="{{ path('security_panel') }}">{{ arabic ? 'الأمان والنسخ الاحتياطي' : 'Security & backups' }}</a>
 </div></details>
 {% endif %}
 </nav>

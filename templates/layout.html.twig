@@ -71,6 +71,7 @@
 <a class="nav-entry" href="{{ path('control') }}" {% if route=='control' and app.request.query.get('category')!='Company and accounting settings' %}aria-current="page"{% endif %}>{{ icon('lock') }}<span>{{ 'Administration'|ui }}</span></a>
 <a class="nav-entry" href="{{ path('control',{category:'Company and accounting settings'}) }}" {% if route=='control' and app.request.query.get('category')=='Company and accounting settings' %}aria-current="page"{% endif %}>{{ icon('settings') }}<span>{{ 'Settings'|ui }}</span></a>
 <a class="nav-entry" href="{{ path('activity') }}" {% if route=='activity' %}aria-current="page"{% endif %}>{{ icon('check') }}<span>{{ 'Activity log'|ui }}</span></a>
+<a class="nav-entry" href="{{ path('security_panel') }}" {% if route=='security_panel' %}aria-current="page"{% endif %}>{{ icon('check') }}<span>{{ arabic ? 'الأمان والنسخ الاحتياطي' : 'Security & backups' }}</span></a>
 </div>{% endif %}
 <form class="logout" action="{{ path('logout') }}" method="post">{{ include('csrf.html.twig') }}<button>{{ 'Sign out'|ui }}</button></form>
 </div>
