@@ -1,0 +1,52 @@
+{% extends 'layout.html.twig' %}
+{% set ar=app.request.locale=='ar' %}
+{% set title=ar?'الأمان والنسخ الاحتياطي':'Security & backups' %}
+{% block content %}
+{% set token=csrf_token('security') %}
+<style>
+.safety{max-width:1080px;margin:auto;display:grid;gap:14px}
+.safety article,.safety details{background:#fff;padding:18px;border:1px solid #e8dfe2;border-radius:14px;overflow-wrap:anywhere}
+.safety h2,.safety summary{font-size:1.08rem;font-weight:700;color:#72153e;margin:0 0 10px}
+.safety .checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px}
+.safety .checks div{background:#f6f7fa;border-radius:10px;padding:12px}
+.safety .checks b{display:block;margin-top:6px;font-variant-numeric:tabular-nums}
+.safety .warn{color:#973919;background:#fff4e8!important}
+.safety .row,.safety form{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:6px 0}
+.safety .row{padding:8px 0;border-bottom:1px solid #eee;justify-content:space-between}
+.safety time{font-variant-numeric:tabular-nums}
+.safety summary{cursor:pointer}
+@media print{.safety{display:none!important}}
+</style>
+<div class="safety">
+{% if result is not null %}<p role="status">{{ result ? (ar?'تمت العملية بنجاح':'Action completed') : (ar?'تعذرت العملية. راجع الإعدادات وسجل الخادم.':'Action failed. Check your input and the server log.') }}</p>{% endif %}
+<article>
+<h2>{{ ar?'حماية البيانات':'Data protection' }}</h2>
+{% if not available or markers.failed is defined %}<p role="alert" class="warn">{{ ar?'تحقق من مجلد النسخ وآخر مهمة مجدولة':'Check the backup directory and the last scheduled job.' }}</p>{% endif %}
+<div class="checks">
+{% for label,stamp in {
+  (ar?'آخر نسخة محلية':'Latest local copy'):history|first,
+  (ar?'النسخ المجدول':'Scheduled backup'):markers.scheduled|default(0),
+  (ar?'آخر رفع خارجي':'Last external upload'):markers.uploaded|default(0),
+  (ar?'اختبار الاستعادة المحلية':'Local recovery test'):markers.tested|default(0)
+} %}
+<div class="{{ not stamp or now-stamp>(loop.index<=2 ? 2700 : 93600) ? 'warn' }}">{{ label }}
+<b dir="ltr">{{ stamp ? stamp|date('d M Y H:i','Africa/Khartoum') : (ar?'غير مؤكد':'Unverified') }}</b>
+{% if stamp and now-stamp>(loop.index<=2 ? 2700 : 93600) %}{{ ar?'متأخر':'Overdue' }}{% endif %}</div>
+{% endfor %}
+</div>
+<p>{{ ar?'بتوقيت الخرطوم. يفحص الاختبار سلامة أحدث نسخة محلية وتوازن القيود دون تعديل البيانات الحالية.':'Khartoum time. The test checks the latest local copy for database integrity and balanced entries. Live books stay unchanged.' }}</p>
+<form method="post"><input type="hidden" name="_token" value="{{ token }}">
+<button name="action" value="snapshot">{{ ar?'نسخ الآن':'Back up now' }}</button>
+<button name="action" value="test" {{ not history?'disabled' }}>{{ ar?'اختبار الاستعادة':'Test recovery' }}</button></form>
+</article>
+<article><h2>{{ ar?'الجلسات الأخرى النشطة خلال آخر ساعتين':'Other sessions active in the last two hours' }}</h2>
+{% for row in sessions %}<div class="row"><bdi>{{ row.email }}</bdi><time>{{ row.seen|date('H:i','Africa/Khartoum') }}</time>
+<form method="post"><input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="email" value="{{ row.email }}"><button name="action" value="revoke">{{ ar?'إنهاء جميع جلساته الأخرى':'Sign out all other sessions' }}</button></form></div>
+{% else %}{{ ar?'لا توجد جلسات أخرى':'No other active sessions' }}{% endfor %}</article>
+<details><summary>{{ ar?'آخر عشر نسخ':'Last ten backups' }}</summary>
+{% for name,stamp in history %}<div class="row"><bdi>{{ name }}</bdi><time>{{ stamp|date('d M Y H:i','Africa/Khartoum') }}</time></div>{% endfor %}</details>
+<details><summary>{{ ar?'سجل الأمان':'Recent security events' }}</summary>
+{% set names={'Signed in':'دخول','Signed out':'خروج','Sign-in failed':'فشل الدخول','snapshot':'نسخ','test':'اختبار','revoke':'إنهاء الجلسات',' ok':' بنجاح',' failed':' فشل'} %}
+{% for row in events %}<div class="row"><time>{{ row.at|date('d M H:i','Africa/Khartoum') }}</time><bdi>{{ row.actor }}</bdi><span>{{ ar?row.event|replace(names):row.event }} <bdi>{{ row.subject }}</bdi></span></div>{% endfor %}</details>
+</div>
+{% endblock %}
