@@ -1,0 +1,199 @@
+/* Signature concept: a precise, warm, quiet finance workspace.
+   Deliberately screen-only; accounting and document print rules do not change. */
+body.staff{
+ --canvas:#f6f4ef;--page:var(--canvas);--paper:#fff;--ink:#282624;--body:#45423f;--muted:#69645e;
+ --line:#e5dfd5;--line-2:#cfc7ba;--thead:#f3f0ea;--rose:#f8eef2;--rose-2:#e8cfdc;
+ --wine:#74183f;--deep:#4d102d;--radius:10px;--radius-sm:6px;--desk-width:82rem;
+ --shadow:0 2px 4px rgba(58,43,30,.035);--shadow-lg:0 9px 26px rgba(51,32,27,.12);
+ background:var(--canvas);color:var(--body);
+}
+.staff .tabos-masthead{background:#fff;border-block-end:1px solid #eee7dc;padding-block:.3rem;min-height:3.25rem}
+.staff .tabos-topbrand img{width:8.8rem}
+.staff .tabos-topbrand span{font-weight:600;color:#625b56}
+.staff .workspace-tools :is(.language,.theme-toggle){background:#f4f1ed;border-color:var(--line)}
+.staff #workspace{max-width:var(--desk-width);padding-inline:var(--desk-gutter)}
+.staff .page-heading{margin:.9rem 0 1rem;border:0;padding:.15rem 0 .25rem;gap:.65rem}
+.staff .page-heading h1,.staff .entry-heading-title h2{font-size:clamp(1.45rem,2vw,1.9rem);font-weight:730;line-height:1.45;letter-spacing:-.01em}
+.staff .page-heading>.workspace-icon{background:var(--paper);border:1px solid var(--line);border-radius:9px;color:var(--wine);width:2.7rem;height:2.7rem}
+.staff .page-heading .page-intro{margin:0;font-size:.88rem}
+.staff .dashboard-context,.staff .statement-screen-context{font-size:.87rem;line-height:1.6}
+.staff .dashboard-context span{background:#eee9df;color:#675445;border:1px solid #e2d9ca}
+.staff main :is(.card,.board-more,.quick-add,.account-totals,.statement-paper){border-color:var(--line);box-shadow:var(--shadow)}
+.staff main :is(button,.button){font-weight:630;min-height:2.55rem;border-radius:7px}
+.staff main :is(button.secondary,.button.secondary){background:#fff;color:var(--wine);border-color:var(--line-2)}
+.staff main :is(input,select,textarea):not([type=hidden],[type=checkbox],[type=radio]){background:#fff;color:var(--ink);border-color:var(--line-2);border-radius:7px;min-height:2.65rem;font-size:.97rem}
+.staff main :is(input,select,textarea):not([type=hidden],[type=checkbox],[type=radio]):focus{border-color:var(--wine);outline:2px solid #9a4f7560;outline-offset:1px}
+.staff main nav.tabs{border-color:var(--line);border-radius:8px;padding:.2rem}
+.staff main nav.tabs a[aria-current]{background:var(--wine);color:#fff;box-shadow:none}
+.staff main :is(.page-links,.report-tabs,.register-links)>a{border-color:var(--line-2);font-weight:570;color:var(--body);background:#fff}
+.staff main :is(.page-links,.report-tabs,.register-links)>a:hover{color:var(--wine);background:var(--rose)}
+@media(min-width:1061px){
+ .staff .tabos-nav,.staff .sidebar .tabos-nav{background:#581633;box-shadow:none;border:0;gap:.2rem;min-height:3rem;padding-block:.25rem}
+ .staff .sidebar :is(.tabos-menu>summary,.tabos-dashboard){color:#fff2f7;min-height:2.45rem;border:1px solid transparent;border-radius:6px;font-size:.9rem;font-weight:550;padding-inline:.42rem}
+ .staff .sidebar :is(.tabos-menu>summary,.tabos-dashboard) .icon{color:#f4d5e3}
+ .staff .sidebar :is(.tabos-menu[data-current]>summary,.tabos-menu[open]>summary,.tabos-dashboard[aria-current],.tabos-menu>summary:hover,.tabos-dashboard:hover){background:#fff8f5;color:#641637;border-color:#fff8f5;box-shadow:none}
+ .staff .sidebar :is(.tabos-menu[data-current]>summary,.tabos-menu[open]>summary,.tabos-dashboard[aria-current],.tabos-menu>summary:hover,.tabos-dashboard:hover) .icon{color:#74183f}
+ .staff .tabos-nav .tabos-options{background:#fff;border-color:var(--line-2);border-radius:8px;box-shadow:var(--shadow-lg)}
+}
+@media(min-width:1061px) and (max-width:1280px){.staff .sidebar :is(.tabos-menu>summary,.tabos-dashboard){font-size:.78rem;padding-inline:.28rem;gap:.25rem}}
+
+/* Daily desk: action-first and a separate operational snapshot instead of scattered KPI cards. */
+.signature-board{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:1rem;align-items:start}
+.signature-work,.signature-summary{display:grid;grid-template-columns:minmax(0,1fr);gap:.85rem;min-width:0}
+.staff .signature-work .daily-work{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:.9rem 1rem;box-shadow:var(--shadow);margin:0}
+.staff .signature-work .daily-work-head{margin:0 0 .7rem;display:block}
+.staff .signature-work .daily-work-head h2{font-size:1.15rem;font-weight:690}
+.staff .signature-work .daily-work-head p{font-size:.86rem;margin:.15rem 0 0}
+.staff .signature-work .task-links.daily{grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
+.staff .signature-work .task-links.daily>a{min-height:3.8rem;padding:.65rem .7rem;gap:.6rem;border:1px solid var(--line-2);border-radius:8px;background:#fcfbf8;box-shadow:none;font-size:1rem;position:relative}
+.staff .signature-work .task-links.daily>a>.icon{width:2.05rem;height:2.05rem;padding:.48rem;background:#f1ebe2;border:0;border-radius:7px;color:var(--wine)}
+.staff .signature-work .task-links.daily>a.daily-primary{background:var(--wine);border-color:var(--wine);color:#fff}
+.staff .signature-work .task-links.daily>a.daily-primary>.icon{background:#ffffff22;color:#fff}
+.staff .signature-work .task-links.daily>a:not(.daily-primary):hover{border-color:var(--wine);background:var(--rose)}
+.staff .signature-work .daily-more{margin:.6rem 0 0}
+.staff .signature-work .daily-more>summary{font-size:.9rem}
+.staff .signature-summary .dashboard-totals{display:block;background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);margin:0;overflow:hidden}
+.staff .signature-summary .dashboard-totals header,.staff .signature-balances header{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.8rem .85rem .65rem;border-block-end:1px solid var(--line)}
+.staff .signature-summary .dashboard-totals header h2,.staff .signature-balances header h2{font-size:1.08rem;font-weight:680;margin:0;line-height:1.5}
+.staff .signature-summary .dashboard-totals header>bdi{font-size:.78rem;color:#7c6757;background:#f4efe6;padding:.1rem .4rem;border-radius:4px}
+.staff .signature-summary .dashboard-totals a{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;gap:.12rem .55rem;padding:.64rem .85rem;margin:0;border:0;border-radius:0;border-block-end:1px solid var(--line);box-shadow:none;background:#fff}
+.staff .signature-summary .dashboard-totals a:last-child{border:0}
+.staff .signature-summary .dashboard-totals a:first-of-type{background:#fbf8f3}
+.staff .signature-summary .dashboard-totals a:hover{background:var(--rose)}
+.staff .signature-summary .dashboard-totals .metric-icon{width:2.25rem;height:2.25rem;background:#f3ece4;color:var(--wine);border-radius:9px}
+.staff .signature-summary .dashboard-totals .metric-label{font-size:.85rem}
+.staff .signature-summary .dashboard-totals strong{font-size:1.46rem;line-height:1.4;letter-spacing:-.025em;color:#292624;font-weight:690}
+.staff .signature-summary .dashboard-totals strong small{font-size:.78rem;color:#74685c;letter-spacing:0}
+.staff .signature-balances{border:1px solid var(--line);background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);margin:0;padding:0;min-width:0}
+.staff .signature-balances header>a{color:var(--wine);font-size:.79rem;white-space:normal;text-align:end}
+.staff .signature-balances .tiles{display:grid;grid-template-columns:minmax(0,1fr);gap:0;margin:0;padding:0}
+.staff .signature-balances .tiles>a{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:.45rem;row-gap:0;padding:.6rem .85rem;border:0;border-block-end:1px solid var(--line);border-radius:0;background:#fff;min-width:0;text-decoration:none;box-shadow:none}
+.staff .signature-balances .tiles>a:last-child{border:0}
+.staff .signature-balances .tiles>a:hover{background:var(--rose)}
+.staff .signature-balances .bank-name{display:flex;align-items:center;gap:.45rem;font-size:.88rem;color:var(--ink);min-width:0}
+.staff .signature-balances .bank-name>.icon{width:1.05rem;height:1.05rem;color:var(--wine);flex:none}
+.staff .signature-balances .bank-name>span{min-width:0;overflow-wrap:anywhere}
+.staff .signature-balances .tiles strong{font-size:.98rem;color:var(--ink);font-weight:620;text-align:end;white-space:normal;overflow-wrap:anywhere}
+.staff .signature-balances .tiles small{grid-column:2;text-align:end;font-size:.73rem;color:var(--muted)}
+.staff .signature-work .recent-sales{margin:0;border:1px solid var(--line);background:#fff;border-radius:var(--radius)}
+.staff .signature-work .recent-sales>summary{min-height:2.9rem;padding:.65rem .9rem;color:var(--ink);font-size:1.04rem}
+.staff .signature-work .recent-sales>.recent-register{margin:.35rem .85rem;display:flex;justify-content:flex-end}
+.staff .signature-work .recent-sales>.recent-register a{border:0;padding:.1rem .3rem;min-height:1.5rem;color:var(--wine);font-size:.87rem}
+.staff .signature-work .recent-sales>.scroll{margin:.25rem .8rem .75rem}
+.staff .signature-work .recent-sales .scroll table:not(.stack) :is(th,td){font-size:.82rem;padding:.48rem .4rem}
+.staff .signature-work .recent-sales table .row-actions{gap:.2rem}
+.staff .signature-extra{margin:.85rem 0}
+.staff .signature-extra .board-more{border-color:var(--line);box-shadow:var(--shadow)}
+
+/* One entry sheet, with short section titles beside fields on wide screens. */
+.staff #workspace:has(.entry-form,.entry-review,.linked-payment-form){max-width:69rem}
+.staff .entry-heading{margin:.85rem 0 .7rem}
+.staff .entry-heading-title h2{font-size:1.7rem}
+.staff main .entry-form.with-summary{border:1px solid var(--line-2);border-radius:12px;background:#fff;overflow:clip;box-shadow:0 4px 13px rgba(52,39,28,.045)}
+.staff .entry-form .form-main{padding:.7rem 1.2rem}
+.staff .entry-form .form-main .required-hint{color:var(--muted);font-size:.8rem;padding-inline:.2rem;margin:.1rem 0 .4rem}
+.staff .entry-form .form-section.entry-step{padding:.8rem 0;border-block-end:0;border-block-start:1px solid var(--line);display:grid;grid-template-columns:minmax(0,9.4rem) minmax(0,1fr);column-gap:1rem;align-items:start}
+.staff .entry-form .form-section.entry-step:first-of-type{padding-block-start:.7rem;border-block-start:0}
+.staff .entry-form .entry-step>h2{display:flex;flex-direction:column;align-items:flex-start;gap:.4rem;padding:.05rem 0 0;margin:0;font-size:1rem;line-height:1.5;color:var(--ink);font-weight:690}
+.staff .entry-form .entry-step>h2::before{background:#f1e9df;color:#805b40;border:1px solid #e8dbcb;font-size:.74rem;border-radius:5px;width:2rem;height:1.65rem}
+.staff .entry-form .entry-fields{min-width:0}
+.staff .entry-form .entry-fields .grid{gap:.5rem .65rem}
+.staff .entry-form .entry-fields label{font-size:.93rem;font-weight:570;color:#393631;line-height:1.5}
+.staff .entry-form .entry-fields :is(input,select,textarea):not([type=hidden],[type=checkbox],[type=radio]){border-color:var(--line-2);background:#fdfcf9;border-radius:6px;font-size:.97rem;min-height:2.65rem}
+.staff .entry-form .entry-fields .joined{border-radius:6px;background:#fdfcf9;border-color:var(--line-2)}
+.staff .entry-form .entry-fields .joined>select{background:#f2ece3;border-color:var(--line-2);border-radius:0}
+.staff .entry-form .entry-fields .joined>input{border:0;border-radius:0}
+.staff .entry-form .entry-options summary,.staff .entry-form .optional-notes>summary{color:var(--wine);font-size:.86rem}
+.staff .entry-form .form-summary{background:#fbf8f2;border-block-start:1px solid var(--line-2);padding:.65rem 1.2rem;border-radius:0;box-shadow:0 -4px 12px rgba(60,43,30,.035)}
+.staff .entry-form .form-summary .actions button:not(.secondary){background:var(--wine);color:#fff;border-color:var(--wine)}
+.staff .entry-form .form-summary .actions button.secondary{background:#fff;color:var(--wine);border-color:var(--line-2)}
+.staff .entry-form .form-summary .actions button{min-height:2.7rem;padding:.42rem .9rem}
+
+/* Classification directory reads as one register, with crisp divisible rows. */
+.staff .account-navigation{border:1px solid var(--line-2);background:#fff;border-radius:9px}
+.staff .account-navigation nav.tabs a[aria-current]{background:var(--wine);color:#fff}
+.staff .account-directory{gap:.6rem}
+.staff .account-directory>h2{font-size:1.15rem;color:var(--ink);margin:.2rem 0}
+.staff .account-directory .work-directory{border:1px solid var(--line-2);border-radius:9px}
+.staff .directory-header{background:#f0eae0;color:var(--ink);border-block-end:1px solid var(--line-2);padding:.66rem .8rem}
+.staff .directory-header h2{font-size:1.08rem;line-height:1.4}
+.staff .record-count{background:#fff;color:#775a49;border:1px solid var(--line-2)}
+.staff .account-directory .work-account{min-height:2.85rem;color:var(--ink);font-size:.97rem;border-color:var(--line);padding:.5rem .8rem}
+.staff .account-directory .work-account:nth-of-type(even){background:#fcfbf8}
+.staff .account-directory .work-account:hover{color:var(--wine);background:var(--rose)}
+.staff .account-directory .account-amount{font-weight:650;color:#49423b}
+.staff .account-related{background:#fdfbf6;border-color:var(--line-2)}
+.staff main :is(.workspace-filter,.report-form,.statement-tools){border-color:var(--line-2);padding:.7rem .85rem}
+.staff main .report-total-band>div{border-color:var(--line-2);border-radius:8px}
+.staff main .scroll table:not(.stack) tr>th{background:#f2ede4;color:var(--ink)}
+.staff main .scroll table:not(.stack) .classification-heading>th{background:#eee7da;color:#58442f}
+.staff main .scroll table:not(.stack) .closing>*{background:#f7ecef;color:var(--wine)}
+.staff main .scroll table:not(.stack) tbody tr.journal-doc>*{background:#f2ede4;color:var(--ink)}
+.staff main .statement-paper .statement-figures .closing-figure{border-color:#d8abbd;background:#f8edf2}
+.staff main .statement-paper .statement-figures>div:not(.closing-figure){background:#faf8f4;border-color:var(--line)}
+.staff main .settings-grid>details,.staff main .cash-source,.staff main .task-links>a:not(.daily-primary){border-color:var(--line-2)}
+@media(max-width:1050px){
+ .signature-board{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:.65rem}
+ .staff .signature-work .recent-sales .scroll{overflow:auto}
+ .staff .signature-work .recent-sales table:not(.stack){min-width:38rem}
+}
+@media(max-width:820px){
+ .signature-board{grid-template-columns:minmax(0,1fr)}
+ .signature-work{display:contents}
+ .signature-summary{display:contents}
+ .signature-board>.signature-work>.daily-work{order:0}
+ .signature-board>.signature-summary>.dashboard-totals{order:1}
+ .signature-board>.signature-summary>.signature-balances{order:2}
+ .signature-board>.signature-work>.recent-sales{order:3}
+ .staff .signature-summary .dashboard-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .staff .signature-summary .dashboard-totals header{grid-column:1/-1}
+ .staff .signature-summary .dashboard-totals a{border-block-end:0;border-inline-end:1px solid var(--line);display:block}
+ .staff .signature-summary .dashboard-totals a:last-child{border:0}
+ .staff .signature-summary .dashboard-totals .metric-icon{display:none}
+ .staff .signature-balances .tiles>a{grid-template-columns:minmax(0,1fr) auto}
+ .staff .entry-form .form-section.entry-step{display:block}
+ .staff .entry-form .entry-step>h2{flex-direction:row;align-items:center;margin:0 0 .45rem;gap:.45rem}
+}
+@media(max-width:650px){
+ .staff .tabos-masthead{min-height:2.8rem}
+ .staff .tabos-topbrand img{width:5.9rem}
+ .staff .compact-nav{background:#fff;border-block-start:1px solid var(--line)}
+ .staff .page-heading{margin:.6rem 0 .7rem}
+ .staff .page-heading>.workspace-icon{width:2.2rem;height:2.2rem}
+ .staff .signature-work .daily-work{padding:.7rem .7rem}
+ .staff .signature-work .task-links.daily>a{font-size:.91rem;min-height:3.4rem;gap:.4rem;padding:.45rem .5rem}
+ .staff .signature-work .task-links.daily>a>.icon{width:1.7rem;height:1.7rem;padding:.35rem}
+ .staff .signature-summary .dashboard-totals a{padding:.55rem .4rem}
+ .staff .signature-summary .dashboard-totals strong{font-size:1.05rem;letter-spacing:0}
+ .staff .signature-summary .dashboard-totals strong small{display:block;margin:0;font-size:.71rem}
+ .staff .signature-summary .dashboard-totals .metric-label{font-size:.76rem}
+ .staff .signature-balances header h2{font-size:.99rem}
+ .staff .signature-balances .tiles>a{padding:.5rem .7rem}
+ .staff .entry-form .form-main{padding:.45rem .7rem}
+ .staff .entry-form .form-summary{position:fixed;inset:auto 0 0;border-radius:0;padding:.45rem .65rem calc(.45rem + env(safe-area-inset-bottom));background:#fff}
+ .staff main .entry-form.with-summary{overflow:visible}
+ .staff .entry-form .form-summary .actions button{font-size:.85rem;padding:.45rem .55rem}
+ .staff .entry-form .entry-fields :is(input,select,textarea):not([type=hidden],[type=checkbox],[type=radio]){font-size:16px;min-height:43px}
+}
+.staff .signature-balances{overflow:hidden}
+.staff .signature-work .recent-sales[open]>summary{background:#f9f6f0;border-style:solid;border-color:var(--line)}
+.staff .signature-work .recent-sales .scroll table:not(.stack) thead th{border-block-end:1px solid var(--line-2)}
+.staff .signature-work .recent-sales .scroll table:not(.stack) tbody td{border-block-end:1px solid var(--line)}
+.staff .signature-work .recent-sales .scroll table:not(.stack) tbody tr:last-child td{border-block-end:0}
+/* The existing theme toggle is meaningful: the light edition is the default, wine navigation is optional. */
+@media(min-width:1061px){
+ html[data-theme=light] .staff .sidebar .tabos-nav{background:#fff;border-block-start:1px solid var(--line);border-block-end:1px solid var(--line)}
+ html[data-theme=light] .staff .sidebar :is(.tabos-menu>summary,.tabos-dashboard){color:#514943}
+ html[data-theme=light] .staff .sidebar :is(.tabos-menu>summary,.tabos-dashboard) .icon{color:#825b69}
+ html[data-theme=light] .staff .sidebar :is(.tabos-menu[data-current]>summary,.tabos-menu[open]>summary,.tabos-dashboard[aria-current],.tabos-menu>summary:hover,.tabos-dashboard:hover){background:#f8eaf0;color:var(--wine);border-color:#e7cad8;box-shadow:inset 0 -2px var(--wine)}
+ html[data-theme=light] .staff .sidebar :is(.tabos-menu[data-current]>summary,.tabos-menu[open]>summary,.tabos-dashboard[aria-current]) .icon{color:var(--wine)}
+}
+@media(max-width:1060px){
+ html:not([data-theme=light]) .staff .compact-nav{background:#581633}
+}
+.staff .signature-work .recent-sales .scroll table.signature-recent-table:not(.stack) :is(th,td){font-size:.9rem;padding:.46rem .6rem;line-height:1.4}
+.signature-document{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;min-width:0}
+.signature-recent-table td>small{display:block;color:var(--muted);font-size:.76rem;margin:.16rem 0 0}
+.signature-recent-table .signature-profit{font-weight:650;color:var(--ink)}
+.staff .signature-balances .tiles>.signature-more-balances{color:var(--wine);font-size:.85rem}
+@media(max-width:1050px){.staff .signature-work .recent-sales table.signature-recent-table:not(.stack){min-width:0}}
