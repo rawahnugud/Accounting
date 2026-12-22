@@ -1110,5 +1110,16 @@
   "Could not copy the document number": "تعذر نسخ رقم المستند",
   "Find in this section": "بحث في هذا القسم",
   "Reversal": "قيد عكسي",
-  "This is a read-only book-balance check, not a completed reconciliation. Compare the closing figures with the actual cash count and bank statements. Currency totals are never added together. Opening entries and transfers can contribute to money in and out; sales or profit must be read from their own reports.": "هذه مراجعة للأرصدة الدفترية للقراءة فقط وليست تسوية مكتملة. قارن الأرصدة الختامية بالجرد الفعلي وكشوف البنوك. لا تجمع إجماليات العملات المختلفة. قد تشمل المقبوضات والمدفوعات القيود الافتتاحية والتحويلات؛ راجع تقارير المبيعات والأرباح منفصلة."
+  "This is a read-only book-balance check, not a completed reconciliation. Compare the closing figures with the actual cash count and bank statements. Currency totals are never added together. Opening entries and transfers can contribute to money in and out; sales or profit must be read from their own reports.": "هذه مراجعة للأرصدة الدفترية للقراءة فقط وليست تسوية مكتملة. قارن الأرصدة الختامية بالجرد الفعلي وكشوف البنوك. لا تجمع إجماليات العملات المختلفة. قد تشمل المقبوضات والمدفوعات القيود الافتتاحية والتحويلات؛ راجع تقارير المبيعات والأرباح منفصلة.",
+  "Journal": "اليومية",
+  "Cash and bank book balances": "الأرصدة الدفترية للبنوك والخزائن",
+  "Book total in": "الإجمالي الدفتري بـ",
+  "Cash in original currencies": "النقدية بالعملات الأصلية",
+  "Currency basis": "أساس احتساب العملات",
+  "Amounts in the selected currency stay unchanged. Other balances use their booked reporting value converted at the displayed rate.": "تبقى مبالغ العملة المختارة كما هي. تُحوّل الأرصدة الأخرى من قيمتها الدفترية بعملة التقارير بالسعر المعروض.",
+  "Later-dated rate used": "تم استخدام سعر بتاريخ لاحق",
+  "Book equivalent": "المعادل الدفتري",
+  "Choose the source first, then the receiving safe.": "حدد المصدر أولاً، ثم الخزينة المستلمة.",
+  "Book balance": "الرصيد الدفتري",
+  "Manage company details, currency rates and staff access.": "إدارة بيانات الشركة وأسعار الصرف وصلاحيات الموظفين."
 }

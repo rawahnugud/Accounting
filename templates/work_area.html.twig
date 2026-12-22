@@ -100,8 +100,8 @@
 {% if safe and active=='deposit' %}
 {% set sourceActions={'receipt':['Customer payment','receipt','cash',cashParams],'transfer':['Transfer from a bank or another safe','transfer','destination',toParams]} %}
 {% if info.role=='admin' %}{% set sourceActions=sourceActions|merge({owner:['Owner contribution','deposit','cash',cashParams]}) %}{% endif %}
-<section id="add-cash" class="cash-intake" aria-labelledby="cash-intake-heading">
-<h2 id="cash-intake-heading">{{ 'Where did the cash come from?'|ui }}</h2>
+<section id="add-cash" class="cash-intake studio-cash-intake" aria-labelledby="cash-intake-heading">
+<header class="studio-area-head"><span class="workspace-icon">{{ icon('receipt') }}</span><div><h2 id="cash-intake-heading">{{ 'Where did the cash come from?'|ui }}</h2><p>{{ 'Choose the source first, then the receiving safe.'|ui }}</p></div></header>
 <div class="cash-sources">
 {% for key, action in sourceActions %}
 <details name="cash-source" class="cash-source"><summary>{{ icon(action[1]) }} {{ action[0]|ui }}</summary>
@@ -115,9 +115,9 @@
 {% endfor %}
 </div></section>
 {% else %}
-<div class="work-list">
+<div class="work-list studio-cash-list">
 {% for a in directory %}
-<section class="card work-directory"><div class="work-card-head"><span class="workspace-icon">{{ icon(safe?'payroll':'cash') }}</span><h2>{{ a.name }}</h2><bdi class="work-currency">{{ a.currency }}</bdi></div>
+<section class="card work-directory"><div class="work-card-head"><span class="workspace-icon">{{ icon(safe?'payroll':'cash') }}</span><h2>{{ a.name }}</h2><bdi class="work-currency">{{ a.currency }}</bdi></div><div class="studio-account-balance"><span>{{ 'Book balance'|ui }}<small><bdi>{{ a.balance_day }}</bdi></small></span><strong class="{{ a.negative?'negative' }}"><bdi>{{ a.balance }} {{ a.currency }}</bdi></strong></div>
 {% if active in ['all','statement'] %}<a class="work-statement" href="{{ path('office',{branch:branch,section:'statement',account:'cash:'~a.id,list:desk}) }}">{{ icon('statement') }} {{ 'Account statement'|ui }}</a>{% endif %}
 {% if info.role!='viewer' and active in ['all','deposit'] %}
 <details{{ active=='deposit'?' open' }}><summary>{{ operations.deposit|ui }}</summary>
