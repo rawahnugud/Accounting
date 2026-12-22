@@ -224,7 +224,12 @@ with tempfile.TemporaryDirectory() as temp:
         for category, label in [("Company and accounting settings","Who saved, edited, deleted"),("Staff and permissions","Leave register")]:
             assert label in call("/settings?"+parse.urlencode({"category":category}))
         dashboard = call("/")
-        assert "Recent sales" in dashboard and "Journal entries" not in dashboard and "board-more" in dashboard
+        assert "Recent sales" in dashboard and "Recent transactions" in dashboard and "Journal entries" not in dashboard and "board-more" in dashboard
+        assert "executive-register" in dashboard and "executive-metrics" in dashboard and "list=cash" in dashboard
+        cash_list=call("/statement?list=cash")
+        cash_options=cash_list.split('id="statement-account"',1)[1].split("</select>",1)[0]
+        assert 'value="cash:' in cash_options and 'value="customer:' not in cash_options and 'value="supplier:' not in cash_options
+        assert 'name="quick_scope" value="cash"' in cash_list
         menu = call("/new")
         daily = menu.split('<div class="task-links daily">',1)[1].split("</div>",1)[0]
         assert daily.count("<a ") == 5 and 'href="/sale"' in daily and 'href="/transfer"' in daily and 'href="/balance-transfer"' in daily
