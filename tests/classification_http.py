@@ -1,5 +1,6 @@
 """Exercise the classification with an administrator, a staff member, and a sample database."""
 import http.cookiejar
+import json
 import os
 import re
 import secrets
@@ -101,8 +102,31 @@ with tempfile.TemporaryDirectory() as tmp:
             assert "الخصوم المتداولة" in ar and "مرتبات وأجور مستحقة" in ar
             ar=call("/reports?focus=sheet&to="+today)
             assert "إجمالي الأصول غير المتداولة" in ar and "مرتبات وأجور مستحقة" in ar
+            # Workspace search is branch-scoped, read-only and uses the saved document links.
+            page=call("/dashboard?lang=en")
+            assert 'id="workspace-command"' in page and 'data-workspace-command' in page
+            token=field(page,"_token")
+            results=json.loads(call("/workspace/search",dict(_token=token,q="Test Creditor")))["items"]
+            assert any(r["url"]=="/statement?account=creditor%3A1" or "account=creditor:1" in r["url"] for r in results),results
+            docs=json.loads(call("/workspace/search",dict(_token=token,q="loan")))["items"]
+            assert any(r["group"]=="documents" and r["url"].startswith("/d/") for r in docs),docs
+            call("/workspace/search",dict(_token="invalid",q="loan"),419)
+            assert 'data-copy-reference="D-1"' in call("/d/1")
+            daily=call("/daily-review?day=2026-01-05")
+            assert "Daily review" in daily and "2,400.00" in daily and "3,000.00" in daily and "600.00" in daily
+            assert "Unbalanced journal documents" in daily and "read-only book-balance check" in daily
+            call("/daily-review?day=bad-date",status=422)
+            conn.execute("INSERT INTO parties(branch_id,kind,name,currency) VALUES(2,'customer','Other confidential account','USD')")
+            conn.commit()
+            assert json.loads(call("/workspace/search",dict(_token=token,q="Other confidential")))["items"]==[]
+            assert json.loads(call("/workspace/search?branch=2",dict(_token=token,q="Other confidential")))["items"]
             staff=login("cashier")
-            assert "Test Creditor" in call("/accounts?category=Non-current%20liabilities&lang=en")
+            page=call("/accounts?category=Non-current%20liabilities&lang=en")
+            assert "Test Creditor" in page
+            token=field(page,"_token")
+            call("/workspace/search?branch=2",dict(_token=token,q="Other confidential"),404)
+            call("/daily-review?branch=2",status=404)
+            assert "Daily review" in call("/daily-review?day=2026-01-05")
             call("/asset-purchase",status=403)
             call("/settings?setup=account%20maturity",status=403)
             conn.commit()

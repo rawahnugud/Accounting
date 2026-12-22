@@ -128,7 +128,8 @@
 </details>
 {% endif %}
 </div>
-<aside class="form-summary">
+<aside class="form-summary" data-entry-actions>
+<small class="entry-keyboard-hint"><kbd>Ctrl</kbd> + <kbd>↵</kbd> {{ 'Review amounts'|ui }}</small>
 {% if depositField %}<p class="entry-cash-target" data-entry-destination="{{ depositField }}" hidden>{{ 'Receiving safe'|ui }}: <bdi></bdi></p>{% endif %}
 {% if saleEntry %}<p class="entry-fx-message" data-fx-review hidden>{{ 'Review the exchange rate and converted amounts before posting.'|ui }}</p>{% endif %}
 

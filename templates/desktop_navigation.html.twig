@@ -19,8 +19,9 @@
 {% if hasWorkspace %}
 <a class="tabos-dashboard" href="{{ path('office',{branch:navBranch,section:'dashboard'}) }}" {% if routeSection=='dashboard' %}aria-current="page"{% endif %}>{{ icon('home') }}<span>{{ 'Dashboard'|ui }}</span></a>
 {% set canPost=(info.role ?? 'admin')!='viewer' %}
-<details class="tabos-menu" data-section="reports"{{ routeSection=='statements'?' data-current' }}>{{ link.heading('Management reports','chart') }}<div class="tabos-options">
+<details class="tabos-menu" data-section="reports"{{ (routeSection=='statements' or route=='daily_review')?' data-current' }}>{{ link.heading('Management reports','chart') }}<div class="tabos-options">
 {{ link.office('dashboard','Supervisor dashboard',navBranch) }}
+<a href="{{ path('daily_review',{branch:navBranch}) }}">{{ 'Daily review'|ui }}</a>
 <details class="tabos-sub"><summary>{{ 'Account balances'|ui }}</summary><div class="tabos-options">
 {{ link.office('statement','Customer balances',navBranch,'',{list:'customer'}) }}
 {{ link.office('statement','Supplier balances',navBranch,'',{list:'supplier'}) }}

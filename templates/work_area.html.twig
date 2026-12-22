@@ -46,6 +46,7 @@
 
 {% endif %}
 {% if category=='Expenses' %}<p>{{ 'Salaries and wages are expenses when earned, with unpaid amounts recorded under current liabilities.'|ui }} <a href="{{ path('work_area',{branch:branch,section:'accounts',category:'Current liabilities'}) }}">{{ 'Payroll payable'|ui }}</a> · <a href="{{ path('office',{branch:branch,section:'statement',list:'expenses',account:'salary_expense'}) }}">{{ 'Payroll expense'|ui }}</a></p>{% endif %}
+{% if directory|length>=6 %}<label class="directory-search no-print">{{ icon('search') }}<input type="search" id="directory-query" placeholder="{{ 'Find in this section'|ui }}" aria-label="{{ 'Find in this section'|ui }}" autocomplete="off"><span class="directory-count" role="status"></span></label>{% endif %}
 <div id="chart-of-accounts" class="account-directory{{ subgroups|length>1?' account-directory-split' }}">
 {% if subgroups and category in ['Assets','Liabilities'] %}<h2>{{ category|ui }}</h2>{% endif %}
 {% for group,items in subgroups?:{(category):directory} %}

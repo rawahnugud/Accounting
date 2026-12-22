@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Accounting\Amounts;
 use App\Accounting\Classification;
+use App\Accounting\WorkspaceReadModel;
 use App\Accounting\Corrections;
 use App\Accounting\AccountStatement;
 use App\Language;
@@ -15,6 +16,7 @@ use PDO;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\Uid\Uuid;
 
@@ -629,6 +631,61 @@ final class OfficeController extends AbstractController
         unset($f['password'],$f['_token'],$f['action']);
         return json_encode($f,JSON_THROW_ON_ERROR);
     }
+    /** Same workspace access predicate as office(), including viewers. */
+    private function permittedWorkspace(Request $r): array
+    {
+        $u=$this->identity(); $home=$this->homeBranch($u);
+        $branch=$r->query->getInt('branch') ?: $home;
+        $info=$this->rows("SELECT b.name,c.reporting_currency AS base,c.name AS company,
+            CASE WHEN CAST(? AS INTEGER)=1 THEN 'admin' ELSE s.role END AS role FROM branches b JOIN companies c ON c.id=b.company_id
+            LEFT JOIN branch_staff s ON s.branch_id=b.id AND s.user_id=? WHERE b.id=? AND (CAST(? AS INTEGER)=1 OR s.user_id IS NOT NULL)",
+            [(int)$u['is_admin'],$u['id'],$branch,(int)$u['is_admin']])[0] ?? throw $this->createNotFoundException();
+        $info['workspace_id']=$branch; $info['view']=$info['base'];
+        return [$branch,$branch===$home?0:$branch,$info];
+    }
+
+    public function workspaceSearch(Request $r): Response
+    {
+        if (!$this->isCsrfTokenValid('staff',$r->request->get('_token'))) {
+            return new JsonResponse(['error'=>'Form expired.'],419,['Cache-Control'=>'private, no-store']);
+        }
+        [$branch,$link,$info]=$this->permittedWorkspace($r);
+        $query=trim((string)$r->request->get('q',''));
+        $results=(new WorkspaceReadModel($this->db))->search($branch,$query);
+        $tr=[$this->language,'label']; $items=[];
+        foreach ($results['accounts'] as $row) {
+            $items[]=['group'=>'accounts','title'=>$row['name'],'detail'=>$tr(ucfirst($row['kind'])).' · '.$row['currency'],
+                'url'=>$this->generateUrl('office',['branch'=>$link,'section'=>'statement','account'=>$row['account']])];
+        }
+        foreach ($results['documents'] as $row) {
+            $label=$row['label'] ?: 'D-'.$row['id'];
+            $detail=$tr(Books::TYPES[$row['kind']] ?? ucfirst(str_replace('_',' ',$row['kind']))).' · '.$row['day'];
+            if ($row['voided']) { $detail.=' · '.$tr('Deleted'); }
+            elseif ($row['reversal_of']) { $detail.=' · '.$tr('Reversal'); }
+            $items[]=['group'=>'documents','title'=>$label.($row['reference']?' · '.$row['reference']:''),'detail'=>$detail,
+                'url'=>$this->generateUrl('office',['branch'=>$link,'section'=>'d','doc'=>$row['id']])];
+        }
+        return new JsonResponse(['items'=>$items],200,['Cache-Control'=>'private, no-store']);
+    }
+
+    public function dailyReview(Request $r): Response
+    {
+        [$branch,$link,$info]=$this->permittedWorkspace($r);
+        $today=date('Y-m-d');
+        try {
+            $day=Books::date($r->query->get('day') ?: $today);
+            if ($day>$today) { throw new DomainException('Choose today or an earlier date.'); }
+        } catch (DomainException $e) { throw new HttpException(422,$e->getMessage()); }
+        $review=(new WorkspaceReadModel($this->db))->daily($branch,$day);
+        foreach ($review['cash'] as &$row) {
+            foreach (['opening','incoming','outgoing','closing'] as $key) { $row[$key]=Amounts::display($row[$key],(int)$row['decimals']); }
+        } unset($row);
+        foreach ($review['byCurrency'] as &$row) {
+            foreach (['opening','incoming','outgoing','closing'] as $key) { $row[$key]=Amounts::display($row[$key],$row['decimals']); }
+        } unset($row);
+        return $this->render('daily_review.html.twig',['branch'=>$link]+compact('info','day','today','review'));
+    }
+
     public function office(int $branch,string $section,Request $r): Response
     {
         $u=$this->identity();

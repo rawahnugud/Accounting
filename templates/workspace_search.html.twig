@@ -1,0 +1,29 @@
+{# Native keyboard-friendly dialog. Static navigation works even if the query endpoint is unavailable. #}
+<dialog id="workspace-command" class="workspace-command" aria-labelledby="workspace-command-title"
+        data-result-url="{{ path('workspace_search',{branch:navBranch}) }}"
+        data-account-label="{{ 'Accounts'|ui }}" data-document-label="{{ 'Documents'|ui }}"
+        data-searching="{{ 'Searching…'|ui }}" data-no-results="{{ 'No matching accounts or documents.'|ui }}"
+        data-error="{{ 'Account search is temporarily unavailable. Navigation shortcuts still work.'|ui }}">
+    <div class="command-head"><div><h2 id="workspace-command-title">{{ 'Find anything'|ui }}</h2><p>{{ 'Open a task, account or document in this workspace.'|ui }}</p></div><button type="button" data-command-close aria-label="{{ 'Close'|ui }}">×</button></div>
+    <form class="command-field" role="search" autocomplete="off">{{ include('csrf.html.twig') }}{{ icon('search') }}<label class="command-input-label" for="workspace-query">{{ 'Search tasks, accounts or documents'|ui }}</label><input id="workspace-query" name="q" type="search" placeholder="{{ 'Search tasks, accounts or documents'|ui }}" maxlength="80" autocomplete="off"><kbd>Esc</kbd></form>
+    <div class="command-results">
+        <section class="command-group" id="command-shortcuts"><h3>{{ 'Shortcuts'|ui }}</h3>
+            {% set actions={'Dashboard':'dashboard','Daily review':'daily-review','Account statements':'statement','General ledger':'ledger','Management reports':'reports'} %}
+            {% for label,section in actions %}
+                <a data-command data-alias="{{ label|lower }}" href="{{ section=='daily-review'?path('daily_review',{branch:navBranch}):path('office',{branch:navBranch,section:section}) }}"><span>{{ icon({'dashboard':'home','daily-review':'check','statement':'statement','ledger':'list','reports':'chart'}[section]) }}</span><b>{{ label|ui }}</b></a>
+            {% endfor %}
+            {% for area,label in {'accounts':'Chart of accounts','banks':'Banks','cash-safe':'Cash Safe','services':'Services','staff-salaries':'Staff & Salaries'} %}
+                <a data-command data-alias="{{ label|lower }}" href="{{ path('work_area',{branch:navBranch,section:area}) }}"><span>{{ icon({'accounts':'list','banks':'loan','cash-safe':'payroll','services':'sale','staff-salaries':'user'}[area]) }}</span><b>{{ label|ui }}</b></a>
+            {% endfor %}
+            {% if (info.role ?? 'admin')!='viewer' %}
+                {% for task,label in {'sale':'Record a sale','receipt':'Receive a customer payment','supplier-payment':'Pay a supplier','balance-transfer':'Journal transfer'} %}
+                    <a data-command data-alias="{{ label|lower }}" href="{{ path('task',{branch:navBranch,task:task}) }}"><span>{{ icon(task|replace({'-':'_'})) }}</span><b>{{ label|ui }}</b></a>
+                {% endfor %}
+                <a data-command data-alias="add cash" href="{{ path('work_area',{branch:navBranch,section:'cash-safe',action:'deposit'}) }}#add-cash"><span>{{ icon('transfer') }}</span><b>{{ 'Add cash'|ui }}</b></a>
+            {% endif %}
+            {% if admin %}<a data-command data-alias="settings administration" href="{{ path('control') }}"><span>{{ icon('settings') }}</span><b>{{ 'Administration'|ui }}</b></a>{% endif %}
+        </section>
+        <div id="command-remote"></div><p id="command-status" role="status" aria-live="polite"></p>
+    </div>
+    <div class="command-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> {{ 'Choose'|ui }} · <kbd>↵</kbd> {{ 'Open'|ui }}</span><span>{{ 'Search stays in this workspace'|ui }}</span></div>
+</dialog>
