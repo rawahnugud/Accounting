@@ -1148,5 +1148,6 @@
   "Original supplier cost": "تكلفة المورد الأصلية",
   "Supplier payable": "المبلغ المستحق للمورد",
   "No supplier amount": "لا يوجد مبلغ للمورد",
-  "Customer account movement": "حركة حساب العميل"
+  "Customer account movement": "حركة حساب العميل",
+  "Review the replacement amounts. Confirming will reverse the original entry and save the corrected entry, keeping the audit trail.": "راجع مبالغ القيد البديل. عند التأكيد سيُعكس القيد الأصلي ويُحفظ القيد المصحح مع الاحتفاظ بسجل التدقيق."
 }

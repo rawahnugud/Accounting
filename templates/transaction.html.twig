@@ -11,7 +11,7 @@
 {% elseif preview %}
 <section class="card entry-review" aria-labelledby="posting-review-title">
 <div class="workspace-block-title"><span class="workspace-icon">{{ icon('check') }}</span><div><h2 id="posting-review-title">{{ (chosen)|ui }}</h2><p>{% if f.reference %}{{ f.reference }} · {% endif %}<bdi>{{ f.day }}</bdi></p></div></div>
-<p>{{ 'Check the accounts and amounts below, then confirm to save this transaction.'|ui }}</p>
+{% if f.amend|default(0) %}<p>{{ 'Review the replacement amounts. Confirming will reverse the original entry and save the corrected entry, keeping the audit trail.'|ui }}</p>{% else %}<p>{{ 'Check the accounts and amounts below, then confirm to save this transaction.'|ui }}</p>{% endif %}
 {% if previewImpact %}
 <div class="studio-review-impact" aria-label="{{ 'Statement impact'|ui }}">
 {% for impact in previewImpact.accounts %}<div class="studio-impact-card{{ impact.role=='customer'?' customer-impact' }}">

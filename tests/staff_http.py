@@ -681,6 +681,28 @@ with tempfile.TemporaryDirectory() as temp:
         with client.open(origin+f"/d/{native_id}?download=invoice&in=USD") as pdf:
             assert pdf.headers["Content-Type"]=="application/pdf" and pdf.read(5)==b"%PDF-"
         print("PASS native customer statement and saved sale use SDG irrespective of global currency")
+        # Review a real same-ticket amendment using the HTTP form, then confirm.
+        old_sale=call("/new",sale_form(call("/sale"),customer=customer_id,supplier=supplier_id,
+                      amount="100",currency="SDG",cost="100",cost_currency="USD",override="13100",
+                      reference="TEST-AMEND-SDG",ticket="QA-AMEND-TICKET"))
+        assert "Saved to the ledger." in old_sale
+        original=conn.execute("SELECT id FROM documents WHERE reference='TEST-AMEND-SDG' AND kind='sale'").fetchone()[0]
+        edit_page=call(f"/edit/{original}")
+        edit_payload=sale_form(edit_page,customer=customer_id,supplier=supplier_id,
+                               amount="100",currency="USD",cost="100",cost_currency="USD",override="13100",
+                               reference="TEST-AMEND-SDG",ticket="QA-AMEND-TICKET",amend=original,
+                               reason="Correct quoted currency",mode="preview")
+        before=conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]
+        review=call(f"/edit/{original}",edit_payload)
+        assert "Confirm posting" in review and "1,310,000.00 SDG" in review and "already on sale" not in review
+        assert conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]==before
+        assert conn.execute("SELECT COUNT(*) FROM documents WHERE reversal_of=?",(original,)).fetchone()==(0,)
+        corrected=call(f"/edit/{original}",{**edit_payload,"mode":"confirm"})
+        assert "Correction recorded." in corrected and "1,310,000.00 SDG" in corrected
+        assert conn.execute("SELECT COUNT(*) FROM documents WHERE reversal_of=?",(original,)).fetchone()==(1,)
+        assert conn.execute("SELECT COUNT(*) FROM documents d WHERE d.kind='sale' AND json_extract(d.details,'$.ticket')='QA-AMEND-TICKET' AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id)").fetchone()==(1,)
+        print("PASS same-ticket amendment previews without posting, then reverses and replaces exactly once")
+
 
         client = request.build_opener(request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         page = call("/login")

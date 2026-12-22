@@ -48,6 +48,21 @@ final class Corrections
 
     public function save(int $id,array $f,bool $void): int
     {
+        return $this->run($id,$f,$void,false)['id'];
+    }
+
+    /** Simulate the exact reversal-and-replacement in one rolled-back transaction.
+     *  The existing ticket is reversed in the simulation, so it cannot match itself.
+     *  A different active duplicate, linked payment, closed period or permission
+     *  problem is still caught by the same rules as an actual amendment.
+     */
+    public function preview(int $id,array $f): array
+    {
+        return $this->run($id,$f,false,true);
+    }
+
+    private function run(int $id,array $f,bool $void,bool $preview): array
+    {
         $reason=trim($f['reason'] ?? '');
         if ($reason==='' || strlen($reason)>500) { throw new DomainException('Enter a correction reason (maximum 500 bytes).'); }
         $this->db->exec('BEGIN IMMEDIATE');
@@ -57,15 +72,17 @@ final class Corrections
             $closed=$this->books->rows('SELECT closed_through FROM periods WHERE branch_id=?',[$this->branch])[0]['closed_through'] ?? '';
             $reversal=$this->books->postWithinTransaction(['kind'=>'reverse','related'=>$id,'day'=>$doc['day']>$closed?$doc['day']:date('Y-m-d'),
                 'reference'=>"Deleted D-$id",'note'=>$reason,'request_key'=>(string)Uuid::v4()])['id'];
-            $result=$reversal;
+            $result=$reversal; $replacementLines=[];
             $detail="D-$id; reversal D-$reversal";
             if (!$void) {
                 if (in_array($doc['kind'],self::IMPORTS,true)) {
                     $result=$this->replaceImport($doc,$f);
+                    $replacementLines=$this->books->rows('SELECT account,currency,native_minor AS native,base_minor AS base,rate FROM entries WHERE document_id=? ORDER BY id',[$result]);
                 } else {
                     $f['kind']=$doc['kind'];
                     $f['request_key']=(string)Uuid::v4();
-                    $result=$this->books->postWithinTransaction($f)['id'];
+                    $replacement=$this->books->postWithinTransaction($f);
+                    $result=$replacement['id']; $replacementLines=$replacement['lines'];
                 }
                 $detail.="; replacement D-$result";
             }
@@ -78,8 +95,8 @@ final class Corrections
             }
             $this->db->prepare('INSERT INTO audit_events(user_id,action,detail) VALUES(?,?,?)')
                 ->execute([$this->actor,$void?'Delete document':'Amend document',$detail.' · '.$reason]);
-            $this->db->exec('COMMIT');
-            return $result;
+            $this->db->exec($preview?'ROLLBACK':'COMMIT');
+            return ['id'=>$preview?null:$result,'lines'=>$replacementLines];
         } catch (\Throwable $e) {
             $this->db->exec('ROLLBACK');
             throw $e;
