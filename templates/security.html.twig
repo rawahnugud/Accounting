@@ -39,26 +39,14 @@
 <button name="action" value="snapshot">{{ ar?'نسخ الآن':'Back up now' }}</button>
 <button name="action" value="test" {{ not history?'disabled' }}>{{ ar?'اختبار الاستعادة':'Test recovery' }}</button></form>
 </article>
-<article><h2>{{ ar?'المصادقة الثنائية لحسابك':'Two-factor authentication for your account' }}</h2>
-{% if not sodium %}<p role="alert">{{ ar?'يجب تفعيل إضافة sodium في PHP':'Enable the PHP sodium extension before setup.' }}</p>
-{% elseif enabled %}{{ ar?'مفعّلة':'Enabled' }}
-{% else %}
-<form method="post" autocomplete="off"><input type="hidden" name="_token" value="{{ token }}">
-{% if secret %}
-<p>{{ ar?'أدخل المفتاح في تطبيق المصادقة بنظام الوقت. بعد التفعيل، سجّل الدخول برمز جديد. لا تشارك المفتاح.':'Enter this time-based key in your authenticator. Keep it private. After activation sign in with the next code.' }} <code dir="ltr">{{ secret }}</code></p>
-<label>{{ 'Password'|ui }}<input type="password" name="password" autocomplete="current-password" required></label>
-<label>{{ ar?'رمز من ستة أرقام':'Six-digit code' }}<input name="otp" inputmode="numeric" pattern="[0-9]{6}" required></label>
-<button name="action" value="enable">{{ ar?'تفعيل وتسجيل الخروج':'Enable and sign out' }}</button>
-{% else %}<button name="action" value="setup">{{ ar?'إعداد تطبيق المصادقة':'Set up authenticator' }}</button>{% endif %}
-</form>{% endif %}</article>
-<article><h2>{{ ar?'الجلسات الأخرى خلال ٣٠ دقيقة':'Other sessions active in the last 30 minutes' }}</h2>
+<article><h2>{{ ar?'الجلسات الأخرى النشطة خلال آخر ساعتين':'Other sessions active in the last two hours' }}</h2>
 {% for row in sessions %}<div class="row"><bdi>{{ row.email }}</bdi><time>{{ row.seen|date('H:i','Africa/Khartoum') }}</time>
 <form method="post"><input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="email" value="{{ row.email }}"><button name="action" value="revoke">{{ ar?'إنهاء جميع جلساته الأخرى':'Sign out all other sessions' }}</button></form></div>
 {% else %}{{ ar?'لا توجد جلسات أخرى':'No other active sessions' }}{% endfor %}</article>
 <details><summary>{{ ar?'آخر عشر نسخ':'Last ten backups' }}</summary>
 {% for name,stamp in history %}<div class="row"><bdi>{{ name }}</bdi><time>{{ stamp|date('d M Y H:i','Africa/Khartoum') }}</time></div>{% endfor %}</details>
 <details><summary>{{ ar?'سجل الأمان':'Recent security events' }}</summary>
-{% set names={'Signed in':'دخول','Signed out':'خروج','Sign-in failed':'فشل الدخول','snapshot':'نسخ','test':'اختبار','revoke':'إنهاء الجلسات','setup':'إعداد','enable':'تفعيل',' ok':' بنجاح',' failed':' فشل'} %}
+{% set names={'Signed in':'دخول','Signed out':'خروج','Sign-in failed':'فشل الدخول','snapshot':'نسخ','test':'اختبار','revoke':'إنهاء الجلسات',' ok':' بنجاح',' failed':' فشل'} %}
 {% for row in events %}<div class="row"><time>{{ row.at|date('d M H:i','Africa/Khartoum') }}</time><bdi>{{ row.actor }}</bdi><span>{{ ar?row.event|replace(names):row.event }} <bdi>{{ row.subject }}</bdi></span></div>{% endfor %}</details>
 </div>
 {% endblock %}

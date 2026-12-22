@@ -61,10 +61,10 @@ with tempfile.TemporaryDirectory() as temp:
             try:
                 with socket.create_connection(("127.0.0.1",port),timeout=.2): break
             except OSError: time.sleep(.05)
-        def login(role, code=""):
+        def login(role):
             global client
             client = request.build_opener(request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-            return call("/login", {"email":role+"@example.test","password":password,"otp":code,"_token":field(call("/login"),"_token")})
+            return call("/login", {"email":role+"@example.test","password":password,"_token":field(call("/login"),"_token")})
         url="/settings/security"
         def action(name,**data):
             csrf=field(call(url).split('class="safety">')[1],"_token")
@@ -84,24 +84,18 @@ with tempfile.TemporaryDirectory() as temp:
         client=other
         assert "Staff sign in" in call("/")
         client=admin
-        import base64, hmac, struct
-        key=re.search(r'<code dir="ltr">([A-Z2-7]+)</code>',action("setup"))[1]
-        def otp(offset):
-            step=int(time.time())//30+offset
-            digest=hmac.digest(base64.b32decode(key),struct.pack(">Q",step),"sha1")
-            i=digest[-1]&15
-            return "%06d"%((int.from_bytes(digest[i:i+4],"big")&0x7fffffff)%1000000)
-        assert "Action failed" in action("enable",password="wrong",otp=otp(0))
-        assert "Staff sign in" in action("enable",password=password,otp=otp(0))
-        assert "Unable to sign in" in login("cashier")
-        code=otp(1)
-        assert "Unable to sign in" not in login("cashier",code)
-        assert "Enabled" in call(url)
-        conn.execute("UPDATE staff_sessions SET last_seen=0")
-        conn.commit()
-        assert "Staff sign in" in call(url)
-        assert "Unable to sign in" in login("cashier",code)
-        assert key not in repr(conn.execute("SELECT * FROM admin_factors").fetchall())
+        assert 'name="otp"' not in call(url)
+        assert "last two hours" in call(url)
+        for age in (1801, 7180, 7200):
+            conn.execute("UPDATE staff_sessions SET last_seen=?", (int(time.time())-age,))
+            conn.commit()
+            page=call(url)
+            if age < 7200:
+                assert "last two hours" in page
+            else:
+                assert "Staff sign in" in page and 'name="otp"' not in page
+        login("cashier")
+        assert "last two hours" in call(url)
         subprocess.run(["bash","scripts/scheduled-backup.sh"],env=env,check=True)
         for name in ["daily","weekly","monthly","halfhour","manual"]:
             assert list(Path(temp+"/copies").glob(name+"-*.sqlite"))
@@ -117,7 +111,7 @@ with tempfile.TemporaryDirectory() as temp:
         assert subprocess.run([php,"scripts/prepare-recovery.php",broken.name,"--prepare-copy"],env=env,capture_output=True).returncode!=0
         assert conn.execute("PRAGMA integrity_check").fetchone()==("ok",)
         assert conn.execute("SELECT count(*) FROM users").fetchone()==(2,)
-        print("PASS admin controls, Arabic, CSRF, snapshot, recovery, revocation, TOTP and replay, idle expiry, schedule")
+        print("PASS admin controls, Arabic, CSRF, snapshot, recovery, revocation, password login, two-hour idle expiry, schedule")
     finally:
         server.terminate()
         server.wait()

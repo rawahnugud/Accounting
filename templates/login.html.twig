@@ -6,7 +6,6 @@
 <form action="{{ path('login') }}" method="post">{{ include('csrf.html.twig') }}
 <p><label for="email">{{ 'Email'|ui }}</label><input id="email" name="email" type="email" autocomplete="username" value="{{ email }}" required></p>
 <p><label for="password">{{ 'Password'|ui }}</label><input id="password" name="password" type="password" autocomplete="current-password" required></p>
-<p><label for="otp">{{ app.request.locale=="ar" ? "رمز المصادقة للمسؤول إذا كان مفعلاً" : "Admin authenticator code, if enabled" }}</label><input id="otp" name="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></p>
 <button>{{ icon('signin') }}{{ 'Sign in'|ui }}</button></form>
 <p><a href="{{ path('forgot_password') }}">{{ 'Forgot password?'|ui }}</a></p>
 {% endblock %}

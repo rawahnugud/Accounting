@@ -47,7 +47,7 @@ final class Kernel extends BaseKernel
                 'cookie_secure' => 'auto',
                 'cookie_samesite' => 'lax',
                 'cookie_httponly' => true,
-                'gc_maxlifetime' => 1800,
+                'gc_maxlifetime' => \App\Security\StaffSecurity::IDLE,
             ],
         ]);
         // Recompile a template when its file changes, so a git pull shows new screens without clearing the cache.

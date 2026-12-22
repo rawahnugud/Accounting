@@ -11,11 +11,6 @@ CREATE TABLE security_log (
     event TEXT NOT NULL,
     subject TEXT NOT NULL DEFAULT ''
 );
-CREATE TABLE admin_factors (
-    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-    secret TEXT NOT NULL,
-    last_step INTEGER NOT NULL
-);
 CREATE TRIGGER expire_staff_sessions AFTER UPDATE OF password, email, is_admin ON users
 WHEN OLD.password <> NEW.password OR OLD.email <> NEW.email OR OLD.is_admin <> NEW.is_admin
 BEGIN
