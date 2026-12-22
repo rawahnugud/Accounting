@@ -14,6 +14,7 @@
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/executive.css?v=1">
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/studio.css?v=2">
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/form-studio.css?v=6">
+<link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/account-directory.css?v=1">
 <link rel="icon" href="{{ app.request.basePath }}/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="{{ app.request.basePath }}/assets/favicon.png"><link rel="apple-touch-icon" href="{{ app.request.basePath }}/assets/apple-touch-icon.png">
 <script>try{if(localStorage.getItem('studio-sidebar-theme')==='light')document.documentElement.dataset.theme='light'}catch(e){}</script>
 </head>
@@ -36,7 +37,7 @@
 {% set statementView=route=='office' and app.request.query.get('view')=='statement' %}
 {% set mobileSubmenuActive=(route=='work_area' and routeSection in ['staff-salaries','services']) or routeSection=='statements' or route=='daily_review' %}
 {% set submenuActive=
-    ((route in ['office','task']) and routeSection not in ['dashboard','statements']) or route in ['control','activity','migration'] %}
+    ((route in ['office','task']) and routeSection not in ['dashboard','statements']) or (route in ['control','activity','migration'] and not (route=='control' and app.request.query.get('directory')=='1')) %}
 <aside class="sidebar">
 <a class="studio-brand" href="{{ path('home') }}"><img class="studio-logo-dark" src="{{ app.request.basePath }}/assets/midnight-travel-light.png" width="600" height="176" alt="Midnight Travel"><img class="studio-logo-light" src="{{ app.request.basePath }}/assets/midnight-travel.png" width="600" height="176" alt="Midnight Travel"><span>{{ 'Accounting'|ui }}</span></a>
 <p class="studio-nav-label">{{ 'Financial workspace'|ui }}</p>
@@ -51,7 +52,7 @@
 <a class="nav-entry" href="{{ hasWorkspace ? path('office',{branch:navBranch,section:'dashboard'}) : path('home') }}" {% if route=='home' or routeSection=='dashboard' %}aria-current="page"{% endif %}>{{ icon('home') }}<span>{{ 'Dashboard'|ui }}</span></a>
 {% if hasWorkspace %}
 {% for area,item in {'services':['Services','sale'],'accounts':['Accounts','list'],'cash-safe':['Cash Safe','payroll'],'banks':['Banks','cash'],'staff-salaries':['Staff & Salaries','user']} %}
-<a class="nav-entry{{ area in ['services','staff-salaries']?' nav-desktop-only' }}" href="{{ path('work_area',{branch:navBranch,section:area}) }}" {% if route=='work_area' and routeSection==area %}aria-current="page"{% endif %}>{{ icon(item[1]) }}<span>{{ item[0]|ui }}</span></a>
+<a class="nav-entry{{ area in ['services','staff-salaries']?' nav-desktop-only' }}" href="{{ path('work_area',{branch:navBranch,section:area}) }}" {% if (route=='work_area' and routeSection==area) or (area=='accounts' and route=='control' and app.request.query.get('directory')=='1') %}aria-current="page"{% endif %}>{{ icon(item[1]) }}<span>{{ item[0]|ui }}</span></a>
 {% endfor %}
 <a class="nav-entry nav-desktop-only" href="{{ path('office',{branch:navBranch,section:'reports'}) }}" {% if routeSection=='statements' %}aria-current="page"{% endif %}>{{ icon('chart') }}<span>{{ 'Reports'|ui }}</span></a>
 {% endif %}
@@ -68,7 +69,8 @@
 <a class="nav-entry nav-mobile-only" href="{{ path('work_area',{branch:navBranch,section:'staff-salaries'}) }}" {% if route=='work_area' and routeSection=='staff-salaries' %}aria-current="page"{% endif %}>{{ icon('user') }}<span>{{ 'Staff & Salaries'|ui }}</span></a>
 {% endif %}
 {% if admin %}<div class="nav-admin">
-<a class="nav-entry" href="{{ path('control') }}" {% if route=='control' and app.request.query.get('category')!='Company and accounting settings' %}aria-current="page"{% endif %}>{{ icon('lock') }}<span>{{ 'Administration'|ui }}</span></a>
+<a class="nav-entry" href="{{ path('control',{directory:1}) }}" {% if route=='control' and app.request.query.get('directory')=='1' %}aria-current="page"{% endif %}>{{ icon('list') }}<span>{{ 'Account directory'|ui }}</span></a>
+<a class="nav-entry" href="{{ path('control') }}" {% if route=='control' and app.request.query.get('directory')!='1' and app.request.query.get('category')!='Company and accounting settings' %}aria-current="page"{% endif %}>{{ icon('lock') }}<span>{{ 'Administration'|ui }}</span></a>
 <a class="nav-entry" href="{{ path('control',{category:'Company and accounting settings'}) }}" {% if route=='control' and app.request.query.get('category')=='Company and accounting settings' %}aria-current="page"{% endif %}>{{ icon('settings') }}<span>{{ 'Settings'|ui }}</span></a>
 <a class="nav-entry" href="{{ path('activity') }}" {% if route=='activity' %}aria-current="page"{% endif %}>{{ icon('check') }}<span>{{ 'Activity log'|ui }}</span></a>
 </div>{% endif %}

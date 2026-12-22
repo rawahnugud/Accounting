@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Accounting\Amounts;
-use App\Accounting\Books;
 use App\Accounting\BranchAccessDenied;
 use App\Accounting\Treasury;
 use PDO;
@@ -179,15 +178,7 @@ final class StaffTreasuryController extends AbstractController
             if ((int)$accounts->fetchColumn() !== 2) {
                 throw new HttpException(422, 'Invalid accounts.');
             }
-            // Staff may not overdraw here; the New entry form sends an overdraft to an administrator instead.
-            $done = $this->db->prepare('SELECT 1 FROM treasury_transfers WHERE company_id = ? AND request_key = ?');
-            $done->execute([$assignment['company_id'], $key]);
-            $places = $this->db->prepare('SELECT decimals FROM currencies WHERE code = ?');
-            $places->execute([$assignment['reporting_currency']]);
-            if (!$done->fetchColumn() && (new Books($this->db, $branch, (int)$assignment['user_id']))->overdraws(
-                [['account' => "cash:$source", 'native' => -Amounts::parse($amount, (int)$places->fetchColumn())]], gmdate('Y-m-d'))) {
-                throw new \DomainException('This leaves the bank or safe below zero. Record it under New entry so an administrator can approve it.');
-            }
+            // Treasury checks the available balance and matching local ledger date inside the same write transaction.
             $id = (new Treasury($this->db))->transferForStaff($assignment['user_id'], $assignment['company_id'],
                 $branch, $source, $destination, $assignment['reporting_currency'], $amount, $key);
             $this->addFlash('message', "Transfer #$id recorded.");

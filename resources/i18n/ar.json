@@ -1168,5 +1168,20 @@
   "Cancelled or reversing entry — not a valid customer payment document.": "قيد ملغى أو عكسي — ليس مستند دفع صالحًا للعميل.",
   "Use the dedicated document PDF": "استخدم المستند الرسمي بصيغة PDF",
   "Open the PDF in Document actions to print or save the customer document.": "افتح المستند بصيغة PDF من إجراءات المستند للطباعة أو الحفظ.",
-  "Document number": "رقم المستند"
+  "Document number": "رقم المستند",
+  "Find, open or manage an account.": "ابحث عن حساب أو افتح كشفه أو أدر بياناته.",
+  "Search accounts": "البحث عن حساب",
+  "Name, account number or contact": "الاسم أو رقم الحساب أو بيانات الاتصال",
+  "All currencies": "جميع العملات",
+  "Add account": "إضافة حساب",
+  "Creditors": "الدائنون",
+  "Only accounts with no recorded activity can be deleted.": "لا يمكن حذف إلا الحسابات التي ليس لها أي حركة مسجلة.",
+  "No matching accounts.": "لا توجد حسابات مطابقة.",
+  "Statement": "كشف الحساب",
+  "Actions": "الإجراءات",
+  "bank": "بنك",
+  "safe": "خزينة",
+  "Ticket and service operations": "عمليات التذاكر والخدمات",
+  "Record only the additional charge and supplier cost for the original ticket.": "سجّل فقط المبلغ الإضافي وتكلفة المورد المتعلقة بالتذكرة الأصلية.",
+  "Choose a new sale or a ticket reissue before entering the details.": "اختر بيعًا جديدًا أو إعادة إصدار تذكرة قبل إدخال البيانات."
 }

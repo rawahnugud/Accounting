@@ -27,7 +27,7 @@
 </nav>
 {% endif %}
 </div>
-<div class="account-toolbar no-print">{{ include('quick_add.html.twig',{quickPage:section,quickScope:scope}) }}
+<div class="account-toolbar no-print">{% if info.role=='admin' %}<a class="directory-inline-link" href="{{ path('control',{directory:1}) }}">{{ icon('list') }} {{ 'Account directory'|ui }}</a>{% endif %}{{ include('quick_add.html.twig',{quickPage:section,quickScope:scope}) }}
 <details class="account-tools-menu" open><summary>{{ icon('list') }} {{ 'Account shortcuts'|ui }}</summary><nav class="page-links" aria-label="{{ 'Account shortcuts'|ui }}">
 <a href="#chart-of-accounts">{{ icon('list') }} {{ 'Chart of accounts'|ui }}</a>
 <a href="{{ path('office',{branch:branch,section:'ledger'}) }}">{{ icon('statement') }} {{ 'Daily journal'|ui }}</a>
@@ -64,7 +64,7 @@
 {{ include('quick_add.html.twig',{quickPage:section}) }}
 <div class="task-links">
 {% if info.role!='viewer' %}
-{% for task,label in {'sale':'New sales invoice','reissue':'Record a ticket reissue','refund':'Issue a customer credit','customer-refund':'Pay a customer refund'} %}
+{% for task,label in {'sale':'Ticket and service operations','refund':'Issue a customer credit','customer-refund':'Pay a customer refund'} %}
 {{ links.task(branch,task,label) }}
 {% endfor %}
 {% endif %}
@@ -73,7 +73,7 @@
 </div>
 {% elseif section=='staff-salaries' %}
 {{ include('quick_add.html.twig',{quickPage:section}) }}
-{% if info.role=='admin' %}
+{% if info.role=='admin' %}<a class="directory-inline-link" href="{{ path('control',{directory:1,kind:'employee'}) }}">{{ icon('list') }} {{ 'Account directory'|ui }}</a>
 <div class="task-links">
 {% for task,label in {'payroll':'Record salary owed','salary-payment':'Pay a salary','advance':'Give a staff advance','recovery':'Deduct an advance from salary'} %}
 {{ links.task(branch,task,label) }}
@@ -94,6 +94,7 @@
 {% if info.role=='viewer' %}{% set operations={'all':'All accounts','statement':'Account statement'} %}{% endif %}
 {% if active not in operations|keys %}{% set active='all' %}{% endif %}
 {{ include('quick_add.html.twig',{quickPage:section,quickView:active}) }}
+{% if info.role=='admin' %}<a class="directory-inline-link" href="{{ path('control',{directory:1,kind:safe?'safe':'bank'}) }}">{{ icon('list') }} {{ 'Account directory'|ui }}</a>{% endif %}
 <nav class="tabs" aria-label="{{ 'Available actions'|ui }}">
 {% for key,label in operations %}<a href="{{ path('work_area',{branch:branch,section:section}|merge(key=='all'?{}:{action:key})) }}" {% if key==active %}aria-current="page"{% endif %}>{{ label|ui }}</a>{% endfor %}
 </nav>

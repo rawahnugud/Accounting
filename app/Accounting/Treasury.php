@@ -48,7 +48,18 @@ final class Treasury
                 }
             }
             $minor = $this->minorUnits($currency, $amount);
-            $id = $this->record([$company, $branch, $source, $destination, $currency, $minor, $key, $actor]);
+            $postedAt=date('Y-m-d H:i:s');
+            // Staff requests check the balance atomically, on the same local day used by the ledger.
+            // A legitimate retry must still resolve to its original immutable transfer.
+            if ($userId!==null) {
+                $existing=$this->db->prepare('SELECT 1 FROM treasury_transfers WHERE company_id=? AND request_key=?');
+                $existing->execute([$company,$key]);
+                if (!$existing->fetchColumn() && (new Books($this->db,$branch,$userId))->overdraws(
+                    [['account'=>"cash:$source",'native'=>-$minor]],substr($postedAt,0,10))) {
+                    throw new DomainException('This leaves the bank or safe below zero. Record it under New entry so an administrator can approve it.');
+                }
+            }
+            $id = $this->record([$company, $branch, $source, $destination, $currency, $minor, $key, $actor],$postedAt);
             $this->db->exec('COMMIT');
             return $id;
         } catch (\Throwable $error) {
@@ -77,13 +88,13 @@ final class Treasury
         return (int)$digits;
     }
 
-    private function record(array $values): int
+    private function record(array $values,string $postedAt): int
     {
         $insert = $this->db->prepare('INSERT INTO treasury_transfers
             (company_id, branch_id, source_id, destination_id, currency, amount_minor, request_key, actor, posted_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(company_id, request_key) DO NOTHING');
         // Local time, so the ledger day and period-close check match the office's date.
-        $insert->execute([...$values, date('Y-m-d H:i:s')]);
+        $insert->execute([...$values,$postedAt]);
 
         // Both a fresh submission and an identical retry resolve to the same immutable row.
         $find = $this->db->prepare('SELECT id FROM treasury_transfers WHERE company_id = ?

@@ -47,7 +47,7 @@
 <div class="daily-work-head"><h2 id="daily-work-title">{{ 'Daily operations'|ui }}</h2><a class="review-shortcut" href="{{ path('daily_review',{branch:branch}) }}">{{ icon('check') }}{{ 'Daily review'|ui }}</a></div>
 <div class="task-links daily">
 {% if info.role!='viewer' %}
-{% for k in ['sale','receipt'] %}<a{{ k=='sale' ? ' class="daily-primary"' }} href="{{ path('task',{branch:branch,task:k|replace({'_':'-'})}) }}">{{ icon(k) }}<span class="studio-task-copy"><strong>{{ (tasks[k])|ui }}</strong><small>{{ (k=='sale'?'Record a ticket or service':'Receive money from a customer')|ui }}</small></span></a>{% endfor %}
+{% for k in ['sale','receipt'] %}<a{{ k=='sale' ? ' class="daily-primary"' }} href="{{ path('task',{branch:branch,task:k|replace({'_':'-'})}) }}">{{ icon(k) }}<span class="studio-task-copy"><strong>{{ (k=='sale'?'Ticket and service operations':tasks[k])|ui }}</strong><small>{{ (k=='sale'?'Record a ticket or service':'Receive money from a customer')|ui }}</small></span></a>{% endfor %}
 <a href="{{ path('work_area',{branch:branch,section:'cash-safe',action:'deposit'}) }}#add-cash">{{ icon('transfer') }}<span class="studio-task-copy"><strong>{{ 'Add cash'|ui }}</strong><small>{{ 'Cash receipt or transfer'|ui }}</small></span></a>
 {% endif %}
 <a href="{{ path('office',{branch:branch,section:'statement'}) }}">{{ icon('search') }}<span class="studio-task-copy"><strong>{{ 'Find a statement'|ui }}</strong><small>{{ 'Find account by name'|ui }}</small></span></a>

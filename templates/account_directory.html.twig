@@ -1,0 +1,73 @@
+{% set types={'customer':'Customers','supplier':'Suppliers','creditor':'Creditors','employee':'Employees','bank':'Banks','safe':'Cash Safe'} %}
+{% set filterKind=app.request.query.get('kind','') %}
+{% if filterKind not in types|keys %}{% set filterKind='' %}{% endif %}
+{% set filterCurrency=app.request.query.get('currency','') %}
+{% set filterQuery=app.request.query.get('q','') %}
+{% set edit=app.request.query.get('edit','') %}
+{% set records=[] %}
+{% for p in parties %}{% set records=records|merge([p|merge({key:'party:'~p.id,statement:p.kind~':'~p.id})]) %}{% endfor %}
+{% for b in banks %}{% set records=records|merge([b|merge({key:'bank:'~b.id,statement:'cash:'~b.id})]) %}{% endfor %}
+{% set records=records|sort((a,b)=>a.name|lower <=> b.name|lower) %}
+{% set back={directory:1,kind:filterKind,currency:filterCurrency,q:filterQuery} %}
+<div class="directory-page">
+<div class="directory-top">
+  <div class="directory-find"><label for="account-directory-search">{{ 'Search accounts'|ui }}</label><div class="directory-input">{{ icon('search') }}<input type="search" id="account-directory-search" value="{{ filterQuery }}" placeholder="{{ 'Name, account number or contact'|ui }}" autocomplete="off"></div></div>
+  <label class="directory-field">{{ 'Currency'|ui }}<select id="account-directory-currency"><option value="">{{ 'All currencies'|ui }}</option>{% for c in currencies %}<option value="{{ c.code }}" {{ filterCurrency==c.code?'selected' }}>{{ c.code }}</option>{% endfor %}</select></label>
+  <details class="directory-create"><summary>{{ icon('plus') }} {{ 'Add account'|ui }}</summary><div class="directory-create-options">{% for kind,text in types %}<a href="{{ path('control',{directory:1,setup:kind in ['bank','safe']?'cash':'party',kind:kind,branch:branches[0].id|default(0)}) }}">{{ text|ui }}</a>{% endfor %}</div></details>
+</div>
+<nav class="directory-types" aria-label="{{ 'Account type'|ui }}">
+{% for kind,text in {'':'All accounts'}|merge(types) %}
+<a href="{{ path('control',back|merge({kind:kind})) }}" data-directory-kind="{{ kind }}" aria-current="{{ filterKind==kind?'page':'false' }}">{{ text|ui }} <bdi>{{ kind?records|filter(a=>a.kind==kind)|length:records|length }}</bdi></a>
+{% endfor %}
+</nav>
+{% if edit %}
+{% for row in records|filter(a=>a.key==edit) %}
+<section class="directory-edit" aria-labelledby="directory-edit-heading">
+<header><div><p>{{ 'Manage account'|ui }}</p><h2 id="directory-edit-heading">{{ row.name }} <bdi>{{ row.currency }}</bdi></h2></div><a class="secondary button" href="{{ path('control',back) }}">{{ 'Cancel'|ui }}</a></header>
+<form class="directory-entry" method="post" action="{{ path('control',back) }}">
+{{ include('csrf.html.twig') }}<input type="hidden" name="directory" value="{{ row.key starts with 'bank:'?'bank':'party' }}"><input type="hidden" name="record" value="{{ row.id }}">
+<label>{{ 'Name'|ui }}<input name="name" value="{{ row.name }}" maxlength="200" required></label>
+{% if not (row.key starts with 'bank:') %}<label>{{ 'Details'|ui }}<textarea name="detail" rows="2" maxlength="500">{{ row.detail }}</textarea></label>{% endif %}
+<label>{{ 'Reason for correction'|ui }}<input name="reason" required></label>
+<div class="directory-edit-actions"><button name="action" value="Edit account">{{ icon('edit') }} {{ 'Edit account'|ui }}</button><details class="directory-delete"><summary>{{ 'Delete unused account'|ui }}</summary><p>{{ 'Only accounts with no recorded activity can be deleted.'|ui }}</p><button class="danger" name="action" value="Delete unused account">{{ icon('delete') }} {{ 'Delete unused account'|ui }}</button></details></div>
+</form></section>
+{% endfor %}{% endif %}
+<section class="directory-register">
+<div class="directory-register-heading"><h2>{{ 'Accounts'|ui }}</h2><span id="account-directory-count" aria-live="polite"><bdi>{{ records|length }}</bdi></span></div>
+<div class="directory-list-header"><span>{{ 'Name'|ui }}</span><span>{{ 'Account type'|ui }}</span><span>{{ 'Currency'|ui }}</span><span>{{ 'Actions'|ui }}</span></div>
+<div class="directory-list">
+{% for a in records %}
+<article class="directory-row" data-directory-row data-kind="{{ a.kind }}" data-currency="{{ a.currency }}" data-search="{{ (a.name~' '~a.detail|default('')~' '~a.job_title|default('')~' '~a.branch)|lower }}">
+<div class="directory-identity"><span class="directory-avatar" aria-hidden="true">{{ icon(a.kind in ['bank','safe']?'cash':(a.kind=='employee'?'user':'party')) }}</span><div><a class="directory-name" href="{{ path('office',{branch:a.branch_id,section:'statement',account:a.statement}) }}">{{ a.name }}</a>{% if branches|length>1 or a.detail|default('') or a.job_title|default('') %}<small class="directory-meta">{{ branches|length>1?a.branch~' · ':'' }}{{ a.job_title|default('') }} {{ a.detail|default('') }}</small>{% endif %}</div></div>
+<span><span class="kind-pill {{ a.kind }}">{{ a.kind|ui }}</span></span><bdi class="directory-currency">{{ a.currency }}</bdi>
+<div class="directory-row-actions"><a href="{{ path('office',{branch:a.branch_id,section:'statement',account:a.statement}) }}">{{ icon('statement') }} <span>{{ 'Statement'|ui }}</span></a><a class="directory-manage" data-edit="{{ a.key }}" href="{{ path('control',back|merge({edit:a.key})) }}">{{ icon('edit') }} <span>{{ 'Edit'|ui }}</span></a></div>
+</article>
+{% endfor %}
+</div>
+<p id="account-directory-empty" hidden>{{ 'No matching accounts.'|ui }}</p>
+</section>
+</div>
+<script>
+(()=>{
+ const input=document.getElementById('account-directory-search'),currency=document.getElementById('account-directory-currency'),tabs=[...document.querySelectorAll('[data-directory-kind]')],rows=[...document.querySelectorAll('[data-directory-row]')];
+ let kind={{ filterKind|json_encode|raw }};
+ // Account name, contact and imported reference are searchable without loading a new page.
+ const normalize=s=>s.normalize('NFKC').toLocaleLowerCase().trim();
+ const sync=()=>{
+   const q=normalize(input.value),c=currency.value;let n=0;
+   for(const row of rows){
+     row.hidden=!!((kind&&row.dataset.kind!==kind)||(c&&row.dataset.currency!==c)||(q&&!q.split(/\s+/).every(term=>normalize(row.dataset.search).includes(term))));
+     if(!row.hidden)n++;
+   }
+   document.getElementById('account-directory-count').textContent=n.toLocaleString(document.documentElement.lang)+' / '+rows.length.toLocaleString(document.documentElement.lang);
+   document.getElementById('account-directory-empty').hidden=n!==0;
+   const url=new URL(location.href);
+   for(const [key,value] of Object.entries({kind,currency:c,q:input.value.trim()})){if(value)url.searchParams.set(key,value);else url.searchParams.delete(key)}
+   history.replaceState(null,'',url);
+   for(const tab of tabs){tab.setAttribute('aria-current',tab.dataset.directoryKind===kind?'page':'false');const link=new URL(url);link.searchParams.delete('edit');if(tab.dataset.directoryKind)link.searchParams.set('kind',tab.dataset.directoryKind);else link.searchParams.delete('kind');tab.href=link;}
+   for(const a of document.querySelectorAll('[data-edit]')){const link=new URL(url);link.searchParams.set('edit',a.dataset.edit);a.href=link;}
+ };
+ for(const tab of tabs)tab.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();kind=tab.dataset.directoryKind;sync()});
+ input.addEventListener('input',sync);currency.addEventListener('change',sync);sync();
+})();
+</script>
