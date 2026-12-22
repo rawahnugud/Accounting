@@ -7,6 +7,7 @@
 <title>{{ title|ui }} · {{ 'Midnight Travel Accounting'|ui }}</title>
 <link rel="stylesheet" href="{{ app.request.basePath }}/assets/accounting.css?v=62">
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/workspace.css?v=6">
+<link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/desk.css?v=1">
 <link rel="icon" href="{{ app.request.basePath }}/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="{{ app.request.basePath }}/assets/favicon.png"><link rel="apple-touch-icon" href="{{ app.request.basePath }}/assets/apple-touch-icon.png">
 <script>try{if(localStorage.getItem('theme')!=='dark')document.documentElement.dataset.theme='light'}catch(e){}</script>
 </head>
@@ -15,7 +16,7 @@
 {% set workspaceControls %}
 {% if app.user %}<button type="button" class="theme-toggle" aria-pressed="false" title="{{ 'Light sidebar'|ui }}" aria-label="{{ 'Light sidebar'|ui }}" onclick="var h=document.documentElement,l=h.dataset.theme!=='light';if(l)h.dataset.theme='light';else delete h.dataset.theme;this.setAttribute('aria-pressed',l);try{localStorage.setItem('theme',l?'light':'dark')}catch(e){}"></button>
 <script>document.querySelector('.theme-toggle').setAttribute('aria-pressed',document.documentElement.dataset.theme==='light')</script>{% endif %}
-{% if info.views is defined and info.views|length>1 %}<form class="view-currency" method="get">{% for k,v in app.request.query.all|filter((v,k)=>k!='in') %}{% if v is iterable %}{% for item in v %}{% if item is not iterable %}<input type="hidden" name="{{ k }}[]" value="{{ item }}">{% endif %}{% endfor %}{% else %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}<label>{{ 'Total in'|ui }} <select name="in" onchange="this.form.submit()">{% for c in info.views %}<option {{ info.view==c?'selected' }}>{{ c }}</option>{% endfor %}</select></label><noscript><button>{{ 'Show'|ui }}</button></noscript></form>{% endif %}
+{% if info.views is defined and info.views|length>1 %}<form class="view-currency" method="get">{% for k,v in app.request.query.all|filter((v,k)=>k!='in') %}{% if v is iterable %}{% for item in v %}{% if item is not iterable %}<input type="hidden" name="{{ k }}[]" value="{{ item }}">{% endif %}{% endfor %}{% else %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}<label><span>{{ 'Total in'|ui }}</span> <select name="in" aria-label="{{ 'Total in'|ui }}" onchange="this.form.submit()">{% for c in info.views %}<option {{ info.view==c?'selected' }}>{{ c }}</option>{% endfor %}</select></label><noscript><button>{{ 'Show'|ui }}</button></noscript></form>{% endif %}
 <nav class="language" aria-label="English / العربية">{% for code,label in {'en':'English','ar':'العربية'} %}
 <a lang="{{ code }}" hreflang="{{ code }}" href="?{{ app.request.query.all|merge({lang:code})|url_encode }}" {% if app.request.locale==code %}aria-current="true"{% endif %}>{{ label }}</a>
 {% endfor %}</nav>
@@ -129,7 +130,7 @@ if(head&&!t.tHead)head.classList.add('stack-head');
 for(const c of head?head.cells:[])for(let i=0;i<c.colSpan;i++)names.push(c.textContent.trim());
 for(const r of t.rows){if(r===head||r.parentElement===t.tHead)continue;let i=0;for(const c of r.cells){if(i&&names[i]&&!c.hasAttribute('data-label'))c.dataset.label=names[i];i+=c.colSpan;}}
 t.dataset.labelled=1;};
-const fit=()=>{for(const t of document.querySelectorAll('main table:not(.statement-table)')){t.classList.remove('stack');if(!phone.matches||!t.offsetWidth)continue;
+const fit=()=>{for(const t of document.querySelectorAll('main table:not(.statement-table,.report-values)')){t.classList.remove('stack');if(!phone.matches||!t.offsetWidth)continue;
 const box=t.parentElement,s=getComputedStyle(box);if(t.offsetWidth<=box.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)+1)continue;
 if(!t.dataset.labelled)label(t);t.classList.add('stack');}};
 fit();phone.addEventListener('change',fit);addEventListener('toggle',fit,true);addEventListener('resize',()=>requestAnimationFrame(fit));})();
