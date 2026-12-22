@@ -185,7 +185,7 @@ final class StaffTreasuryController extends AbstractController
             $places = $this->db->prepare('SELECT decimals FROM currencies WHERE code = ?');
             $places->execute([$assignment['reporting_currency']]);
             if (!$done->fetchColumn() && (new Books($this->db, $branch, (int)$assignment['user_id']))->overdraws(
-                [['account' => "cash:$source", 'native' => -Amounts::parse($amount, (int)$places->fetchColumn())]], gmdate('Y-m-d'))) {
+                [['account' => "cash:$source", 'native' => -Amounts::parse($amount, (int)$places->fetchColumn())]], date('Y-m-d'))) {
                 throw new \DomainException('This leaves the bank or safe below zero. Record it under New entry so an administrator can approve it.');
             }
             $id = (new Treasury($this->db))->transferForStaff($assignment['user_id'], $assignment['company_id'],
