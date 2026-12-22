@@ -172,27 +172,51 @@ if (postingForm) {
 </script>
 {% else %}
 {% if doc %}{% set changeable=info.role!='viewer' and not doc.voided and not doc.reversal_of and doc.kind not in ['allocation_fx','revaluation'] and (info.role=='admin' or doc.kind not in ['asset_opening','asset_purchase','asset_depreciation']) %}
+{% set documentActions %}
+<aside class="studio-doc-side no-print" aria-label="{{ 'Document actions'|ui }}">
 {% if sale %}
-<div class="card actions no-print sale-actions">
-  <strong>{{ sale.name }} · {{ (sale.owed<0?'Customer credit':'Customer balance')|ui }} <bdi>{{ sale.owed_display }} {{ sale.currency }}</bdi></strong>
+<section class="card sale-actions studio-customer-desk">
+  <header class="studio-doc-panel-head"><span class="studio-doc-icon">{{ icon('party') }}</span><div><h2>{{ sale.name }}</h2><p>{{ 'Customer account'|ui }}</p></div></header>
+  <div class="studio-customer-total"><span>{{ (sale.owed<0?'Customer credit':'Customer balance')|ui }}</span><strong><bdi>{{ sale.owed_display }} {{ sale.currency }}</bdi></strong><small>{{ 'Whole customer account'|ui }}</small></div>
+  <div class="studio-sale-due"><span>{{ 'Outstanding on this sale'|ui }}</span><strong><bdi>{{ sale.balance }} {{ sale.currency }}</bdi></strong></div>
+  <div class="studio-followup-actions">
   {% if sale.payable and info.role!='viewer' %}
-    <a class="button" href="{{ path('task',{branch:branch,task:'receipt',sale:sale.id}) }}">{{ icon('receipt') }}{{ 'Receive payment'|ui }}</a>
+    <a class="button studio-doc-primary" href="{{ path('task',{branch:branch,task:'receipt',sale:sale.id}) }}">{{ icon('receipt') }}{{ 'Receive payment'|ui }}</a>
   {% endif %}
-  <a href="{{ path('office',{branch:branch,section:'d',doc:sale.id}) }}#sale-details">{{ 'View sale'|ui }} <bdi>D-{{ sale.id }}</bdi></a>
-  <a href="{{ path('office',{branch:branch,section:'statement',account:sale.account,from:sale.day,to:max(today,doc.day)}) }}">{{ 'Client statement'|ui }}</a>
-  {% if info.role!='viewer' %}<a href="{{ path('task',{branch:branch,task:'sale'}) }}">{{ 'Record another sale'|ui }}</a>{% endif %}
-</div>
+  {% if doc.id!=sale.id %}<a class="button secondary" href="{{ path('office',{branch:branch,section:'d',doc:sale.id}) }}#sale-details">{{ icon('statement') }}{{ 'View sale'|ui }} <bdi>D-{{ sale.id }}</bdi></a>{% endif %}
+  <a class="button secondary" href="{{ path('office',{branch:branch,section:'statement',account:sale.account,from:sale.day,to:max(today,doc.day)}) }}">{{ icon('statement') }}{{ 'Client statement'|ui }}</a>
+  {% if info.role!='viewer' %}<a class="button secondary" href="{{ path('task',{branch:branch,task:'sale'}) }}">{{ icon('plus') }}{{ 'Record another sale'|ui }}</a>{% endif %}
+  </div>
+</section>
 {% endif %}
-<div class="doc-toolbar no-print"><button type="button" class="secondary doc-copy" data-copy-reference="{{ doc.label ?: ('D-'~doc.id) }}" data-copied="{{ 'Document number copied'|ui }}" data-copy-failed="{{ 'Could not copy the document number'|ui }}">{{ icon('statement') }}{{ 'Copy document number'|ui }}</button><span role="status" class="copy-status" hidden></span>{% if back %}<a class="doc-back back-link" href="{{ app.request.basePath ~ back }}">{{ 'Back'|ui }}</a>{% endif %}{% if changeable %}{% if doc.import_amount is defined %}<button type="button" data-open="edit-dialog">{{ icon('edit') }}{{ 'Edit'|ui }}</button>{% elseif doc.kind in types|keys %}<a class="button" href="{{ path('office',{branch:branch,section:'edit',doc:doc.id,back:back ?: here}) }}">{{ icon('edit') }}{{ 'Edit'|ui }}</a>{% endif %}{% endif %}
-{% if doc.kind=='sale' and not doc.voided %}<a class="button" href="{{ path('office',{branch:branch,section:'d',doc:doc.id,download:'invoice'}) }}" target="_blank">{{ icon('download') }}{{ 'Customer invoice'|ui }}</a>{% endif %}<button type="button" class="secondary" onclick="window.print()">{{ icon('print') }}{{ 'Print / save PDF'|ui }}</button><details class="doc-menu"><summary>{{ 'Export'|ui }}</summary><div><a href="{{ path('office',app.request.query.all|merge({branch:branch,section:'export',back:null})) }}">{{ 'Download CSV'|ui }}</a><a href="{{ path('office',app.request.query.all|merge({branch:branch,section:'workbook',back:null})) }}">{{ 'Excel workbook'|ui }}</a></div></details>{% if info.role!='viewer' and tasks[doc.kind] is defined and doc.kind!='reverse' and not (sale and doc.kind=='sale') %}<a class="button secondary" href="{{ path('task',{branch:branch,task:doc.kind|replace({'_':'-'})}) }}">{{ icon('plus') }}{{ tasks[doc.kind]|ui }}</a>{% endif %}{% if changeable %}<button type="button" class="secondary doc-delete" data-open="change">{{ icon('delete') }}{{ 'Delete'|ui }}</button>{% endif %}</div>
-<section class="card doc-card" id="sale-details"><div class="doc-head"><p><bdi>{{ doc.day }}</bdi> · {{ 'Recorded by'|ui }} {{ doc.staff }}</p><span class="role{{ doc.voided ? ' deleted' }}">{{ (doc.voided ? 'Deleted' : 'Saved')|ui }}</span></div>
-<dl class="doc-details">{% for t in totals %}{% set k=t.account|split(':')|first %}{% if k in ['customer','supplier','cash'] %}<div><dt>{{ ({customer:'Customer',supplier:'Supplier',cash:'Bank or safe'}[k])|ui }}</dt><dd>{{ names[t.account]|default(t.account)|replace({(' ('~(k|ui)~')'):''}) }}</dd></div>{% endif %}{% endfor %}{% if doc.reference %}<div><dt>{{ 'Reference'|ui }}</dt><dd><bdi>{{ doc.reference }}</bdi></dd></div>{% endif %}
+<section class="card studio-doc-actions">
+<header class="studio-doc-panel-head"><span class="studio-doc-icon">{{ icon('statement') }}</span><div><h2>{{ 'Document actions'|ui }}</h2><p><bdi>{{ doc.label ?: 'D-'~doc.id }}</bdi></p></div></header>
+<div class="doc-toolbar studio-doc-tools">
+{% if doc.kind=='sale' and not doc.voided %}<a class="button studio-doc-primary" href="{{ path('office',{branch:branch,section:'d',doc:doc.id,download:'invoice'}) }}" target="_blank">{{ icon('download') }}{{ 'Customer invoice'|ui }}</a>{% endif %}
+<button type="button" class="secondary" onclick="window.print()">{{ icon('print') }}{{ 'Print / save PDF'|ui }}</button>
+<button type="button" class="secondary doc-copy" data-copy-reference="{{ doc.label ?: ('D-'~doc.id) }}" data-copied="{{ 'Document number copied'|ui }}" data-copy-failed="{{ 'Could not copy the document number'|ui }}">{{ icon('statement') }}{{ 'Copy document number'|ui }}</button><span role="status" class="copy-status" hidden></span>
+<details class="doc-menu"><summary>{{ 'Export'|ui }}</summary><div><a href="{{ path('office',app.request.query.all|merge({branch:branch,section:'export',back:null})) }}">{{ 'Download CSV'|ui }}</a><a href="{{ path('office',app.request.query.all|merge({branch:branch,section:'workbook',back:null})) }}">{{ 'Excel workbook'|ui }}</a></div></details>
+{% if info.role!='viewer' and tasks[doc.kind] is defined and doc.kind!='reverse' and not (sale and doc.kind=='sale') %}<a class="button secondary" href="{{ path('task',{branch:branch,task:doc.kind|replace({'_':'-'})}) }}">{{ icon('plus') }}{{ tasks[doc.kind]|ui }}</a>{% endif %}
+{% if back %}<a class="button secondary doc-back back-link" href="{{ app.request.basePath ~ back }}">{{ 'Back'|ui }}</a>{% endif %}
+</div>
+{% if changeable %}<div class="studio-doc-corrections">
+{% if doc.import_amount is defined %}<button class="secondary" type="button" data-open="edit-dialog">{{ icon('edit') }}{{ 'Edit'|ui }}</button>{% elseif doc.kind in types|keys %}<a class="button secondary" href="{{ path('office',{branch:branch,section:'edit',doc:doc.id,back:back ?: here}) }}">{{ icon('edit') }}{{ 'Edit'|ui }}</a>{% endif %}
+<button type="button" class="secondary doc-delete" data-open="change">{{ icon('delete') }}{{ 'Delete'|ui }}</button>
+</div>{% endif %}
+</section>
+</aside>
+{% endset %}
+<div class="studio-document-workspace">
+<section class="card doc-card" id="sale-details"><div class="doc-head"><div><h2 class="studio-doc-heading no-print">{{ 'Transaction details'|ui }}</h2><p><bdi>{{ doc.day }}</bdi> · {{ 'Recorded by'|ui }} {{ doc.staff }}</p></div><span class="role{{ doc.voided ? ' deleted' }}">{{ (doc.voided ? 'Deleted' : 'Saved')|ui }}</span></div>
+<dl class="doc-details" aria-label="{{ 'Transaction details'|ui }}">{% for t in totals %}{% set k=t.account|split(':')|first %}{% if k in ['customer','supplier','cash'] %}<div><dt>{{ ({customer:'Customer',supplier:'Supplier',cash:'Bank or safe'}[k])|ui }}</dt><dd>{{ names[t.account]|default(t.account)|replace({(' ('~(k|ui)~')'):''}) }}</dd></div>{% endif %}{% endfor %}{% if doc.reference %}<div><dt>{{ 'Reference'|ui }}</dt><dd><bdi>{{ doc.reference }}</bdi></dd></div>{% endif %}
 {% for k,v in doc.details %}{% if v is not empty and (doc.kind not in ['sale','reissue','refund'] or k not in ['amount','source','cost','cost_currency','credit','void','commission']) and (k!='cost_currency' or doc.details.cost|default('') is not empty) and k not in ['override_by','override'] and (k not in ['source_rate','cost_rate'] or v!='1') %}<div class="{{ k in ['agency_fee','system_price','supplier_fee','service_fee'] ? 'no-print' : (k=='amount'?'document-amount-field':'') }}"><dt>{{ ({service_fee:'Our service fee',supplier_fee:'Supplier service fee'}[k]|default(k|replace({'_':' '})|capitalize))|ui }}</dt><dd><bdi>{{ k in ['from','to'] ? names[v]|default(v) : v }}</bdi></dd></div>{% endif %}{% endfor %}</dl>
-{% if doc.kind in ['sale','reissue','refund'] %}<div class="sale-summary"><div>{{ 'Selling price'|ui }}<strong><bdi>{{ doc.price }} {{ doc.details.source }}</bdi></strong></div><div class="no-print">{{ 'Supplier cost'|ui }}<strong><bdi>{{ doc.cost }} {{ doc.details.cost_currency ?: doc.details.source }}</bdi></strong></div>{% if doc.details.commission|default('') %}<div class="no-print">{{ 'Airline commission'|ui }}<strong><bdi>{{ doc.details.commission }} {{ doc.details.cost_currency ?: doc.details.source }}</bdi></strong></div>{% endif %}<div class="no-print">{{ 'Profit'|ui }}<strong><bdi>{{ doc.profit }} {{ info.view }}</bdi></strong></div></div>{% endif %}
+{% if doc.kind in ['sale','reissue','refund'] %}<div class="sale-summary"><div>{{ 'Selling price'|ui }}<strong><bdi>{{ doc.price }} {{ doc.details.source }}</bdi></strong>{% if doc.kind=='sale' and sale and sale.currency!=doc.details.source %}<small class="no-print studio-doc-profit-note">{{ 'Posted to customer statement'|ui }}: <bdi>{{ sale.posted_charge }} {{ sale.currency }}</bdi></small>{% endif %}</div><div class="no-print">{{ 'Supplier cost'|ui }}<strong><bdi>{{ doc.cost }} {{ doc.details.cost_currency ?: doc.details.source }}</bdi></strong></div>{% if doc.details.commission|default('') %}<div class="no-print">{{ 'Airline commission'|ui }}<strong><bdi>{{ doc.details.commission }} {{ doc.details.cost_currency ?: doc.details.source }}</bdi></strong></div>{% endif %}<div class="no-print">{{ 'Profit'|ui }}<strong class="{{ doc.profit starts with '-'?'negative':'' }}"><bdi>{{ doc.profit }} {{ info.view }}</bdi></strong><small class="no-print studio-doc-profit-note">{{ 'Total in'|ui }} <bdi>{{ info.view }}</bdi>{% if info.view!=info.base %}<br>{{ 'Booked profit'|ui }}: <bdi>{{ doc.book_profit }} {{ info.base }}</bdi>{% endif %}</small></div></div>{% endif %}
 </section>
 {% set mixed=totals|filter(t=>t.currency!=info.view)|length>0 %}
 <details class="doc-accounting{{ doc.kind in ['sale','reissue','refund'] ? ' no-print' }}"><summary>{{ 'Accounting details'|ui }}</summary><div class="scroll"><table><thead><tr><th>{{ 'Account'|ui }}</th>{% if mixed %}<th>{{ 'Currency'|ui }}</th>{% endif %}<th>{{ 'Debit'|ui }}</th><th>{{ 'Credit'|ui }}</th>{% if mixed %}<th>{{ 'Value in'|ui }} <bdi>{{ info.view }}</bdi></th>{% endif %}</tr></thead>
 <tbody>{% for t in totals %}<tr><td>{{ names[t.account]|default(t.account) }}</td>{% if mixed %}<td>{{ t.currency }}</td>{% endif %}<td><bdi>{{ t.native>0 ? t.amount }}</bdi></td><td><bdi>{{ t.native<0 ? t.amount|trim('-','left') }}</bdi></td>{% if mixed %}<td><bdi>{{ t.report }}</bdi></td>{% endif %}</tr>{% endfor %}</tbody></table></div></details>
+{{ documentActions }}
+</div>
 <script>(()=>{document.addEventListener('click',e=>document.querySelectorAll('.doc-menu[open]').forEach(m=>m.contains(e.target)||m.removeAttribute('open')));
 addEventListener('beforeprint',()=>document.querySelectorAll('.doc-accounting').forEach(d=>d.open=true));})();</script>
 {% if changeable %}<dialog id="change" class="confirm"><form method="post" action="{{ path('office',{branch:branch,section:'new'}) }}">{{ include('csrf.html.twig') }}<input type="hidden" name="amend" value="{{ doc.id }}"><input type="hidden" name="back" value="{{ back }}"><h2>{{ 'Delete this entry?'|ui }}</h2>

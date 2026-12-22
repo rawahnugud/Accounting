@@ -257,3 +257,127 @@
 .staff main .directory-entry{display:grid;gap:.85rem;min-width:0;padding:.75rem}
 .staff main .directory-entry>button{justify-self:start;max-width:100%;white-space:normal}
 .staff main .directory-entry label{display:block}
+
+/* Posted transaction workspace: focus on the actual document, put next steps
+   in a separate right/left-hand desk, and retain the original A4 content. */
+.staff #workspace:has(.studio-document-workspace){max-width:96rem}
+.staff .studio-document-workspace{
+ display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"record" "side" "journal";
+ align-items:start;gap:1rem;margin-block:1rem 1.4rem;min-width:0
+}
+.staff .studio-document-workspace>.doc-card{grid-area:record;display:flex;flex-direction:column;min-width:0;padding:1.25rem 1.4rem;border:1px solid var(--line);border-radius:13px;background:white;box-shadow:0 2px 7px #371a2907;margin:0}
+.staff .studio-document-workspace .doc-head{order:-3;align-items:center;padding:0 0 .85rem;margin:0 0 1rem;border-block-end:1px solid var(--line)}
+.staff .studio-document-workspace .studio-doc-heading{font-size:1.12rem;line-height:1.45;color:#392a34;margin:0 0 .25rem;font-weight:700}
+.staff .studio-document-workspace .doc-head p{font-size:.88rem;color:var(--form-help);line-height:1.5}
+.staff .studio-document-workspace .doc-head .role{padding:.4rem .65rem;font-size:.82rem;font-weight:650;border-radius:6px;white-space:nowrap}
+.staff .studio-document-workspace .doc-card .sale-summary{
+ order:-2;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));
+ background:#f7f2f4;border:1px solid #e9dde4;border-radius:10px;box-shadow:none;gap:0;
+ padding:0;margin:0 0 1.1rem;min-width:0
+}
+.staff .studio-document-workspace .sale-summary>div{padding:.85rem 1rem;min-width:0;font-size:.87rem;font-weight:560;color:#695661}
+.staff .studio-document-workspace .sale-summary>div + div{border-inline-start:1px solid #e7dbe2}
+.staff .studio-document-workspace .sale-summary>div strong{display:block;margin:.35rem 0 0;font-size:clamp(1.1rem,1.65vw,1.6rem);font-weight:710;line-height:1.35;overflow-wrap:anywhere;color:#32262e}
+.staff .studio-document-workspace .sale-summary>div:first-child strong{color:var(--wine)}
+.staff .studio-document-workspace .sale-summary>div:last-child strong{color:#286653}
+.staff .studio-document-workspace .sale-summary>div:last-child strong.negative{color:#a33147}
+.staff .studio-document-workspace .studio-doc-profit-note{font-size:.78rem;display:block;margin:.25rem 0 0;color:#655961}
+.staff .studio-document-workspace .doc-details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 1rem;margin:0;padding:0}
+.staff .studio-document-workspace .doc-details>div{display:block;min-width:0;border-block-end:1px solid #eee8ec;padding:.8rem .18rem}
+.staff .studio-document-workspace .doc-details dt{font-size:.84rem;color:#655961;font-weight:500;line-height:1.45}
+.staff .studio-document-workspace .doc-details dd{margin:.35rem 0 0;font-size:1rem;font-weight:630;line-height:1.5;overflow-wrap:anywhere;color:#2e262d}
+.staff .studio-document-workspace .doc-details>.document-amount-field{background:#f7f0f4;padding:.8rem;border-radius:7px;border:1px solid #e9dce4}
+.staff .studio-document-workspace .doc-details>.document-amount-field dd{color:var(--wine);font-size:1.22rem}
+.staff .studio-document-workspace>.doc-accounting{grid-area:journal;background:white;border:1px solid var(--line);border-radius:11px;padding:0;margin:0;box-shadow:0 2px 6px #371a2907;min-width:0}
+.staff .studio-document-workspace>.doc-accounting>summary{min-height:3.25rem;font-size:1rem;padding:.75rem 1.1rem;font-weight:650;color:#40303a}
+.staff .studio-document-workspace>.doc-accounting .scroll{margin:0;padding:0;border:0;box-shadow:none}
+.staff .studio-document-workspace>.doc-accounting table :is(th,td){padding:.75rem .9rem;font-size:.9rem;line-height:1.5}
+.staff .studio-doc-side{grid-area:side;display:grid;gap:.9rem;min-width:0}
+.staff .studio-doc-side .card{display:block;border:1px solid var(--line);border-radius:13px;background:white;padding:0;margin:0;box-shadow:0 2px 7px #371a2907;min-width:0;overflow:visible}
+.staff .studio-doc-panel-head{display:flex;align-items:center;gap:.7rem;padding:1rem 1.1rem;border-block-end:1px solid var(--line)}
+.staff .studio-doc-panel-head>div{min-width:0}
+.staff .studio-doc-panel-head h2{font-size:1rem;color:#382b34;font-weight:690;line-height:1.45;margin:0;overflow-wrap:anywhere}
+.staff .studio-doc-panel-head p{font-size:.8rem;margin:.2rem 0 0;color:var(--form-help);overflow-wrap:anywhere}
+.staff .studio-doc-icon{width:2.5rem;height:2.5rem;display:grid;place-items:center;background:#f3e7ee;color:var(--wine);border-radius:8px;flex:none}
+.staff .studio-doc-icon .icon{width:1.25rem;height:1.25rem}
+.staff .studio-doc-side .studio-customer-total{padding:1rem 1.1rem;background:#56213d;color:#fff}
+.staff .studio-customer-total span,.staff .studio-customer-total small{display:block;font-size:.83rem;line-height:1.5;color:#f3dce7}
+.staff .studio-customer-total strong{display:block;font-size:clamp(1.3rem,1.65vw,1.75rem);font-weight:720;line-height:1.4;margin:.25rem 0;max-width:100%;overflow-wrap:anywhere;color:#fff}
+.staff .studio-sale-due{display:flex;align-items:flex-start;justify-content:space-between;gap:.6rem;padding:.85rem 1.1rem;border-block-end:1px solid var(--line);flex-wrap:wrap}
+.staff .studio-sale-due span{color:var(--form-help);font-size:.86rem}
+.staff .studio-sale-due strong{color:#3e3038;font-size:.95rem;overflow-wrap:anywhere;max-width:100%;font-weight:680}
+.staff .studio-doc-side .studio-followup-actions,.staff .studio-doc-side .studio-doc-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem;padding:.85rem 1.1rem;margin:0;align-items:stretch}
+.staff .studio-doc-side .studio-doc-tools>.doc-menu,.staff .studio-doc-side .studio-doc-tools>.copy-status,.staff .studio-doc-side .studio-doc-primary{grid-column:1/-1}
+.staff .studio-doc-side :is(.button,button,.doc-menu>summary){display:flex;align-items:center;justify-content:center;gap:.4rem;font-size:.9rem;line-height:1.45;padding:.6rem .7rem;min-height:2.85rem;border-radius:8px;min-width:0;white-space:normal;text-align:center;text-decoration:none}
+.staff .studio-doc-side :is(.button,button,.doc-menu>summary) .icon{width:1rem;min-width:1rem;height:1rem}
+.staff .studio-doc-side .studio-doc-primary{background:var(--wine);color:#fff;border-color:var(--wine);font-weight:660;min-height:3rem}
+.staff .studio-doc-side .studio-doc-primary:hover{background:var(--deep);color:#fff}
+.staff .studio-doc-side .doc-menu>summary{justify-content:space-between}
+.staff .studio-doc-side .doc-menu>div{z-index:25}
+.staff .studio-doc-side .studio-doc-corrections{display:flex;justify-content:space-between;gap:.55rem;border-block-start:1px solid var(--line);padding:.75rem 1.1rem;flex-wrap:wrap}
+.staff .studio-doc-side .studio-doc-corrections>*{flex:1;min-width:5rem}
+.staff .studio-doc-side .studio-doc-corrections .doc-delete{color:#a33147;border-color:#e3cbd1}
+@media(min-width:1280px){
+ .staff .studio-document-workspace{grid-template-columns:minmax(0,1fr) minmax(18rem,22rem);grid-template-areas:"record side" "journal side";gap:1.1rem 1.25rem}
+}
+@media(max-width:900px){
+ .staff .studio-document-workspace .doc-details{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 .8rem}
+ .staff .studio-doc-side{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+ .staff .studio-doc-side:has(>.studio-doc-actions:only-child){grid-template-columns:1fr}
+}
+@media(max-width:650px){
+ .staff .studio-document-workspace{gap:.7rem;margin:.7rem 0 1rem}
+ .staff .studio-document-workspace>.doc-card{padding:.9rem}
+ .staff .studio-document-workspace .doc-head{padding-bottom:.7rem;margin-bottom:.7rem}
+ .staff .studio-document-workspace .doc-card .sale-summary{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:.5rem}
+ .staff .studio-document-workspace .sale-summary>div{padding:.65rem .7rem}
+ .staff .studio-document-workspace .sale-summary>div:first-child{grid-column:1/-1;border-block-end:1px solid #e7dbe2}
+ .staff .studio-document-workspace .sale-summary>div:nth-child(2){border-inline-start:0}
+ .staff .studio-document-workspace .sale-summary>div strong{font-size:1.12rem}
+ .staff .studio-document-workspace .doc-details{gap:0 .65rem}
+ .staff .studio-document-workspace .doc-details>div{padding:.65rem .1rem}
+ .staff .studio-document-workspace .doc-details dd{font-size:.92rem}
+ .staff .studio-document-workspace .doc-details dt{font-size:.8rem}
+ .staff .studio-doc-side{grid-template-columns:minmax(0,1fr)}
+ .staff .studio-doc-side .studio-followup-actions,.staff .studio-doc-side .studio-doc-tools{padding:.75rem .85rem}
+}
+@media(min-width:1280px){
+ .staff .studio-document-workspace{grid-template-rows:min-content minmax(0,1fr)}
+}
+@media(min-width:651px) and (max-width:1279px){
+ .staff .studio-doc-side{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+ .staff .studio-doc-side:has(>.studio-doc-actions:only-child){grid-template-columns:1fr}
+}
+.staff .entry-form .studio-currency-guide{grid-column:1/-1;background:#f3f6f4;color:#365747;border:1px solid #d9e6df;border-radius:8px;padding:.75rem .9rem}
+.staff .entry-form .studio-currency-guide>span{display:flex;align-items:center;gap:.5rem;font-size:.91rem;font-weight:600}
+.staff .entry-form .studio-currency-guide .icon{width:1.05rem;height:1.05rem;flex:none}
+.staff .entry-form .studio-currency-guide p{font-size:.84rem;line-height:1.5;margin:.3rem 0 0}
+.staff .entry-form .studio-currency-guide[hidden]{display:none!important}
+.staff .studio-review-impact{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.75rem;margin:1rem 0}
+.staff .studio-impact-card{padding:.9rem 1rem;background:#f7f2f4;border:1px solid #e6d9e1;border-radius:10px;min-width:0}
+.staff .studio-impact-card.customer-impact{background:#56213d;color:#fff;border-color:#56213d}
+.staff .studio-impact-card span,.staff .studio-impact-card small{display:block;font-size:.85rem;line-height:1.5;overflow-wrap:anywhere;color:#695461}
+.staff .studio-impact-card strong{display:block;font-size:clamp(1.25rem,1.8vw,1.6rem);line-height:1.4;margin:.35rem 0;color:#32262e;overflow-wrap:anywhere}
+.staff .studio-impact-card strong.negative{color:#a33147}
+.staff .studio-impact-card.customer-impact :is(span,strong,small){color:#fff}
+.staff .studio-loss-warning{display:flex;gap:.6rem;align-items:center;border:1px solid #edc4cc;color:#8d2a40;background:#fff0f3;padding:.8rem 1rem;border-radius:8px;font-weight:600}
+.staff .studio-loss-warning .icon{width:1.2rem;height:1.2rem;flex:none}
+
+/* Quiet statement: one primary balance, three totals, actual transactions.
+   Analysis lives outside the printable document and is opened only when needed. */
+.staff .statement-paper .studio-statement-currency{margin:.65rem 0 .3rem;font-size:.83rem;color:#655961;text-align:end;line-height:1.4}
+.staff main .studio-statement-analysis{max-width:66rem;margin:1rem auto;background:#fff;border:1px solid var(--line);border-radius:10px;padding:.25rem .95rem;box-shadow:none}
+.staff main .studio-statement-analysis>summary{min-height:2.85rem;display:flex;align-items:center;gap:.5rem;color:var(--wine);font-size:.95rem;font-weight:620}
+.staff .studio-statement-analysis .classification-note{margin:.5rem 0;color:#655961;font-size:.88rem;line-height:1.6}
+.staff .studio-statement-analysis .statement-ageing{margin:.7rem 0}
+.staff .statement-paper .statement-overview{border-color:#ded6db}
+.staff .statement-paper .statement-hero-balance{background:#f7f1f4}
+.staff .statement-paper .statement-totals{margin:.55rem 0 .7rem}
+.staff .statement-paper .statement-table tbody tr[data-line]>td{font-size:.92rem;line-height:1.5;padding-block:.65rem}
+.staff .statement-paper .statement-table tr[data-line] td.details .line{font-size:.9rem}
+@media(max-width:650px){
+ .staff .statement-paper .statement-table tbody tr[data-line]>td{font-size:.86rem;padding-block:.35rem}
+ .staff main .studio-statement-analysis{margin:.7rem 0;padding:.2rem .75rem}
+}
+.staff .entry-review .studio-confirm-loss{flex-basis:100%;display:flex;align-items:center;gap:.55rem;padding:.75rem .85rem;border:1px solid #edc4cc;background:#fff5f6;border-radius:8px;color:#8d2a40;font-weight:600;font-size:.92rem;line-height:1.5}
+.staff .entry-review .studio-confirm-loss>input{width:1.15rem;height:1.15rem;flex:none}
