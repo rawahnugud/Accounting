@@ -162,3 +162,14 @@
  .staff main .print-foot .thanks{font-style:normal;color:#781943;font-size:9pt;margin-bottom:1mm}
  .staff main .print-foot .company{font-size:8.5pt;font-weight:650;color:#3d3832}
 }
+
+/* Transaction pages are an internal workspace, not customer document artwork.
+   The purpose-built native PDF is available via Document actions. */
+@media print {
+ .staff #workspace:has(.studio-document-workspace) .studio-document-workspace,
+ .staff #workspace:has(.studio-document-workspace) .page-heading,
+ .staff #workspace:has(.studio-document-workspace) .print-meta,
+ .staff #workspace:has(.studio-document-workspace) > .print-foot {display:none!important}
+ .staff .document-print-instruction {display:block!important; padding:15mm 0;color:#332a2e}
+ .staff .document-print-instruction h2 {font-size:15pt;color:#781943}
+}

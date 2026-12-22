@@ -192,8 +192,9 @@ if (postingForm) {
 <section class="card studio-doc-actions">
 <header class="studio-doc-panel-head"><span class="studio-doc-icon">{{ icon('statement') }}</span><div><h2>{{ 'Document actions'|ui }}</h2><p><bdi>{{ doc.label ?: 'D-'~doc.id }}</bdi></p></div></header>
 <div class="doc-toolbar studio-doc-tools">
-{% if doc.kind=='sale' and not doc.voided %}<a class="button studio-doc-primary" href="{{ path('office',{branch:branch,section:'d',doc:doc.id,download:'invoice'}) }}" target="_blank">{{ icon('download') }}{{ 'Customer invoice'|ui }}</a>{% endif %}
-<button type="button" class="secondary" onclick="window.print()">{{ icon('print') }}{{ 'Print / save PDF'|ui }}</button>
+{% set pdfTitles={'sale':'Customer invoice','receipt':'Payment receipt','customer_refund':'Customer refund voucher','refund':'Credit note','reissue':'Additional service invoice','supplier_payment':'Payment voucher','supplier_refund':'Supplier refund receipt'} %}
+{% set printLabel=not doc.voided and not doc.reversal_of ? pdfTitles[doc.kind]|default('Accounting voucher') : 'Accounting voucher' %}
+<a class="button studio-doc-primary" href="{{ path('office',{branch:branch,section:'d',doc:doc.id,download:doc.kind=='sale' and not doc.voided and not doc.reversal_of?'invoice':'document'}) }}" target="_blank" rel="noopener">{{ icon('print') }}{{ printLabel|ui }} · PDF</a>
 <button type="button" class="secondary doc-copy" data-copy-reference="{{ doc.label ?: ('D-'~doc.id) }}" data-copied="{{ 'Document number copied'|ui }}" data-copy-failed="{{ 'Could not copy the document number'|ui }}">{{ icon('statement') }}{{ 'Copy document number'|ui }}</button><span role="status" class="copy-status" hidden></span>
 <details class="doc-menu"><summary>{{ 'Export'|ui }}</summary><div><a href="{{ path('office',app.request.query.all|merge({branch:branch,section:'export',back:null})) }}">{{ 'Download CSV'|ui }}</a><a href="{{ path('office',app.request.query.all|merge({branch:branch,section:'workbook',back:null})) }}">{{ 'Excel workbook'|ui }}</a></div></details>
 {% if info.role!='viewer' and tasks[doc.kind] is defined and doc.kind!='reverse' and not (sale and doc.kind=='sale') %}<a class="button secondary" href="{{ path('task',{branch:branch,task:doc.kind|replace({'_':'-'})}) }}">{{ icon('plus') }}{{ tasks[doc.kind]|ui }}</a>{% endif %}
@@ -206,6 +207,7 @@ if (postingForm) {
 </section>
 </aside>
 {% endset %}
+<div class="print-only document-print-instruction"><h2>{{ 'Use the dedicated document PDF'|ui }}</h2><p>{{ 'Open the PDF in Document actions to print or save the customer document.'|ui }}</p></div>
 <div class="studio-document-workspace">
 <section class="card doc-card" id="sale-details"><div class="doc-head"><div><h2 class="studio-doc-heading no-print">{{ 'Transaction details'|ui }}</h2><p><bdi>{{ doc.day }}</bdi> · {{ 'Recorded by'|ui }} {{ doc.staff }}</p></div><span class="role{{ doc.voided ? ' deleted' }}">{{ (doc.voided ? 'Deleted' : 'Saved')|ui }}</span></div>
 <dl class="doc-details" aria-label="{{ 'Transaction details'|ui }}">{% for t in totals %}{% set k=t.account|split(':')|first %}{% if k in ['customer','supplier','cash'] %}<div><dt>{{ ({customer:'Customer',supplier:'Supplier',cash:'Bank or safe'}[k])|ui }}</dt><dd>{{ names[t.account]|default(t.account)|replace({(' ('~(k|ui)~')'):''}) }}</dd></div>{% endif %}{% endfor %}{% if doc.reference %}<div><dt>{{ 'Reference'|ui }}</dt><dd><bdi>{{ doc.reference }}</bdi></dd></div>{% endif %}

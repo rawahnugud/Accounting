@@ -10,7 +10,7 @@
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/desk.css?v=1">
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/signature.css?v=1">
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/professional.css?v=1">
-<link rel="stylesheet" href="{{ app.request.basePath }}/assets/financial-documents.css?v=1">
+<link rel="stylesheet" href="{{ app.request.basePath }}/assets/financial-documents.css?v=2">
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/executive.css?v=1">
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/studio.css?v=2">
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/form-studio.css?v=6">
@@ -130,8 +130,8 @@ document.addEventListener('keydown',e=>{
 {% block page_context %}{% endblock %}
 {% block print_meta %}{% endblock %}
 </div>
-{% for error in app.flashes('error') %}<p role="alert">{{ error|ui }}</p>{% endfor %}
-{% for message in app.flashes('message') %}<p role="status">{{ message|ui }}</p>{% endfor %}
+{% for error in app.flashes('error') %}<p class="no-print" role="alert">{{ error|ui }}</p>{% endfor %}
+{% for message in app.flashes('message') %}<p class="no-print" role="status">{{ message|ui }}</p>{% endfor %}
 {% block content %}{% endblock %}
 {% if app.user %}<footer class="print-only print-foot">{% if doc is defined and doc and doc.kind in ['sale','receipt','reissue','customer_refund'] %}<p class="thanks">{{ 'Thank you for travelling with Midnight Travel.'|ui }}</p>{% endif %}<p class="company">{{ info.company|default('') }}</p>{% if profile.address|default('') or profile.contact|default('') %}<p class="contact">{{ [profile.address|default(''),profile.contact|default('')]|filter(v=>v)|join(' · ') }}</p>{% endif %}<p class="contact">{{ 'Issued on'|ui }} <bdi>{{ 'now'|date('Y-m-d') }}</bdi>{% if profile.registration|default('') %} · {{ 'Registration / tax number'|ui }} <bdi>{{ profile.registration }}</bdi>{% endif %}</p></footer>{% endif %}
 </main></div>
