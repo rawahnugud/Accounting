@@ -12,11 +12,11 @@
 {% set title=section=='dashboard'?'Dashboard':(section=='post'?(preview?'Review transaction':(chosen?:'Choose a task')):(doc?((types[doc.kind]|default(doc.kind))|ui)~' '~(doc.label ?: 'D-'~doc.id):'General ledger')) %}
 {% set choosing=section=='post' and not chosen and not payment %}
 {% block page_icon %}{% if section=='dashboard' %}<span class="workspace-icon no-print" aria-hidden="true">{{ icon('home') }}</span>{% endif %}{% endblock %}
-{% block page_context %}{% if section=='dashboard' or choosing %}<p class="context dashboard-context no-print">{{ info.company }} <span>{{ info.view }}</span></p>{% endif %}{% endblock %}
+{% block page_context %}{% if section=='dashboard' or choosing or (section=='report' and not doc) %}<p class="context dashboard-context no-print">{{ info.company }} <span>{{ info.view }}</span></p>{% endif %}{% endblock %}
 {% block print_meta %}{% if doc %}<dl class="print-only print-meta"><dt>{{ 'Date'|ui }}</dt><dd><bdi>{{ doc.day }}</bdi></dd><dt>{{ 'Recorded by'|ui }}</dt><dd>{{ doc.staff }}</dd>{% if doc.voided %}<dt>{{ 'Status'|ui }}</dt><dd class="deleted">{{ 'Deleted'|ui }}</dd>{% endif %}</dl>{% endif %}{% endblock %}
 {% block content %}
 {% set here=app.request.pathInfo~(app.request.queryString?'?'~app.request.queryString:'') %}
-{% if not doc and section!='dashboard' and not choosing %}<p class="context">{{ info.company }} <span>{{ info.view }}</span></p>{% endif %}
+{% if not doc and section not in ['dashboard','report'] and not choosing %}<p class="context">{{ info.company }} <span>{{ info.view }}</span></p>{% endif %}
 {% if section=='dashboard' %}
 
 <section class="daily-work no-print" aria-labelledby="daily-work-title">
@@ -50,12 +50,12 @@
 {% set reports=path('office',{branch:branch,section:'reports'}) %}
 <section class="dashboard-totals no-print" aria-label="{{ 'Business figures'|ui }}">
 {% for label,target in {'Sales this month':monthly,'Receivables':reports,'Cash':reports} %}
-<a href="{{ target }}"><span>{{ label|ui }}</span><strong><bdi>{{ metrics[label] }} {{ info.view }}</bdi></strong></a>
+<a href="{{ target }}"><span class="metric-icon">{{ icon({'Sales this month':'sale','Receivables':'statement','Cash':'cash'}[label]) }}</span><span class="metric-label">{{ label|ui }}</span><strong><bdi>{{ metrics[label] }}</bdi><small><bdi>{{ info.view }}</bdi></small></strong></a>
 {% endfor %}
 </section>
 {# Recent sales and the figures fold away; each browser remembers whether each was left open. #}
 <div class="dashboard-secondary">
-<details class="board-more recent-sales" data-key="salesOpen"><summary>{{ icon('sale') }}{{ 'Recent sales'|ui }}</summary>
+<details class="board-more recent-sales" data-key="salesOpen" open><summary>{{ icon('sale') }}{{ 'Recent sales'|ui }}</summary>
 <p class="page-links"><a href="{{ path('office',{branch:branch,section:'ledger'}) }}">{{ 'General ledger'|ui }}</a></p>
 <div class="scroll"><table><thead><tr><th>{{ 'Document'|ui }}</th><th>{{ 'Customer'|ui }}</th><th>{{ 'Date'|ui }}</th><th>{{ 'Selling price'|ui }}</th><th>{{ 'Sales'|ui }} ({{ info.view }})</th><th>{{ 'Gross profit'|ui }} ({{ info.view }})</th>{% if info.role!='viewer' %}<th></th>{% endif %}</tr></thead>
 <tbody>{% for sale in recentSales %}<tr><td><a href="{{ path('office',{branch:branch,section:'d',doc:sale.id}) }}">D-{{ sale.id }}</a> · {{ sale.reference }}</td><td>{{ sale.customer }}</td><td><bdi>{{ sale.day }}</bdi></td><td><bdi>{{ sale.price }}</bdi></td><td><bdi>{{ sale.total }}</bdi></td><td><bdi>{{ sale.margin }}</bdi></td>{% if info.role!='viewer' %}<td>{{ include('row_actions.html.twig',{id:sale.id}) }}</td>{% endif %}</tr>{% else %}<tr><td colspan="7">{{ 'Saved sales will appear here.'|ui }}</td></tr>{% endfor %}</tbody></table></div>
@@ -126,7 +126,7 @@
 <div class="tiles">{% for b in banks %}<a href="{{ path('office',{branch:branch,section:'statement',account:'cash:'~b.id,list:b.kind}) }}"><span>{{ b.name }}</span><strong class="{{ b.balance starts with '-' ? 'negative' }}"><bdi>{{ b.balance }}</bdi> <bdi>{{ b.currency }}</bdi></strong>{% if b.currency!=info.view %}<small><bdi>{{ b.report }} {{ info.view }}</bdi></small>{% endif %}</a>{% endfor %}</div></section>{% endif %}
 </details>
 </div>
-<script>document.querySelectorAll('details[data-key]').forEach(function(d){var k=d.dataset.key;try{d.open=localStorage.getItem(k)==='1'}catch(e){}d.addEventListener('toggle',function(){try{localStorage.setItem(k,d.open?'1':'0')}catch(e){}})})</script>
+<script>document.querySelectorAll('details[data-key]').forEach(function(d){var k=d.dataset.key;try{var saved=localStorage.getItem(k);if(saved!==null)d.open=saved==='1'}catch(e){}d.addEventListener('toggle',function(){try{localStorage.setItem(k,d.open?'1':'0')}catch(e){}})})</script>
 {% elseif section=='post' %}
 {% if payment %}
 <form class="card task-form linked-payment-form" method="post">
@@ -195,10 +195,10 @@ addEventListener('beforeprint',()=>document.querySelectorAll('.doc-accounting').
 document.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>open(b.dataset.open)));
 document.querySelectorAll('dialog [data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
 if(location.hash==='#change')open('change');})();</script>{% endif %}
-{% else %}<form method="get" class="card filter-bar workspace-filter"><div class="workspace-block-title"><span class="workspace-icon">{{ icon('search') }}</span><div><h2>{{ 'Find an entry'|ui }}</h2></div></div>{% if branch %}<input type="hidden" name="branch" value="{{ branch }}">{% endif %}<div class="grid"><label>{{ 'From'|ui }}<input type="date" name="from" value="{{ app.request.query.get('from') }}"></label><label>{{ 'Through'|ui }}<input type="date" name="to" value="{{ app.request.query.get('to') }}"></label>
+{% else %}<form method="get" class="card filter-bar workspace-filter"><div class="workspace-block-title"><span class="workspace-icon">{{ icon('search') }}</span><div><h2>{{ 'Find an entry'|ui }}</h2></div></div>{% if branch %}<input type="hidden" name="branch" value="{{ branch }}">{% endif %}<div class="ledger-search-bar"><label>{{ 'Ticket, PNR, airline, service or reference'|ui }}<input name="search" value="{{ app.request.query.get('search') }}"></label><button>{{ icon('search') }}{{ 'Apply filters'|ui }}</button></div><details class="ledger-advanced focus-disclosure"{{ app.request.query.get('from') or app.request.query.get('to') or app.request.query.get('account') or app.request.query.get('history') or app.request.query.get('user') ? ' open' }}><summary>{{ icon('filter') }} {{ 'More filters'|ui }}</summary><div class="grid"><label>{{ 'From'|ui }}<input type="date" name="from" value="{{ app.request.query.get('from') }}"></label><label>{{ 'Through'|ui }}<input type="date" name="to" value="{{ app.request.query.get('to') }}"></label>
 <label>{{ 'Account or statement'|ui }}<select name="account"><option value="">{{ 'All accounts'|ui }}</option>{% for k,n in names %}<option value="{{ k }}" {{ app.request.query.get('account')==k?'selected' }}>{{ n }}</option>{% endfor %}</select></label>
 <label>{{ 'Transaction history'|ui }}<select name="history"><option value="">{{ 'All'|ui }}</option>{% for key,label in historyViews %}<option value="{{ key }}" {{ history==key?'selected' }}>{{ label|ui }}</option>{% endfor %}</select></label>
-<label>{{ 'Ticket, PNR, airline, service or reference'|ui }}<input name="search" value="{{ app.request.query.get('search') }}"></label><label>{{ 'Staff'|ui }}<select name="user"><option value="">{{ 'All staff'|ui }}</option>{% for s in staff %}<option value="{{ s.id }}" {{ app.request.query.get('user')==s.id?'selected' }}>{{ s.name }}</option>{% endfor %}</select></label></div><button>{{ icon('filter') }}{{ 'Apply filters'|ui }}</button></form><div class="actions page-links"><button onclick="window.print()">{{ icon('print') }}{{ 'Print / save PDF'|ui }}</button><a href="{{ path('office',app.request.query.all|merge({branch:branch,section:'export',back:null})) }}">{{ 'Download CSV'|ui }}</a> <a href="{{ path('office',app.request.query.all|merge({branch:branch,section:'workbook',back:null})) }}">{{ 'Excel workbook'|ui }}</a></div>{% endif %}
+<label>{{ 'Staff'|ui }}<select name="user"><option value="">{{ 'All staff'|ui }}</option>{% for s in staff %}<option value="{{ s.id }}" {{ app.request.query.get('user')==s.id?'selected' }}>{{ s.name }}</option>{% endfor %}</select></label></div></details></form><div class="actions page-links"><button onclick="window.print()">{{ icon('print') }}{{ 'Print / save PDF'|ui }}</button><a href="{{ path('office',app.request.query.all|merge({branch:branch,section:'export',back:null})) }}">{{ 'Download CSV'|ui }}</a> <a href="{{ path('office',app.request.query.all|merge({branch:branch,section:'workbook',back:null})) }}">{{ 'Excel workbook'|ui }}</a></div>{% endif %}
 {% if not doc %}<details class="account-totals"><summary>{{ 'Account totals'|ui }} ({{ totals|length }})</summary><div class="scroll"><table><tr><th>{{ 'Account'|ui }}</th><th>{{ 'Currency'|ui }}</th><th>{{ 'Net debit / (credit)'|ui }}</th><th><bdi>{{ info.view }}</bdi></th></tr>{% for t in totals %}<tr><td>{{ names[t.account]|default(t.account) }}</td><td>{{ t.currency }}</td><td><bdi>{{ t.amount }}</bdi></td><td><bdi>{{ t.report }}</bdi></td></tr>{% endfor %}</table></div></details>{% endif %}<script>addEventListener('beforeprint',()=>document.querySelectorAll('.account-totals').forEach(d=>d.open=true));</script>
 {% endif %}
 {% if section=='report' and not doc %}<h2>{{ 'Journal entries'|ui }}</h2>{% if truncated %}<p class="setup-note">{{ 'Showing the latest 500 lines. Use the filters above, or download the CSV for every line.'|ui }}</p>{% endif %}

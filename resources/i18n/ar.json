@@ -1071,5 +1071,6 @@
   "Unpaid salaries and wages are current liabilities. Paying them reduces the amount owed, not expenses again.": "المرتبات والأجور غير المسددة من الخصوم المتداولة. وعند سدادها ينخفض الالتزام دون تسجيل المصروف مرة أخرى.",
   "Salaries and wages are expenses when earned, with unpaid amounts recorded under current liabilities.": "تُسجل المرتبات والأجور كمصروف عند الاستحقاق، وتُدرج المبالغ غير المسددة ضمن الخصوم المتداولة.",
   "The statement shows all movements on this account.": "يعرض كشف الحساب جميع حركات هذا الحساب.",
-  "Only enter an opening value not already recorded in the books. Do not record an existing purchase twice.": "أدخل فقط القيمة الافتتاحية غير المسجلة سابقاً في الدفاتر. لا تسجل عملية شراء موجودة مرتين."
+  "Only enter an opening value not already recorded in the books. Do not record an existing purchase twice.": "أدخل فقط القيمة الافتتاحية غير المسجلة سابقاً في الدفاتر. لا تسجل عملية شراء موجودة مرتين.",
+  "More filters": "المزيد من خيارات البحث"
 }
