@@ -10,7 +10,7 @@ final class Books
 {
     public const ADMIN_TYPES = ['opening','opening_party','reverse','deposit','withdrawal','payroll','advance','recovery','salary_payment','liability','loan'];
     public const ASSET_TYPES=['asset_opening','asset_purchase','asset_depreciation'];
-    public const EXPENSE_CATEGORIES = ['Rent','Utilities','Staff costs','Visa and government fees','Bank charges','Office supplies','Marketing','Transport','Communication','Maintenance'];
+    public const EXPENSE_CATEGORIES = ['Rent','Utilities','Staff costs','Visa and government fees','Bank charges','Office supplies','Marketing','Transport','Communication','Maintenance','Profit-sharing commissions'];
     public const TYPES = [
         'sale'=>'Service sale', 'reissue'=>'Ticket reissue (incremental amounts)', 'refund'=>'Customer and supplier credit',
         'receipt'=>'Customer receipt', 'supplier_payment'=>'Supplier payment', 'customer_refund'=>'Pay customer refund',

@@ -1,0 +1,37 @@
+.staff main .profit-share-page{max-width:75rem;min-width:0;margin:auto}
+.staff main .profit-share-page .card{padding:1rem 1.1rem;border-radius:12px;margin-block:.7rem;background:#fff}
+.staff main .profit-select,.staff main .profit-beneficiary-form{display:grid;grid-template-columns:minmax(12rem,1fr) minmax(9rem,12rem) auto;gap:.75rem;align-items:end}
+.staff main .profit-select label,.staff main .profit-split-row label,.staff main .profit-beneficiary-form label{display:block;font-size:.88rem;font-weight:650}
+.staff main .profit-select :is(input,select),.staff main .profit-split-row :is(input,select),.staff main .profit-beneficiary-form :is(input,select){display:block;width:100%;min-height:46px;font-size:1rem;margin:.3rem 0 0}
+.staff main .profit-summary header,.staff main .profit-recipients header,.staff main .profit-history header{display:flex;justify-content:space-between;align-items:center;gap:.65rem;margin:0 0 .75rem;padding:0;min-height:0}
+.staff main .profit-summary h2,.staff main .profit-recipients h2,.staff main .profit-history h2{margin:0;font-size:1.15rem}
+.profit-summary header p{margin:.2rem 0;color:#6d6068;font-size:.87rem}
+.profit-status{padding:.35rem .65rem;background:#f4e8ef;color:#6e2149;border-radius:7px;font-weight:650;font-size:.85rem}.profit-status.closed{color:#216f58;background:#e7f4ec}
+.profit-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.55rem}
+.profit-metrics>div{padding:.7rem .8rem;border:1px solid #e7dfe4;border-radius:8px;display:grid;gap:.35rem;min-width:0}
+.profit-metrics>div:last-child{background:#f5e8ef;border-color:#d8b7c9;color:#701b46}
+.profit-metrics span{font-size:.84rem;color:#5d4f58}.profit-metrics strong{font-size:clamp(.9rem,1.5vw,1.3rem);overflow-wrap:anywhere}
+.profit-hint,.profit-share-page .profit-recipients>p,.profit-confirm p{font-size:.88rem;color:#6c6068;margin:.7rem 0 0;line-height:1.5}
+.profit-split-row{display:grid;grid-template-columns:minmax(12rem,1fr) minmax(5rem,10rem) auto;gap:.6rem;align-items:end;margin-block:.5rem}
+.profit-split-row>button{width:42px;min-height:44px;padding:0}
+.profit-split-toolbar{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;justify-content:space-between;margin:.85rem 0}
+#profit-total-percent{font-weight:700;color:#983436;padding:.45rem .75rem;border:1px solid #e6d4d6;border-radius:7px}#profit-total-percent.valid{color:#146c4e;background:#edf6f1}
+.staff main .profit-add-beneficiary{margin-top:.8rem}.staff main .profit-add-beneficiary form{padding:.7rem}.profit-add-beneficiary summary{font-weight:650}
+.profit-warning{padding:.7rem .85rem;background:#fff3df;color:#75501d;border-radius:7px}
+.profit-confirm{margin-top:.7rem}.profit-confirm :is(button,a){margin-block-start:.6rem}
+.staff main .profit-access{max-width:44rem;padding:1rem 1.2rem}.profit-access .settings-entry-form{display:grid;gap:.8rem}
+.staff main .dashboard-profit-link{margin-bottom:.65rem}
+@media(max-width:650px){.staff main .profit-select,.staff main .profit-beneficiary-form{grid-template-columns:1fr}.profit-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.profit-split-row{grid-template-columns:minmax(0,1fr) minmax(4rem,5rem) auto;gap:.35rem}.staff main .profit-share-page .card{padding:.7rem}.profit-split-row>button{width:34px}.profit-split-toolbar{justify-content:flex-start}}
+@media(max-width:650px){
+ .profit-recipients .scroll:has(.profit-allocation-table){overflow:visible}
+ .staff main .profit-allocation-table{display:block;width:100%;min-width:0;border:0}
+ .profit-allocation-table thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .profit-allocation-table tbody{display:block}
+ .staff main .profit-allocation-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;background:#fff;border:1px solid #e5dce1;border-radius:9px;padding:.65rem;margin:.45rem 0}
+ .staff main .profit-allocation-table td{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;white-space:normal;overflow-wrap:anywhere;min-width:0;padding:0!important;border:0!important;background:transparent!important;text-align:start!important}
+ .staff main .profit-allocation-table td:first-child{font-weight:650}
+ .profit-allocation-table td::before{content:attr(data-profit-label);font-size:.75rem;font-weight:500;color:#716470;margin-bottom:.18rem}
+ .staff main .profit-allocation-table td[colspan]{grid-column:1/-1}
+}
+@media(min-width:651px){.staff main .profit-select{grid-template-columns:minmax(12rem,1fr) minmax(9rem,12rem) minmax(10rem,13rem) auto}}
+.profit-distributable{margin:.6rem 0 0!important;padding:.55rem .65rem;background:#f3e7ee;color:#74204d;border-radius:7px}

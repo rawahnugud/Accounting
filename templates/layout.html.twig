@@ -15,6 +15,7 @@
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/studio.css?v=2">
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/form-studio.css?v=6">
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/account-directory.css?v=1">
+<link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/profit-sharing.css?v=1">
 <link rel="icon" href="{{ app.request.basePath }}/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="{{ app.request.basePath }}/assets/favicon.png"><link rel="apple-touch-icon" href="{{ app.request.basePath }}/assets/apple-touch-icon.png">
 <script>try{if(localStorage.getItem('studio-sidebar-theme')==='light')document.documentElement.dataset.theme='light'}catch(e){}</script>
 </head>
@@ -34,10 +35,11 @@
 {% set hasWorkspace=(branch is defined and info is defined) or is_granted('ROLE_ADMIN') %}
 {% set navBranch=hasWorkspace and info is defined ? branch : 0 %}
 {% set admin=is_granted('ROLE_ADMIN') %}
+{% set profitAccess=profit_share_access(app.user.userIdentifier) %}
 {% set statementView=route=='office' and app.request.query.get('view')=='statement' %}
 {% set mobileSubmenuActive=(route=='work_area' and routeSection in ['staff-salaries','services']) or routeSection=='statements' or route=='daily_review' %}
 {% set submenuActive=
-    ((route in ['office','task']) and routeSection not in ['dashboard','statements']) or (route in ['control','activity','migration'] and not (route=='control' and app.request.query.get('directory')=='1')) %}
+    ((route in ['office','task']) and routeSection not in ['dashboard','statements']) or route in ['profit_share','profit_share_access'] or (route in ['control','activity','migration'] and not (route=='control' and app.request.query.get('directory')=='1')) %}
 <aside class="sidebar">
 <a class="studio-brand" href="{{ path('home') }}"><img class="studio-logo-dark" src="{{ app.request.basePath }}/assets/midnight-travel-light.png" width="600" height="176" alt="Midnight Travel"><img class="studio-logo-light" src="{{ app.request.basePath }}/assets/midnight-travel.png" width="600" height="176" alt="Midnight Travel"><span>{{ 'Accounting'|ui }}</span></a>
 <p class="studio-nav-label">{{ 'Financial workspace'|ui }}</p>
@@ -62,6 +64,7 @@
 {% if hasWorkspace %}
 <a class="nav-entry nav-mobile-only" href="{{ path('work_area',{branch:navBranch,section:'services'}) }}" {% if route=='work_area' and routeSection=='services' %}aria-current="page"{% endif %}>{{ icon('sale') }}<span>{{ 'Services'|ui }}</span></a>
 {% if (info.role ?? 'admin')!='viewer' %}<a class="nav-entry" href="{{ path('office',{branch:navBranch,section:'new'}) }}" {% if routeSection=='post' %}aria-current="page"{% endif %}>{{ icon('plus') }}<span>{{ 'Record transaction'|ui }}</span></a>{% endif %}
+{% if profitAccess.allowed %}<a class="nav-entry" href="{{ path('profit_share',{branch:navBranch}) }}" {% if route=='profit_share' %}aria-current="page"{% endif %}>{{ icon('chart') }}<span>{{ 'Monthly profit sharing'|ui }}</span></a>{% endif %}
 <a class="nav-entry" href="{{ path('daily_review',{branch:navBranch}) }}" {% if route=='daily_review' %}aria-current="page"{% endif %}>{{ icon('check') }}<span>{{ 'Daily review'|ui }}</span></a>
 <a class="nav-entry" href="{{ path('office',{branch:navBranch,section:'statement'}) }}" {% if statementView %}aria-current="page"{% endif %}>{{ icon('statement') }}<span>{{ 'Account statements'|ui }}</span></a>
 <a class="nav-entry" href="{{ path('office',{branch:navBranch,section:'ledger'}) }}" {% if routeSection=='report' and not statementView %}aria-current="page"{% endif %}>{{ icon('list') }}<span>{{ 'General ledger'|ui }}</span></a>
