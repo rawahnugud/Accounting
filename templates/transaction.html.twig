@@ -1,10 +1,10 @@
 {% if not chosen %}
 {% set everyday=['sale','receipt','supplier_payment','transfer','balance_transfer'] %}
 <div class="task-picker no-print">
-<div class="task-links daily">{% for code in everyday %}<a href="{{ path('task',{branch:branch,task:code|replace({'_':'-'})}) }}">{{ icon(code) }}<span>{{ tasks[code]|ui }}</span></a>{% endfor %}</div>
+<div class="task-links daily">{% for code in everyday %}<a href="{{ path('task',{branch:branch,task:code|replace({'_':'-'})}) }}">{{ icon(code) }}<span>{{ (code=='sale'?'Ticket and service operations':tasks[code])|ui }}</span></a>{% endfor %}</div>
 <div class="task-picker-groups">
 {% for group,items in groups %}
-{% set extra=items|filter((label,code)=>code not in everyday and info.role!='viewer') %}
+{% set extra=items|filter((label,code)=>code not in everyday and code!='reissue' and info.role!='viewer') %}
 {% if extra %}<details><summary>{{ icon(group) }}{{ group|ui }}</summary><div class="task-links">{% for code,label in extra %}<a href="{{ path('task',{branch:branch,task:code|replace({'_':'-'})}) }}">{{ icon(code) }}{{ label|ui }}</a>{% endfor %}</div></details>{% endif %}
 {% endfor %}
 </div></div>
@@ -46,6 +46,10 @@
   <div class="entry-heading-meta"><a class="back-link" href="{{ cancel ?: path('office',{branch:branch,section:'new'}) }}">{{ (cancel?'Back':'Choose a different task')|ui }}</a>
   <p class="required-hint">{{ 'Fields marked with an asterisk are required.'|ui }}</p></div>
 </div>
+{% if kind in ['sale','reissue'] and not f.amend|default(0) and not f.request_key|default('') and app.request.method=='GET' %}
+<nav class="ticket-operation-switch" aria-label="{{ 'Ticket and service operations'|ui }}">
+<a href="{{ path('task',{branch:branch,task:'sale'}) }}" {% if kind=='sale' %}aria-current="page"{% endif %}>{{ 'New sales invoice'|ui }}</a><a href="{{ path('task',{branch:branch,task:'reissue'}) }}" {% if kind=='reissue' %}aria-current="page"{% endif %}>{{ 'Reissue'|ui }}</a>
+</nav><p class="ticket-operation-hint">{{ (kind=='reissue'?'Record only the additional charge and supplier cost for the original ticket.':'Choose a new sale or a ticket reissue before entering the details.')|ui }}</p>{% endif %}
 <form class="card task-form with-summary entry-form" method="post">{{ include('csrf.html.twig') }}
 <div class="form-main">
 {% if f.amend|default(0) %}<h2>{{ 'Amend document'|ui }} D-{{ f.amend }}</h2><input type="hidden" name="amend" value="{{ f.amend }}">{% endif %}{% if f.back|default('') %}<input type="hidden" name="back" value="{{ f.back }}">{% endif %}

@@ -332,6 +332,14 @@ final class OfficeController extends AbstractController
                 return $this->redirectToRoute($quickRoute,$quickParams);
             }
             $setup=(string)$r->query->get('setup','');
+            if ($r->query->get('directory')==='1') {
+                $params=['directory'=>1];
+                foreach (['kind','q','currency'] as $key) {
+                    $value=(string)$r->query->get($key,'');
+                    if ($value!=='') { $params[$key]=$value; }
+                }
+                return $this->redirectToRoute('control',$params);
+            }
             return $this->redirectToRoute('control',$setup!=='' ? ['setup'=>$setup,'branch'=>(int)($f['branch'] ?? 0),'kind'=>($f['kind'] ?? 'customer')] : []);
         }
         return $this->render('control.html.twig',[

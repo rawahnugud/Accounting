@@ -28,7 +28,7 @@
 {% set cashSection=scope=='bank' or desk=='bank' or history in ['bank-in','bank-out']?'banks':(scope=='safe' or desk=='safe' or history in ['safe-in','safe-out']?'cash-safe':'') %}
 <details class="tabos-menu" data-section="services"{{ ((route=='work_area' and routeSection=='services') or task in ['sale','reissue','refund','customer-refund'] or (not statement and history in ['sales','refunds']))?' data-current' }}>{{ link.heading('Services','sale') }}<div class="tabos-options">
 <details class="tabos-sub"><summary>{{ 'Sales'|ui }}</summary><div class="tabos-options">
-{% if canPost %}{{ link.task('sale','New sales invoice',navBranch) }}{{ link.task('reissue','Record a ticket reissue',navBranch) }}{% endif %}
+{% if canPost %}{{ link.task('sale','Ticket and service operations',navBranch) }}{% endif %}
 {{ link.office('ledger','Sales invoices',navBranch,'',{history:'sales'}) }}
 </div></details>
 <details class="tabos-sub"><summary>{{ 'Refunds'|ui }}</summary><div class="tabos-options">
@@ -39,7 +39,8 @@
 {{ link.area('services','Services',navBranch) }}
 {{ link.office('statement','Account statement',navBranch,'',{list:'customer'}) }}
 </div></details>
-<details class="tabos-menu" data-section="chart"{{ ((route=='work_area' and routeSection=='accounts') or (statement and not cashSection))?' data-current' }}>{{ link.heading('Accounts','list') }}<div class="tabos-options">
+<details class="tabos-menu" data-section="chart"{{ ((route=='work_area' and routeSection=='accounts') or (statement and not cashSection) or (route=='control' and app.request.query.get('directory')=='1'))?' data-current' }}>{{ link.heading('Accounts','list') }}<div class="tabos-options">
+{% if admin %}<a href="{{ path('control',{directory:1}) }}">{{ 'Account directory'|ui }}</a>{% endif %}
 {% for category,items in {'Assets':['Current assets','Non-current assets'],'Liabilities':['Current liabilities','Non-current liabilities']} %}
 <details class="tabos-sub"><summary>{{ category|ui }}</summary><div class="tabos-options">
 {{ link.area('accounts',category,navBranch,{category:category}) }}
@@ -115,8 +116,9 @@
 {{ link.setting('access','Manage staff access',navBranch) }}
 {{ link.setting('staff password','Set staff password',navBranch) }}
 </div></details>
-<details class="tabos-menu" data-section="control"{{ (route=='control' and not settingsUser) or route in ['activity','migration']?' data-current' }}>{{ link.heading('Control panel','settings') }}<div class="tabos-options">
+<details class="tabos-menu" data-section="control"{{ (route=='control' and not settingsUser and app.request.query.get('directory')!='1') or route in ['activity','migration']?' data-current' }}>{{ link.heading('Control panel','settings') }}<div class="tabos-options">
 <a href="{{ path('control') }}">{{ 'Administration'|ui }}</a>
+<a href="{{ path('control',{directory:1}) }}">{{ 'Account directory'|ui }}</a>
 {{ link.setting('company profile','Company details',navBranch) }}
 {{ link.setting('currency','Add currency',navBranch) }}
 {{ link.setting('rate','Set exchange rate',navBranch) }}

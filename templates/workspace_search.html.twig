@@ -21,7 +21,7 @@
                 {% endfor %}
                 <a data-command data-alias="add cash" href="{{ path('work_area',{branch:navBranch,section:'cash-safe',action:'deposit'}) }}#add-cash"><span>{{ icon('transfer') }}</span><b>{{ 'Add cash'|ui }}</b></a>
             {% endif %}
-            {% if admin %}<a data-command data-alias="settings administration" href="{{ path('control') }}"><span>{{ icon('settings') }}</span><b>{{ 'Administration'|ui }}</b></a>{% endif %}
+            {% if admin %}<a data-command data-alias="account directory accounts manage clients suppliers" href="{{ path('control',{directory:1}) }}"><span>{{ icon('list') }}</span><b>{{ 'Account directory'|ui }}</b></a><a data-command data-alias="settings administration" href="{{ path('control') }}"><span>{{ icon('settings') }}</span><b>{{ 'Administration'|ui }}</b></a>{% endif %}
         </section>
         <div id="command-remote"></div><p id="command-status" role="status" aria-live="polite"></p>
     </div>

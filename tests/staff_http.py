@@ -102,6 +102,7 @@ with tempfile.TemporaryDirectory() as temp:
             call("/branches/2",status=404)
             call("/banks?branch=2",status=404)
             call("/services?branch=2",status=404)
+            call("/settings?directory=1",status=403)
             services = call("/services")
             taskhub = services.split('<main id="workspace"',1)[1]
             assert ('href="/sale"' in taskhub and 'href="/refund"' in taskhub) == (role != "viewer")
@@ -215,7 +216,8 @@ with tempfile.TemporaryDirectory() as temp:
         assert 'استلام النقد' in call("/cash-safe") and 'صرف النقد' in call("/cash-safe")
         assert 'إضافة نقد' in call("/dashboard")
         assert 'الدليل المحاسبي' in call("/accounts") and 'قيود اليومية' in call("/accounts")
-        assert 'فاتورة مبيعات جديدة' in call("/services")
+        assert 'عمليات التذاكر والخدمات' in call("/services")
+        assert 'إعادة إصدار' in call("/sale")
 
         call("/dashboard?lang=en")
         assert conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]==0
@@ -263,7 +265,7 @@ with tempfile.TemporaryDirectory() as temp:
         assert "Register supplier" in control
         supplier_form = call("/settings?setup=party&kind=supplier")
         assert re.search(r'<option value="supplier" selected', supplier_form)
-        directory = call("/settings")
+        directory = call("/settings?directory=1")
         assert re.search(r'href="[^"]*account=customer(?:%3A|:)1[^"]*">Client A</a>', directory)
         invalid_rate = call("/settings?setup=rate", dict(_token=token, action="rate", branch=1,
                             currency="USD", day="2026-01-01", rate="2500"))
@@ -506,8 +508,12 @@ with tempfile.TemporaryDirectory() as temp:
         assert conn.execute("SELECT native_minor FROM entries JOIN documents ON documents.id=document_id WHERE reference='ARS corrected' AND account='supplier:2'").fetchone()==(-600,)
         call("/settings",dict(_token=token,action="party",branch=1,kind="customer",name="Typoo",currency="USD"))
         party=conn.execute("SELECT id FROM parties WHERE name='Typoo'").fetchone()[0]
+        directory=call("/settings?directory=1")
+        assert 'account-directory-search' in directory and 'Typoo' in directory and 'data-kind="customer"' in directory
+        assert f'edit=party:{party}' in directory or f'edit=party%3A{party}' in directory
+        assert 'value="Typoo"' in call(f"/settings?directory=1&edit=party:{party}")
         edit=dict(_token=token,directory="party",record=party,reason="Typo",name="Corrected",detail="Contact")
-        call("/settings",dict(edit,action="Edit account"))
+        assert 'Corrected' in call("/settings?directory=1&kind=customer",dict(edit,action="Edit account"))
         call("/settings",dict(edit,action="Delete unused account"))
         assert not conn.execute("SELECT id FROM parties WHERE id=?",(party,)).fetchone()
         call("/settings",dict(edit,action="Delete unused account",record=1))

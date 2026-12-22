@@ -1,0 +1,74 @@
+.staff main .directory-jump,.staff main .directory-inline-link{display:inline-flex;align-items:center;gap:.6rem;background:#fff;color:var(--wine);border:1px solid #dfd2da;border-radius:9px;padding:.62rem .85rem;text-decoration:none;font-weight:650}
+.staff main .directory-jump{display:flex;max-width:36rem;margin:.8rem 0 1rem;padding:.8rem 1rem}
+.directory-jump>span{flex:1;min-width:0}.directory-jump small{display:block;color:#6c6268;font-weight:400;margin-top:.15rem}
+.directory-related{display:flex;gap:.65rem;flex-wrap:wrap;margin-block:.8rem}
+.staff main .directory-page{max-width:100%;min-width:0;margin:0 auto}
+.staff main .directory-page [hidden]{display:none!important}
+.staff main .directory-top{display:grid;grid-template-columns:minmax(15rem,1fr) minmax(9rem,12rem) auto;align-items:end;gap:.65rem;padding:1rem;background:#fff;border:1px solid var(--line);border-radius:13px}
+.directory-top label{font-weight:650;color:#4b3e46;display:block;font-size:.86rem;margin:0 0 .25rem}
+.staff main .directory-input{display:flex;align-items:center;border:1px solid #d9ced5;border-radius:8px;gap:.5rem;padding-inline:.65rem;min-width:0;background:#fff}
+.directory-input>.icon{flex:none;color:var(--wine)}
+.staff main .directory-input input{border:none!important;box-shadow:none!important;width:100%;min-width:0;min-height:46px;margin:0!important;background:transparent}
+.staff main .directory-input:focus-within{outline:2px solid var(--wine);outline-offset:1px}
+.staff main .directory-field select{display:block;width:100%;min-height:46px;margin-top:.25rem;font-size:.95rem}
+.staff main .directory-create{position:relative;overflow:visible;margin:0;border:0;background:transparent}
+.staff main .directory-create>summary{list-style:none;display:flex;justify-content:center;align-items:center;gap:.45rem;min-height:46px;border-radius:8px;background:var(--wine);color:#fff;padding:.55rem .85rem;font-weight:650;white-space:nowrap}
+.staff main .directory-create>summary::marker,.staff main .directory-create>summary::before{display:none;content:none}
+.directory-create-options{position:absolute;z-index:4;inset-inline-end:0;top:calc(100% + .4rem);min-width:12rem;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 7px 22px #31172620;padding:.35rem}
+.directory-create-options a{display:block;padding:.55rem .7rem;text-decoration:none;border-radius:6px}.directory-create-options a:hover{background:#f7edf2}
+.directory-types{display:flex;gap:.35rem;flex-wrap:wrap;margin:.75rem 0}
+.staff main .directory-types>a{padding:.48rem .7rem;color:#5f535a;text-decoration:none;border:1px solid #e4dce1;border-radius:8px;background:#fff;font-weight:600;white-space:nowrap;font-size:.86rem}
+.staff main .directory-types>a[aria-current=page]{background:#f3e6ed;color:var(--wine);border-color:#caa5b9}
+.directory-types bdi{font-size:.8em;margin-inline-start:.25rem;color:inherit;opacity:.8}
+.directory-register,.directory-edit{border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden;margin-block:.65rem}
+.directory-register-heading,.directory-edit header{display:flex;align-items:center;justify-content:space-between;padding:.85rem 1rem;gap:.5rem}
+.directory-register-heading h2,.directory-edit h2{margin:0!important;font-size:1.1rem}.directory-register-heading>span{color:#6e6069;font-size:.85rem}.directory-edit header p{margin:0;color:#6e6069;font-size:.83rem}
+.directory-list-header,.directory-row{display:grid;grid-template-columns:minmax(14rem,1fr) minmax(6rem,.32fr) minmax(4rem,.22fr) minmax(11rem,.45fr);gap:.65rem;align-items:center;padding:.62rem 1rem}
+.directory-list-header{background:#f3f0f1;color:#62555c;font-size:.82rem;font-weight:650;border-block:1px solid var(--line)}
+.directory-row{min-height:60px;border-block-end:1px solid #eee8eb}
+.directory-row:last-child{border-block-end:0}
+.directory-row:hover{background:#fcf9fb}
+.directory-identity{display:flex;align-items:center;gap:.65rem;min-width:0}
+.directory-avatar{background:#f6edf2;color:var(--wine);width:34px;height:34px;border-radius:8px;display:grid;place-items:center;flex:none}
+.directory-avatar .icon{width:17px;height:17px}
+.directory-identity>div{min-width:0}
+.staff main a.directory-name{font-weight:650;color:#33232e;text-decoration:none;overflow-wrap:anywhere;font-size:.98rem}
+.staff main a.directory-name:hover{text-decoration:underline;color:var(--wine)}
+.directory-meta{display:block;font-weight:400;color:#72666e;font-size:.78rem;overflow-wrap:anywhere;line-height:1.35;margin-top:.12rem}
+.directory-currency{font-weight:650;font-size:.87rem;color:#4b3e46}
+.directory-row-actions{display:flex;gap:.35rem;justify-content:flex-end;flex-wrap:wrap}
+.staff main .directory-row-actions>a{white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;gap:.3rem;color:var(--wine);border:1px solid #e2d7de;border-radius:7px;padding:.4rem .5rem;font-size:.83rem;font-weight:600;background:white}
+.staff main .directory-row-actions>a:hover{background:#f7edf2}
+.directory-row-actions .icon{width:14px;height:14px;flex:none}
+.directory-register #account-directory-empty{padding:1rem;text-align:center;color:#6e6069}
+.staff main .directory-edit .directory-entry{grid-template-columns:repeat(2,minmax(0,1fr));padding:1rem;gap:.75rem}
+.directory-edit-actions{grid-column:1/-1;display:flex;gap:.65rem;align-items:start;flex-wrap:wrap}
+.staff main .directory-delete{max-width:100%;margin:0;border:1px solid #e8d3d3}
+.staff main .directory-delete>summary{color:#9f3434;padding:.65rem .85rem;font-weight:600}
+.staff main .directory-delete p{padding:.5rem .75rem;margin:0}
+.staff main .directory-delete button{margin:.35rem .75rem .75rem;background:#9f3434;color:#fff}
+@media(max-width:850px){.directory-list-header,.directory-row{grid-template-columns:minmax(10rem,1fr) minmax(5rem,.4fr) minmax(3.5rem,.25fr) minmax(7rem,.5fr)}.directory-row-actions{justify-content:flex-start}}
+@media(max-width:650px){
+.staff main .directory-top{grid-template-columns:minmax(0,1fr) auto;padding:.75rem}.directory-find{grid-column:1/-1}
+.directory-types{gap:.3rem}.staff main .directory-types>a{padding:.43rem .55rem}
+.directory-list-header{display:none}.directory-row{grid-template-columns:minmax(0,1fr) auto;gap:.42rem .6rem;padding:.7rem .75rem}
+.directory-identity{grid-column:1/-1}.directory-row-actions{grid-column:1/-1;justify-content:flex-start}
+.directory-row>span:nth-child(2){padding-inline-start:2.7rem}.directory-row>.directory-currency{justify-self:end}.directory-avatar{width:32px;height:32px}
+.staff main .directory-edit .directory-entry{grid-template-columns:1fr}.directory-edit header{align-items:flex-start}
+}
+.staff main .ticket-operation-switch{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;max-width:50rem;margin:.65rem 0 .25rem;padding:.28rem;background:#f1ecf0;border:1px solid #e5dce2;border-radius:9px;width:fit-content}
+.staff main .ticket-operation-switch>a{background:transparent;text-decoration:none;color:#65565f;border-radius:7px;padding:.6rem .85rem;font-weight:650}
+.staff main .ticket-operation-switch>a[aria-current=page]{background:#fff;color:var(--wine);box-shadow:0 1px 3px #32172616}
+.staff main .ticket-operation-hint{font-size:.87rem;color:#6e6269;margin:.3rem 0 .8rem}
+.staff main .directory-register .directory-register-heading{min-height:0;padding:.58rem 1rem}
+.staff main .directory-register-heading h2{font-size:.96rem}
+.staff main .directory-register-heading #account-directory-count{background:#f5eef2;border:1px solid #e6dbe2;border-radius:6px;font-variant-numeric:tabular-nums;padding:.28rem .48rem;color:#624b59;white-space:nowrap}
+.staff main .directory-edit .directory-entry{align-items:start}
+@media(max-width:650px){
+ .directory-identity{grid-column:1;grid-row:1;align-self:start}
+ .directory-row>.directory-currency{grid-column:2;grid-row:1;align-self:center}
+ .directory-row>span:nth-child(2){grid-column:1;grid-row:2;padding-inline-start:0}
+ .directory-row-actions{grid-column:2;grid-row:2;justify-content:flex-end}
+ .directory-row{gap:.3rem .45rem;padding:.65rem .7rem}
+ .staff main .directory-row-actions>a{padding:.35rem .4rem;font-size:.8rem}
+}
