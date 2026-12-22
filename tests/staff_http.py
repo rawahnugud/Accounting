@@ -227,6 +227,14 @@ with tempfile.TemporaryDirectory() as temp:
         assert "Recent sales" in dashboard and "Recent transactions" in dashboard and "Journal entries" not in dashboard and "board-more" in dashboard
         assert "executive-register" in dashboard and "studio-hero" in dashboard and "list=cash" in dashboard
         assert 'class="studio-brand"' in dashboard and "Account movement" in dashboard
+        assert "Currency basis" in dashboard and "Book total in" in dashboard
+        assert 'data-section="control" data-current' in call("/settings?category=Company+and+accounting+settings")
+        assert 'data-section="banks" data-current' in call("/statement?list=bank")
+        assert 'data-section="cash-safe" data-current' in call("/statement?list=safe")
+        bank_page=call("/banks")
+        assert "studio-account-balance" in bank_page and "Book balance" in bank_page
+        assert 'studio-responsive-report' in call("/reports?focus=sheet")
+        assert 'studio-responsive-table' in call("/daily-review")
         cash_list=call("/statement?list=cash")
         cash_options=cash_list.split('id="statement-account"',1)[1].split("</select>",1)[0]
         assert 'value="cash:' in cash_options and 'value="customer:' not in cash_options and 'value="supplier:' not in cash_options

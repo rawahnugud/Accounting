@@ -20,4 +20,14 @@
     {% if review.byCurrency %}<h3>{{ 'Balances by currency'|ui }}</h3><div class="scroll"><table class="daily-currency-table"><thead><tr><th>{{ 'Currency'|ui }}</th><th>{{ 'Opening balance'|ui }}</th><th>{{ 'Money in'|ui }}</th><th>{{ 'Money out'|ui }}</th><th>{{ 'Closing balance'|ui }}</th></tr></thead><tbody>{% for currency,row in review.byCurrency %}<tr><th><bdi>{{ currency }}</bdi></th><td><bdi>{{ row.opening }}</bdi></td><td><bdi>{{ row.incoming }}</bdi></td><td><bdi>{{ row.outgoing }}</bdi></td><td><strong><bdi>{{ row.closing }}</bdi></strong></td></tr>{% endfor %}</tbody></table></div>{% endif %}
     <p class="review-note">{{ 'This is a read-only book-balance check, not a completed reconciliation. Compare the closing figures with the actual cash count and bank statements. Currency totals are never added together. Opening entries and transfers can contribute to money in and out; sales or profit must be read from their own reports.'|ui }}</p>
 </section>
+<script>
+(()=>{for(const table of document.querySelectorAll('.studio-responsive-report table,.day-rollforward table')){
+ const rows=[...table.rows], head=rows.find(row=>[...row.cells].length>1&&[...row.cells].every(cell=>cell.tagName==='TH'));
+ if(!head)continue;const labels=[...head.cells].map(cell=>cell.textContent.trim());
+ table.classList.add('studio-responsive-table');head.classList.add('studio-table-head');
+ for(const row of rows){if(row===head)continue;const cells=[...row.cells];if(cells.length!==labels.length){row.classList.add('studio-table-wide-row');continue;}
+  cells.forEach((cell,i)=>{cell.dataset.columnLabel=labels[i];if(i>0&&!cell.textContent.trim())cell.classList.add('studio-empty-value');});
+ }
+}})();
+</script>
 {% endblock %}

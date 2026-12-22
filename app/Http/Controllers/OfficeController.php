@@ -863,6 +863,15 @@ final class OfficeController extends AbstractController
         if (in_array($section,['banks','cash-safe','staff-salaries'],true)) {
             $kind=$section==='banks' ? 'bank' : 'safe';
             $directory=array_filter($cash,static fn($account)=>$account['kind']===$kind);
+            if ($section!=='staff-salaries') {
+                $balances=array_column($this->rows("SELECT account,SUM(native_minor) AS balance FROM ledger WHERE branch_id=? AND account LIKE 'cash:%' AND day<=? GROUP BY account",[$branch,date('Y-m-d')]),'balance','account');
+                foreach ($directory as &$account) {
+                    $n=(int)($balances['cash:'.$account['id']] ?? 0);
+                    $account['balance']=Amounts::display($n,$prec[$account['currency']]);
+                    $account['negative']=$n<0;
+                    $account['balance_day']=date('Y-m-d');
+                } unset($account);
+            }
             return $this->render('work_area.html.twig',['branch'=>$link,'quickKinds'=>self::quickKinds($section)]+compact('section','info','directory','prec'));
         }
         // Every screen shows totals in one chosen currency: the reporting currency or any currency with a rate.
@@ -1207,8 +1216,12 @@ final class OfficeController extends AbstractController
         } unset($t);
         $metrics['Gross profit']=$metrics['Sales']-$metrics['Supplier costs'];
         $metrics['Cash after obligations']=$metrics['Cash']-$metrics['Supplier payables']-$metrics['Other obligations'];
-        $dual=[]; $banks=[]; $pulse=[];
+        $dual=[]; $banks=[]; $pulse=[]; $rateContext=null;
         if ($section==='dashboard') {
+            if ($view!==$info['base']) {
+                // Same selection order as Books::rate(), including its later-dated fallback.
+                $rateContext=$this->rows('SELECT r.rate,r.effective FROM rates r JOIN branches b ON b.id=r.branch_id JOIN branches me ON me.id=? AND me.company_id=b.company_id WHERE r.currency=? ORDER BY r.effective>?, r.branch_id<>me.id, CASE WHEN r.effective<=? THEN r.effective END DESC, r.effective LIMIT 1',[$branch,$view,$asOf,$asOf])[0] ?? null;
+            }
             $month=$this->rows("SELECT account,currency,SUM(native_minor) AS native,SUM(base_minor) AS base FROM ledger WHERE branch_id=? AND day BETWEEN ? AND ?
                 AND account IN ('sales','service_cost','commission') GROUP BY account,currency",[$branch,date('Y-m-01'),date('Y-m-d')]);
             foreach ($month as &$m) { $m['base']=$inView($m['currency'],(int)$m['native'],(int)$m['base']); } unset($m);
@@ -1422,7 +1435,7 @@ final class OfficeController extends AbstractController
             $preview[$i]['base']=Amounts::display($e['base'],$prec[$info['base']]);
         }
         return $this->render('office.html.twig',['branch'=>$link]+compact('history','historyViews','sale','payment','section','info','metrics','dual','banks','parties','cash','fixedAssets','names','doc','lines','totals','prec','preview','f','aging','schedule','services','pending','back','duplicate')+['profile'=>$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [],
-            'recentSales'=>$recentSales,'recentTransactions'=>$recentTransactions,'pulse'=>$pulse,'trend'=>$trend,'owe'=>$owe,'buckets'=>$buckets,'adminTypes'=>Books::ADMIN_TYPES,'truncated'=>$truncated,'expenseCategories'=>Books::EXPENSE_CATEGORIES,
+            'rateContext'=>$rateContext,'recentSales'=>$recentSales,'recentTransactions'=>$recentTransactions,'pulse'=>$pulse,'trend'=>$trend,'owe'=>$owe,'buckets'=>$buckets,'adminTypes'=>Books::ADMIN_TYPES,'truncated'=>$truncated,'expenseCategories'=>Books::EXPENSE_CATEGORIES,
             // Reissues and refunds pick from ticket sales, tagged with their customer so the list narrows to the chosen one.
             'recentDocs'=>$section==='post' ? $this->rows('SELECT id,reference,day,json_extract(details,\'$.passenger\') AS passenger,json_extract(details,\'$.ticket\') AS ticket,(SELECT substr(e.account,10) FROM entries e WHERE e.document_id=d.id AND e.account LIKE \'customer:%\' LIMIT 1) AS customer
                 FROM documents d WHERE branch_id=? AND reversal_of IS NULL AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id)'
