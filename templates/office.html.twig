@@ -5,6 +5,7 @@
  'Staff and creditors':{'payroll':'Record salary owed','salary_payment':'Pay a salary','advance':'Give a staff advance','recovery':'Deduct an advance from salary','liability':'Record money owed to a creditor','loan':'Receive a loan from a creditor','repayment':'Repay a creditor'},
  'Balances and corrections':{'opening':'Enter an opening bank or safe balance','opening_party':'Enter an opening customer or supplier balance','deposit':'Record an owner contribution','withdrawal':'Record an owner withdrawal','reverse':'Reverse a document'}
 } %}
+{% if info.role=='admin' %}{% set groups=groups|merge({'Fixed assets':{'asset_opening':'Enter opening fixed asset value','asset_purchase':'Record fixed asset purchase','asset_depreciation':'Record depreciation'}}) %}{% endif %}
 {% set tasks={} %}{% for group in groups %}{% set tasks=tasks|merge(group) %}{% endfor %}
 {% set kind=f.kind|default(app.request.query.get('task','')) %}
 {% set chosen=tasks[kind]|default('') %}
@@ -159,7 +160,7 @@ if (postingForm) {
 }
 </script>
 {% else %}
-{% if doc %}{% set changeable=info.role!='viewer' and not doc.voided and not doc.reversal_of and doc.kind not in ['allocation_fx','revaluation'] %}
+{% if doc %}{% set changeable=info.role!='viewer' and not doc.voided and not doc.reversal_of and doc.kind not in ['allocation_fx','revaluation'] and (info.role=='admin' or doc.kind not in ['asset_opening','asset_purchase','asset_depreciation']) %}
 {% if sale %}
 <div class="card actions no-print sale-actions">
   <strong>{{ sale.name }} · {{ (sale.owed<0?'Customer credit':'Customer balance')|ui }} <bdi>{{ sale.owed_display }} {{ sale.currency }}</bdi></strong>

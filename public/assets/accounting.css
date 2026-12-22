@@ -1392,3 +1392,5 @@ input[type=hidden]{display:none!important}
 @media screen and (max-width:1060px){
   .staff .sidebar{box-shadow:0 4px 14px -6px rgba(58,8,32,.35)}
 }
+
+.classification-heading th{background:#f2ebee;color:#542138;font-weight:650;text-align:start}.classification-tabs{margin-block:.25rem .5rem}.work-directory+.work-directory{margin-top:.6rem}

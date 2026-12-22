@@ -40,6 +40,7 @@ final class Corrections
             [$field,$value]=$parts;
             if ($field==='cash' && $doc['kind']==='transfer' && $line['native_minor']>0) { $field='destination'; }
             if ($field==='advance') { $field='employee'; }
+            if ($field==='asset_depreciation') { $field='asset'; }
             $f[$field]=$value;
         }
         return $f;

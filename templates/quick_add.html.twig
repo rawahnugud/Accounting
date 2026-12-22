@@ -1,6 +1,6 @@
 {% if info.role=='admin' and quickKinds %}
-{% set labels={customer:'Add a client',supplier:'Add a supplier',bank:'Add a bank',safe:'Add a cash safe',creditor:'Add a creditor',employee:'Add an employee',service:'Add service category'} %}
-{% set typeLabels={customer:'Customer',supplier:'Supplier',bank:'Bank',safe:'Safe',creditor:'Creditor',employee:'Employee',service:'Service category'} %}
+{% set labels={customer:'Add a client',supplier:'Add a supplier',bank:'Add a bank',safe:'Add a cash safe',creditor:'Add a creditor',employee:'Add an employee',service:'Add service category',asset:'Add fixed asset account'} %}
+{% set typeLabels={customer:'Customer',supplier:'Supplier',bank:'Bank',safe:'Safe',creditor:'Creditor',employee:'Employee',service:'Service category',asset:'Fixed asset'} %}
 {% set retry=app.flashes('quick_input')|first|default({}) %}
 {% set only=quickKinds|length==1 ? quickKinds|first : '' %}
 <details class="card quick-add no-print"{{ retry?' open' }}>
@@ -19,7 +19,7 @@
 <label>{{ 'Record type'|ui }}<select name="kind" required>{% for key in quickKinds %}<option value="{{ key }}"{{ retry.kind|default('')==key?' selected' }}>{{ typeLabels[key]|ui }}</option>{% endfor %}</select></label>
 {% endif %}
 <label>{{ 'Name'|ui }}<input name="name" maxlength="200" value="{{ retry.name|default('') }}" required></label>
-{% if only!='service' %}<label data-quick-currency>{{ 'Currency'|ui }}<select name="currency" required>{% for code in prec|keys %}<option{{ code==retry.currency|default(info.base)?' selected' }}>{{ code }}</option>{% endfor %}</select></label>{% endif %}
+{% if only not in ['service','asset'] %}<label data-quick-currency>{{ 'Currency'|ui }}<select name="currency" required>{% for code in prec|keys %}<option{{ code==retry.currency|default(info.base)?' selected' }}>{{ code }}</option>{% endfor %}</select></label>{% endif %}
 </div>
 <button type="submit">{{ icon('save') }} {{ 'Save new record'|ui }}</button>
 </form>

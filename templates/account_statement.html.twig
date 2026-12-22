@@ -64,12 +64,14 @@
 </section>{% endif %}{% endfor %}
 </div>{% endif %}
 {% if statement %}
+{% if classificationParts %}<p class="report-note">{{ 'Classification at'|ui }} <bdi>{{ to }}</bdi>: {% for label,amount in classificationParts %}{{ label|ui }} <bdi>{{ amount }} {{ account.currency }}</bdi>{{ not loop.last?' · ' }}{% endfor %}. {{ 'The statement shows all movements on this account.'|ui }}</p>{% endif %}
 {% set q={branch:branch,section:'statement',account:selected,from:from,to:to}|merge(listParam) %}
 <div class="actions statement-actions"><a class="button" href="{{ path('office',q|merge({download:'pdf',preview:1})) }}" target="_blank" rel="noopener">{{ icon('statement') }}{{ 'View PDF'|ui }}</a>
 <details class="focus-disclosure statement-downloads"><summary>{{ icon('download') }} {{ 'Downloads and options'|ui }}</summary><div class="actions"><a href="{{ path('office',q|merge({download:'pdf'})) }}">{{ 'Download PDF'|ui }}</a>
 <a href="{{ path('office',q|merge({download:'csv'})) }}">{{ 'Download CSV'|ui }}</a>
 <button type="button" class="secondary" onclick="window.print()">{{ icon('print') }}{{ 'Print'|ui }}</button>
 {% set party=selected|split(':') %}
+{% if info.role=='admin' and party[0] in ['cash','customer','supplier','creditor','employee','advance'] %}<a href="{{ path('control',{setup:'account maturity',branch:info.workspace_id,account:selected,day:to}) }}">{{ 'Review account maturity'|ui }}</a>{% endif %}
 {% if info.role!='viewer' and party[0] in ['customer','supplier','creditor','employee'] %}<a href="{{ path('task',{branch:branch,task:'balance-transfer',from:party[0]~':'~party[1],back:here}) }}">{{ 'Journal transfer'|ui }}</a>{% endif %}
 {% if info.role=='admin' and account.currency!=info.base and (selected starts with 'customer:' or selected starts with 'supplier:') %}<a href="{{ path('control',{setup:'rerate',branch:branch,account:selected,currency:account.currency,from:from,to:to}) }}#setup-rerate">{{ 'Re-rate this account'|ui }}</a>{% endif %}
 </div></details>
