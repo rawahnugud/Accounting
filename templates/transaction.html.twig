@@ -28,15 +28,15 @@
 {% set linked=kind in ['reissue','refund','receipt','customer_refund','supplier_payment','supplier_refund','repayment','salary_payment','reverse'] %}
 {% set saleEntry=kind=='sale' %}
 {% set depositField=app.request.query.get('desk')=='safe' and kind in ['transfer','receipt','deposit'] and app.request.query.get('desk_field')==(kind=='transfer'?'destination':'cash') ? (kind=='transfer'?'destination':'cash') : '' %}
-{% set detailTitle=saleEntry?'Customer and service':(travel?'Customer and price':(kind=='reverse'?'Details':'Accounts and amount')) %}
+{% set detailTitle=saleEntry?'Customer and service':(travel?'Customer and price':(kind=='reverse'?'Details':'Accounts')) %}
 {% set cancel=f.back|default('') ? app.request.basePath~f.back : (f.amend|default(0) ? path('office',{branch:branch,section:'d',doc:f.amend}) : '') %}
 <div class="entry-heading">
-  <div class="entry-heading-title"><h2>{{ chosen|ui }}</h2></div>
-  <a class="back-link" href="{{ cancel ?: path('office',{branch:branch,section:'new'}) }}">{{ (cancel?'Back':'Choose a different task')|ui }}</a>
+  <div class="entry-heading-title"><span class="workspace-icon entry-heading-icon" aria-hidden="true">{{ icon(kind) }}</span><h2>{{ chosen|ui }}</h2></div>
+  <div class="entry-heading-meta"><a class="back-link" href="{{ cancel ?: path('office',{branch:branch,section:'new'}) }}">{{ (cancel?'Back':'Choose a different task')|ui }}</a>
+  <p class="required-hint">{{ 'Fields marked with an asterisk are required.'|ui }}</p></div>
 </div>
 <form class="card task-form with-summary entry-form" method="post">{{ include('csrf.html.twig') }}
 <div class="form-main">
-<p class="required-hint">{{ 'Fields marked with an asterisk are required.'|ui }}</p>
 {% if f.amend|default(0) %}<h2>{{ 'Amend document'|ui }} D-{{ f.amend }}</h2><input type="hidden" name="amend" value="{{ f.amend }}">{% endif %}{% if f.back|default('') %}<input type="hidden" name="back" value="{{ f.back }}">{% endif %}
 <input type="hidden" name="kind" value="{{ kind }}">{% if f.side|default('') %}<input type="hidden" name="side" value="{{ f.side }}">{% endif %}<input type="hidden" name="request_key" value="{{ f.request_key|default(key) }}">
 {% if kind=='asset_opening' %}<p>{{ 'Only enter an opening value not already recorded in the books. Do not record an existing purchase twice.'|ui }}</p>{% endif %}
@@ -46,7 +46,7 @@
 {% set dateField %}<label>{{ 'Transaction date'|ui }}<input type="date" name="day" value="{{ f.day|default(today) }}" required></label>{% endset %}
 {% set referenceField %}<label>{{ 'Reference'|ui }}<input name="reference" maxlength="160" placeholder="{{ 'Generated if blank'|ui }}" value="{{ f.reference|default('') }}"></label>{% endset %}
 {% set currencyPicker=kind not in ['reverse','balance_transfer','asset_opening','asset_depreciation'] and 'cash' not in accounts %}
-{% set amountField %}<label>{{ (kind=='sale'?'Selling price':(kind=='reissue'?'Additional selling price':(kind=='refund'?'Refund before deductions':'Amount')))|ui }}{% if 'cash' in accounts or kind=='balance_transfer' %} <bdi data-cash-currency></bdi>{% elseif kind in ['asset_opening','asset_depreciation'] %} <bdi>{{ info.base }}</bdi>{% endif %}{% if currencyPicker %}<span class="joined">{% endif %}<input name="amount" inputmode="decimal" value="{{ f.amount|default('') }}" {{ not travel and kind!='payroll'?'required' }}>{% if currencyPicker %}<select name="currency" aria-label="{{ 'Amount currency'|ui }}">{% for code,n in prec %}<option {{ f.currency|default(info.base)==code?'selected' }}>{{ code }}</option>{% endfor %}</select></span>{% endif %}<small>{{ (kind=='payroll'?'Leave blank to use the employee’s saved salary.':'')|ui }}</small></label>
+{% set amountField %}<label>{{ (kind=='sale'?'Selling price':(kind=='reissue'?'Additional selling price':(kind=='refund'?'Refund before deductions':'Amount')))|ui }}{% if 'cash' in accounts or kind=='balance_transfer' %} <bdi data-cash-currency></bdi>{% elseif kind in ['asset_opening','asset_depreciation'] %} <bdi>{{ info.base }}</bdi>{% endif %}{% if currencyPicker %}<span class="joined">{% endif %}<input name="amount" inputmode="decimal" placeholder="0.00" value="{{ f.amount|default('') }}" {{ not travel and kind!='payroll'?'required' }}>{% if currencyPicker %}<select name="currency" aria-label="{{ 'Amount currency'|ui }}">{% for code,n in prec %}<option {{ f.currency|default(info.base)==code?'selected' }}>{{ code }}</option>{% endfor %}</select></span>{% endif %}{% if kind=='payroll' %}<small>{{ 'Leave blank to use the employee’s saved salary.'|ui }}</small>{% endif %}</label>
 {% endset %}
 <section id="entry-details" class="form-section entry-step" aria-labelledby="entry-details-title" tabindex="-1">
 <h2 id="entry-details-title">{{ detailTitle|ui }}</h2>
@@ -57,6 +57,10 @@
 {% if travel %}<label>{{ 'Service'|ui }}<select name="service"><option value="">{{ 'Choose service'|ui }}</option>{% if f.service|default('') and f.service not in services|map(s=>s.name) %}<option value="{{ f.service }}" selected>{{ f.service|ui }}</option>{% endif %}{% for s in services %}<option value="{{ s.name }}" {{ f.service|default('')==s.name?'selected' }}>{{ s.name|ui }}</option>{% endfor %}</select></label>
 {% endif %}
 {% if travel and not saleEntry %}{{ dateField }}{% endif %}
+{% if not travel and kind!='reverse' %}</div></div></section>
+<section id="entry-amount" class="form-section entry-step" aria-labelledby="entry-amount-title" tabindex="-1">
+<h2 id="entry-amount-title">{{ 'Amount and reference'|ui }}</h2><div class="entry-fields"><div class="grid">
+{% endif %}
 {% if kind!='reverse' %}{% if not saleEntry %}{{ amountField }}{% endif %}
 {% if kind=='refund' %}<label>{{ 'Refund or void'|ui }}<select name="void"><option value="">{{ 'Refund'|ui }}</option><option value="1" {{ f.void|default('') ? 'selected' }}>{{ 'Void (ticket cancelled)'|ui }}</option></select><small>{{ 'Leave the amount blank for the full original price. A void with a blank supplier cost also returns the full original cost.'|ui }}</small></label>
 <label>{{ 'Airline penalty'|ui }} {{ '(optional)'|ui }}<input name="penalty" inputmode="decimal" value="{{ f.penalty|default('') }}"><small>{{ 'Taken off the customer credit. The customer sees it.'|ui }}</small></label>
@@ -66,9 +70,9 @@
 {% if travel %}</div></div></section>
 {% set pricingSection %}<section id="entry-supplier" class="form-section entry-step" aria-labelledby="entry-supplier-title" tabindex="-1">
 <h2 id="entry-supplier-title">{{ (saleEntry?'Price and supplier':'Supplier')|ui }}</h2><div class="entry-fields"><div class="grid">
-{% if saleEntry %}{{ amountField }}{% endif %}
 {% set field='supplier' %}{{ include('account_field.html.twig') }}
-<label>{{ 'Supplier cost'|ui }}<span class="joined"><input name="cost" inputmode="decimal" value="{{ f.cost|default('') }}"><select name="cost_currency" aria-label="{{ 'Supplier cost currency'|ui }}">{% for code,n in prec %}<option {{ f.cost_currency|default(f.currency|default(info.base))==code?'selected' }}>{{ code }}</option>{% endfor %}</select></span><small>{{ 'Select the supplier when entering a cost.'|ui }}</small></label></div>
+{% if saleEntry %}{{ amountField }}{% endif %}
+<label>{{ 'Supplier cost'|ui }}<span class="joined"><input name="cost" inputmode="decimal" placeholder="0.00" value="{{ f.cost|default('') }}"><select name="cost_currency" aria-label="{{ 'Supplier cost currency'|ui }}">{% for code,n in prec %}<option {{ f.cost_currency|default(f.currency|default(info.base))==code?'selected' }}>{{ code }}</option>{% endfor %}</select></span><small>{{ 'Select the supplier when entering a cost.'|ui }}</small></label></div>
 {% set extraFields=['reference','service_fee','system_price','supplier_fee','commission'] %}
 {% set extraOpen=false %}
 {% for name in extraFields %}{% if f[name]|default('') is not same as('') %}{% set extraOpen=true %}{% endif %}{% endfor %}

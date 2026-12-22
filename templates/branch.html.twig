@@ -6,7 +6,7 @@
 <ul>{% for account in accounts %}<li>{{ account.name }} ({{ (account.kind)|ui }})</li>{% else %}<li>{{ 'No accounts in this currency.'|ui }}</li>{% endfor %}</ul>
 {% if assignment.role == 'cashier' and accounts|length >= 2 %}
 <h2>{{ 'Record a transfer'|ui }}</h2>
-<form method="post" action="{{ path('transfer', {branch: assignment.id}) }}">{{ include('csrf.html.twig') }}
+<form class="card directory-entry" method="post" action="{{ path('transfer', {branch: assignment.id}) }}">{{ include('csrf.html.twig') }}
 <input type="hidden" name="request_key" value="{{ request_key }}">
 {% for field, label in {source:'From account', destination:'To account'} %}
 <p><label for="{{ field }}">{{ (label)|ui }}</label><select id="{{ field }}" name="{{ field }}" required>

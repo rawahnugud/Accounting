@@ -280,6 +280,13 @@ with tempfile.TemporaryDirectory() as temp:
         assert 'data-fx-review' in sale_page
         assert '/deposit?cash=2' in call("/cash-safe?action=deposit")
         assert "Fields marked with an asterisk are required." in sale_page and 'class="form-summary studio-entry-summary"' in sale_page and 'Transaction summary' in sale_page
+        assert 'form-studio.css?v=1' in sale_page and 'entry-heading-meta' in sale_page
+        assert '<label class="entry-supplier-account">' in sale_page
+        assert sale_page.index('id="entry-details"') < sale_page.index('id="entry-booking"') < sale_page.index('id="entry-supplier"')
+        receipt_page=call("/receipt")
+        assert receipt_page.index('id="entry-details"') < receipt_page.index('id="entry-amount"')
+        assert "Amount and reference" in receipt_page
+
         assert 'name="mode" value="save"' in sale_page and 'name="mode" value="preview"' in sale_page
         assert '<details class="form-section focus-disclosure optional-notes">' in sale_page
         assert 'class="entry-heading"' in sale_page and 'with-summary entry-form' in sale_page
