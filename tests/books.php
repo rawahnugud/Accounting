@@ -361,3 +361,34 @@ same($usdStatement['credits'],'100.00');
 $book->transact(form('sale',['customer'=>991,'supplier'=>992,'amount'=>'1310000','currency'=>'SDG','cost'=>'100','cost_currency'=>'USD','override'=>'13100','day'=>'2031-01-01']));
 same($balance('customer:991'),262000000);
 echo "PASS USD quote converts to SDG statement at 13,100; supplier remains USD; explicit SDG quote is not converted twice.\n";
+
+// Review an existing ticket as an amendment, not a second sale. The rollback
+// must leave its original entries, audit trail and document numbering untouched.
+$db->exec("INSERT INTO parties VALUES (993,1,'customer','Amend SDG customer','SDG','')");
+$oldId=$post('sale',['customer'=>993,'supplier'=>992,'amount'=>'100','currency'=>'SDG','cost'=>'100','cost_currency'=>'USD',
+    'override'=>'13100','day'=>'2031-01-02','ticket'=>'QA-AMEND-1','reference'=>'QA-AMEND-1']);
+$corrections=new App\Accounting\Corrections($db,1,1);
+$edit=['currency'=>'USD','amount'=>'100','reason'=>'Correct quote currency','override'=>'13100']+$corrections->form($oldId);
+$snapshot=fn()=>[
+    (int)$db->query('SELECT COUNT(*) FROM documents')->fetchColumn(),
+    (int)$db->query('SELECT COUNT(*) FROM entries')->fetchColumn(),
+    (int)$db->query('SELECT COUNT(*) FROM audit_events')->fetchColumn(),
+    (int)$db->query('SELECT COUNT(*) FROM document_numbers')->fetchColumn(),
+    $balance('customer:993')
+];
+$before=$snapshot();
+$review=$corrections->preview($oldId,$edit);
+same($review['id'],null);
+same($snapshot(),$before);
+$client=array_values(array_filter($review['lines'],fn($e)=>$e['account']==='customer:993'))[0];
+same([$client['native'],$client['currency']],[131000000,'SDG']);
+$newId=$corrections->save($oldId,$edit,false);
+same($balance('customer:993'),131000000);
+same((int)$db->query("SELECT COUNT(*) FROM documents WHERE reversal_of=$oldId")->fetchColumn(),1);
+same((int)$db->query("SELECT COUNT(*) FROM documents d WHERE d.kind='sale' AND json_extract(d.details,'$.ticket')='QA-AMEND-1' AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id)")->fetchColumn(),1);
+$other=$post('sale',['customer'=>993,'amount'=>'10','currency'=>'USD','day'=>'2031-01-02','ticket'=>'QA-AMEND-2']);
+$before=$snapshot();
+denied(fn()=>$corrections->preview($newId,['ticket'=>'QA-AMEND-2','reason'=>'Genuine duplicate']+$corrections->form($newId)));
+same($snapshot(),$before);
+denied(fn()=>$corrections->preview($oldId,$edit)); // superseded original cannot be edited again
+echo "PASS amendment preview rolls back, keeps the same ticket, posts the corrected native charge, and still rejects another active ticket.\n";
