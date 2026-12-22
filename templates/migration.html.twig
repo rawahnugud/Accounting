@@ -19,6 +19,7 @@
 <p class="task-links"><a href="{{ path('migration',{branch:branch,download:'accounts'}) }}">{{ icon('download') }}{{ 'Accounts'|ui }}</a><a href="{{ path('migration',{branch:branch,download:'transactions'}) }}">{{ icon('download') }}{{ 'Transactions'|ui }}</a></p>
 <h3>{{ 'Empty templates'|ui }}</h3>
 <p class="task-links"><a href="{{ path('migration',{download:'accounts',template:1}) }}">{{ icon('download') }}{{ 'Accounts template'|ui }}</a><a href="{{ path('migration',{download:'transactions',template:1}) }}">{{ icon('download') }}{{ 'Transactions template'|ui }}</a></p>
+<small>{{ 'Types: customer, supplier, creditor, employee, bank, safe, expense. For expense accounts enter the account number in details.'|ui }}</small>
 <small>{{ 'Types: opening, opening_party, sale, receipt, supplier_payment, customer_refund, supplier_refund, liability, loan, repayment, fee, deposit, withdrawal. Dates as YYYY-MM-DD. Side is debit or credit for opening balances.'|ui }}</small>
 </section>
 </div>

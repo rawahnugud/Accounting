@@ -55,7 +55,8 @@ final class Migration
     {
         if ($sheet==='accounts') {
             return self::csv(self::ACCOUNTS,$this->books->rows("SELECT kind AS type,name,currency,detail AS details FROM parties WHERE branch_id=?
-                UNION ALL SELECT kind,name,currency,'' FROM cash_accounts WHERE branch_id=? ORDER BY 1,2",[$this->branch,$this->branch]));
+                UNION ALL SELECT kind,name,currency,'' FROM cash_accounts WHERE branch_id=?
+                UNION ALL SELECT 'expense',name,currency,code FROM expense_accounts WHERE branch_id=? ORDER BY 1,2",[$this->branch,$this->branch,$this->branch]));
         }
         $names=[];
         foreach ($this->books->rows("SELECT kind||':'||id AS k,name FROM parties WHERE branch_id=? UNION ALL SELECT 'cash:'||id,name FROM cash_accounts WHERE branch_id=?",[$this->branch,$this->branch]) as $r) {
@@ -211,10 +212,27 @@ final class Migration
         $type=strtolower($r['type']);
         $name=$r['name'];
         $currency=strtoupper($r['currency']);
-        $table=in_array($type,['bank','safe'],true) ? 'cash_accounts' : (in_array($type,['customer','supplier','creditor','employee'],true) ? 'parties'
-            : throw new DomainException('Type must be customer, supplier, creditor, employee, bank or safe.'));
         if ($name==='' || strlen($name)>200) { throw new DomainException('Enter the account name (up to 200 characters).'); }
         if (!$this->books->rows('SELECT code FROM currencies WHERE code=?',[$currency])) { throw new DomainException("Add the currency \"$currency\" in the control panel first."); }
+        if ($type==='expense') {
+            $code=$r['details'];
+            if (!preg_match('/^[0-9]{1,24}$/D',$code)) {
+                throw new DomainException('Enter the expense account number in details.');
+            }
+            $old=$this->books->rows('SELECT code,name,currency FROM expense_accounts WHERE branch_id=? AND (code=? OR (name=? AND currency=?))',
+                [$this->branch,$code,$name,$currency]);
+            if ($old) {
+                if ($old[0]!==['code'=>$code,'name'=>$name,'currency'=>$currency]) {
+                    throw new DomainException('Expense account number or name conflicts with an existing account.');
+                }
+                return ['Already exists',null];
+            }
+            $this->db->prepare('INSERT INTO expense_accounts(branch_id,code,name,currency) VALUES (?,?,?,?)')
+                ->execute([$this->branch,$code,$name,$currency]);
+            return ['New account',null];
+        }
+        $table=in_array($type,['bank','safe'],true) ? 'cash_accounts' : (in_array($type,['customer','supplier','creditor','employee'],true) ? 'parties'
+            : throw new DomainException('Type must be customer, supplier, creditor, employee, bank, safe or expense.'));
         $old=$this->books->rows("SELECT currency FROM $table WHERE branch_id=? AND kind=? AND name=?",[$this->branch,$type,$name]);
         if ($old) {
             if ($old[0]['currency']!==$currency) { throw new DomainException("$name already exists in {$old[0]['currency']}."); }

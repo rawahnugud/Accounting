@@ -22,6 +22,13 @@ final class Books
         'asset_depreciation'=>'Record depreciation', 'reverse'=>'Reverse or delete document'
     ];
     public function __construct(private PDO $db, private int $branch, private int $actor) {}
+    /** A stable category label also identifies the account in profit and loss. */
+    public function expenseAccounts(): array
+    {
+        return array_column($this->rows("SELECT code || ' · ' || name AS label,currency
+            FROM expense_accounts WHERE branch_id=? ORDER BY code",[$this->branch]),'currency','label');
+    }
+
     public function rows(string $sql, array $args=[]): array
     {
         $q=$this->db->prepare($sql);
@@ -359,8 +366,12 @@ final class Books
         $meta=['override_by'=>$this->overrides?$this->actor:null];
 
         $category=trim($f['category'] ?? '');
-        if ($category!=='' && (!in_array($kind,['fee','liability'],true) || !in_array($category,self::EXPENSE_CATEGORIES,true))) {
-            throw new DomainException('Choose an expense category from the list.');
+        $expenseCurrency=null;
+        if ($category!=='') {
+            if (!in_array($kind,['fee','liability'],true)) throw new DomainException('Choose an expense category from the list.');
+            if (!in_array($category,self::EXPENSE_CATEGORIES,true)) {
+                $expenseCurrency=$this->expenseAccounts()[$category] ?? throw new DomainException('Choose an expense category from the list.');
+            }
         }
         $inherited=$original && in_array($kind,['reissue','refund'],true) ? json_decode($original['details'],true) : [];
         foreach (['service','passenger','pnr','ticket','airline','route','hotel','location','visa_type','check_in','check_out','note','category'] as $field) {
@@ -498,6 +509,9 @@ final class Books
             if (in_array($kind,['asset_opening','asset_depreciation'],true)) { $source=$base; }
             foreach ($accounts as [$code,$currency]) { if (str_starts_with($code,'cash:')) { $source=$currency; } }
             if ($kind==='transfer' || $kind==='balance_transfer') { $source=$accounts[1][1]; }
+            if ($expenseCurrency!==null && $source!==$expenseCurrency) {
+                throw new DomainException('Choose an expense account in the transaction currency.');
+            }
             foreach ($accounts as &$account) { if (in_array($account[0],['expense','equity'],true)) { $account[1]=$source; } } unset($account);
             $applyOverride($source!==$base ? $source : ($accounts[0][1]!==$base ? $accounts[0][1] : $accounts[1][1]));
             // For a payment, the agreed rate reads from the account's currency to the bank or safe's: 1 AED owed = ? SDG paid.
