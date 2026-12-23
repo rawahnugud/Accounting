@@ -1276,5 +1276,7 @@
   "The bank or cash safe balance does not match the previous statement line. Review earlier imports or existing entries.": "رصيد البنك أو الخزينة لا يطابق السطر السابق في الكشف. راجع الاستيرادات السابقة أو القيود الحالية.",
   "Existing account": "حساب موجود",
   "Statement closing balance verified": "تم التحقق من الرصيد الختامي للكشف",
-  "The PDF closing balance does not match its transaction totals. Correct the source statement before importing.": "الرصيد الختامي في ملف PDF لا يطابق مجموع الحركات. صحح كشف الحساب الأصلي قبل الاستيراد."
+  "The PDF closing balance does not match its transaction totals. Correct the source statement before importing.": "الرصيد الختامي في ملف PDF لا يطابق مجموع الحركات. صحح كشف الحساب الأصلي قبل الاستيراد.",
+  "The statement account could not be prepared.": "تعذر تجهيز حساب كشف الحساب.",
+  "If the same party has statements in different currencies, each currency uses a separate account; new conflicting names receive a currency suffix.": "إذا كان للطرف نفسه كشوفات بعملات مختلفة، يُستخدم حساب مستقل لكل عملة وتضاف العملة إلى اسم الحساب الجديد عند تطابق الأسماء."
 }
