@@ -13,11 +13,14 @@ final class LegacyStatementPdf
 
     public static function convert(string $path): string
     {
-        // No shell, network, remote PDF service, or writable public directory.
-        if (!function_exists('proc_open')) { throw new DomainException('PDF import requires pdftotext on this hosting account.'); }
-        $layout=self::extract($path,'-layout');
-        $raw=self::extract($path,'-raw');
-        $rows=self::rows($layout,$raw);
+        // PHP is available on shared hosting even when external commands are disabled.
+        // Keep the existing Poppler option for layouts it can read on hosts where it is installed.
+        try { $rows=LegacyPhpPdf::read($path); }
+        catch (DomainException $native) {
+            if (!function_exists('proc_open')) { throw $native; }
+            try { $rows=self::rows(self::extract($path,'-layout'),self::extract($path,'-raw')); }
+            catch (DomainException) { throw $native; }
+        }
         $out=fopen('php://temp','r+');
         foreach ($rows as $row) { fputcsv($out,$row,',','"',''); }
         rewind($out);
