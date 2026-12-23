@@ -9,6 +9,7 @@ use Smalot\PdfParser\Parser;
 /** Read the old Arabic DevExpress report using its positioned text cells, no server executable. */
 final class LegacyPhpPdf
 {
+    public const CLOSING_MISMATCH='The PDF closing balance does not match its transaction totals. Correct the source statement before importing.';
     private const BAD='Unsupported or unreadable legacy PDF statement. Export a CSV or check the original PDF.';
     private const DATE='/^(?:\d{1,2}[-\/]\p{L}{3}[-\/]\d{4}|\d{4}-\d{2}-\d{2})$/uD';
     private const MONEY='/^(?:\(\s*[\d,]+(?:\.\d+)?\s*\)|-?[\d,]+(?:\.\d+)?)$/D';
@@ -32,6 +33,7 @@ final class LegacyPhpPdf
             }
             return self::rows($positioned);
         } catch (\Throwable $e) {
+            if ($e instanceof DomainException && $e->getMessage()===self::CLOSING_MISMATCH) { throw $e; }
             throw new DomainException(self::BAD,0,$e);
         }
     }
@@ -71,14 +73,23 @@ final class LegacyPhpPdf
             if (abs($parts[0]['y']-$center)>2.5) { throw new DomainException(self::BAD); }
             return $parts[0]['text'];
         }
-        if (!$wrap || count($parts)!==2 || abs($parts[0]['y']-$center)>12 || abs($parts[1]['y']-$center)>12 ||
-            $parts[0]['y']-$parts[1]['y']<8 || $parts[0]['y']-$parts[1]['y']>14 ||
-            !preg_match('/^(?:\(\s*)?[\d,]+(?:\.\d{0,2})?$/D',$parts[0]['text']) ||
-            !preg_match('/^(?:\d{1,2}\s*\)?|\))$/D',$parts[1]['text']) ||
-            (preg_match(self::MONEY,$parts[0]['text']) && !preg_match('/\.\d$/D',$parts[0]['text']))) {
+        if (!$wrap || count($parts)>3) { throw new DomainException(self::BAD); }
+        foreach ($parts as $i=>$part) {
+            if (abs($part['y']-$center)>12 ||
+                ($i && ($parts[$i-1]['y']-$part['y']<8 || $parts[$i-1]['y']-$part['y']>14)) ||
+                !preg_match('/^[\d,.() -]+$/D',$part['text'])) { throw new DomainException(self::BAD); }
+        }
+        $joined=implode('',array_column($parts,'text'));
+        // Large negative balances can have the opening parenthesis on the first line
+        // and the closing glyph clipped by the report cell; the negative sign is still explicit.
+        if ($parts[0]['text']==='(' && count($parts)===2 && preg_match('/^\([\d,]+\.\d{2}$/D',$joined)) { $joined.=')'; }
+        if (!preg_match('/^(?:\(\s*(?:\d+|\d{1,3}(?:,\d{3})+)\.\d{2}\s*\)|-?(?:\d+|\d{1,3}(?:,\d{3})+)\.\d{2})$/D',$joined)) {
             throw new DomainException(self::BAD);
         }
-        return $parts[0]['text'].$parts[1]['text'];
+        // A full amount must not be joined to another complete amount.
+        if (preg_match(self::MONEY,$parts[0]['text']) && !preg_match('/\.\d$/D',$parts[0]['text']) &&
+            !preg_match('/,\d{1,2}$/D',$parts[0]['text'])) { throw new DomainException(self::BAD); }
+        return $joined;
     }
 
     /** Convert positioned text to the existing CSV statement schema. All amounts are reconciled in integer minor units. */
@@ -143,7 +154,8 @@ final class LegacyPhpPdf
             $bottom=$labels['الاجمالي']['y'] ?? -INF;
             $table=array_values(array_filter($cells,fn($c)=>$c['y']<$y-2 && $c['i']<($labels['الاجمالي']['i'] ?? PHP_INT_MAX) && $c['i']>$start && !preg_match('~^\d+/\d+$~D',$c['text'])));
             $dates=array_values(array_filter($table,fn($c)=>$column($c['x'])===6 && preg_match(self::DATE,$c['text'])));
-            if (!$dates) { throw new DomainException(self::BAD); }
+            // A long report can place its totals and closing balance on a separate final page.
+            if (!$dates && ($table || $pageIndex!==count($pages)-1 || !$records || !isset($labels['الاجمالي'],$labels['الرصيدالختامي']))) { throw new DomainException(self::BAD); }
             $used=[]; $previous=$start; $lastY=$y;
             foreach ($dates as $date) {
                 if ($date['y']>=$lastY) { throw new DomainException(self::BAD); }
@@ -155,6 +167,12 @@ final class LegacyPhpPdf
                     if ($col===0) { $desc[]=$cell['text']; }
                     else { $parts[$col][]=$cell; }
                     $used[$cell['i']]=true;
+                }
+                // A final one-character description line may extend a few points into the rate
+                // column. Only the centered rate is data; the preceding off-center text belongs to the description.
+                if (count($parts[1])===2 && $parts[1][0]['x']<$headers[1]['x']-10 &&
+                    abs($parts[1][0]['y']-$date['y'])>2.5 && abs($parts[1][1]['y']-$date['y'])<=2.5) {
+                    $desc[]=$parts[1][0]['text']; array_shift($parts[1]);
                 }
                 for ($col=1;$col<7;$col++) {
                     $values[$col]=self::joinCell($parts[$col],$date['y'],in_array($col,[3,4,5],true));
@@ -192,7 +210,8 @@ final class LegacyPhpPdf
             $balance+=$debit-$credit; $sums[0]+=$debit; $sums[1]+=$credit;
             if ($balance!==$minor($r[3])) { throw new DomainException(self::BAD); }
         }
-        if ($balance!==$minor($closing) || $sums!==array_map($minor,$total)) { throw new DomainException(self::BAD); }
+        if ($sums!==array_map($minor,$total)) { throw new DomainException(self::BAD); }
+        if ($balance!==$minor($closing)) { throw new DomainException(self::CLOSING_MISMATCH); }
         return [[$period[0],$period[1],$name,'الحساب'],[$currency,'العملة'],[$opening,'الرصيد الافتتاحي'],[$closing,'الرصيد الختامي'],
             ['التاريخ','مدين','دائن','الرصيد','الايصال','البيان','سعر الصرف'],...$records];
     }

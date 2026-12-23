@@ -1275,5 +1275,6 @@
   "A bank or cash safe statement line must have one positive debit or credit.": "يجب أن يحتوي سطر كشف البنك أو الخزينة على مبلغ مدين أو دائن موجب واحد.",
   "The bank or cash safe balance does not match the previous statement line. Review earlier imports or existing entries.": "رصيد البنك أو الخزينة لا يطابق السطر السابق في الكشف. راجع الاستيرادات السابقة أو القيود الحالية.",
   "Existing account": "حساب موجود",
-  "Statement closing balance verified": "تم التحقق من الرصيد الختامي للكشف"
+  "Statement closing balance verified": "تم التحقق من الرصيد الختامي للكشف",
+  "The PDF closing balance does not match its transaction totals. Correct the source statement before importing.": "الرصيد الختامي في ملف PDF لا يطابق مجموع الحركات. صحح كشف الحساب الأصلي قبل الاستيراد."
 }

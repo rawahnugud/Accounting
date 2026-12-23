@@ -17,7 +17,7 @@ final class LegacyStatementPdf
         // Keep the existing Poppler option for layouts it can read on hosts where it is installed.
         try { $rows=LegacyPhpPdf::read($path); }
         catch (DomainException $native) {
-            if (!function_exists('proc_open')) { throw $native; }
+            if ($native->getMessage()===LegacyPhpPdf::CLOSING_MISMATCH || !function_exists('proc_open')) { throw $native; }
             try { $rows=self::rows(self::extract($path,'-layout'),self::extract($path,'-raw')); }
             catch (DomainException) { throw $native; }
         }
