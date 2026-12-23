@@ -1,0 +1,33 @@
+name: Accounting regression
+on:
+  pull_request:
+    branches: ['compat/php81']
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.1'
+          extensions: pdo_sqlite, sqlite3, mbstring, gd, intl, xml, curl, zip
+          tools: composer:v2
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: PHP syntax
+        run: |
+          find app bootstrap public tests scripts -name '*.php' -print0 | xargs -0 -n1 php -l
+          php -l artisan
+      - name: Accounting and settlement regression
+        run: |
+          for test in tests/*.php; do php "$test" || exit 1; done
+      - name: HTTP and migration regression
+        run: |
+          python3 tests/staff_http.py
+          python3 tests/classification_http.py
+          python3 tests/upgrade.py
+      - name: SQLite performance regression
+        run: python3 tests/read_performance.py

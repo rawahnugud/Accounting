@@ -723,6 +723,29 @@ with tempfile.TemporaryDirectory() as temp:
         assert 'Use the dedicated document PDF' in receipt_page
         assert 'window.print()' not in call(f"/statement?account=customer:{customer_id}").split('<div class="actions statement-actions">',1)[1].split('<article class="statement-paper">',1)[0]
         print("PASS dedicated PDF buttons for invoices, receipts and statements")
+        # Whole-document pagination: matching entries, not just the most recent 500 lines.
+        perf_ids=[]
+        for i in range(105):
+            doc=conn.execute("""INSERT INTO documents(branch_id,user_id,kind,day,due,reference,details,request_key,fingerprint)
+                VALUES(1,1,'fee','2026-01-01','2026-01-01','PERF-PAGE','{}',?,?)""",
+                (f"perf-page-{i}",f"perf-page-{i}")).lastrowid
+            perf_ids.append(doc)
+            conn.executemany("INSERT INTO entries(document_id,account,currency,native_minor,base_minor,rate) VALUES(?,?,'USD',?,?,'1')",
+                [(doc,"expense",100,100),(doc,"cash:1",-100,-100)])
+        conn.commit()
+        first_page=call("/ledger?search=PERF-PAGE")
+        second_page=call("/ledger?search=PERF-PAGE&page=2")
+        def journal_docs(html):
+            table=html.split('<table class="journal">',1)[1].split('</table>',1)[0]
+            return {int(n) for n in re.findall(r'<bdi>D-(\d+)</bdi>',table)}
+        a,b=journal_docs(first_page),journal_docs(second_page)
+        assert len(a)==100 and len(b)==5 and not a&b and a|b==set(perf_ids)
+        assert "Next page" in first_page and "Previous page" in second_page
+        assert "الصفحة التالية" in call("/ledger?search=PERF-PAGE&lang=ar")
+        assert len(call("/export?search=PERF-PAGE&page=2").splitlines())==211
+        assert "Next page" in call("/ledger?search=PERF-PAGE&lang=en")
+        print("PASS whole-document pagination, Arabic navigation and complete CSV export")
+
 
 
 

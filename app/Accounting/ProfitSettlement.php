@@ -30,7 +30,7 @@ final class ProfitSettlement
     }
     private function partyLines(int $doc):array {
         return $this->rows("SELECT e.account,e.currency,SUM(e.native_minor) AS native,SUM(e.base_minor) AS base,c.decimals,p.name,p.currency AS account_currency
-            FROM entries e JOIN currencies c ON c.code=e.currency JOIN parties p ON e.account=p.kind||':'||p.id AND p.branch_id=?
+            FROM entries e JOIN currencies c ON c.code=e.currency JOIN parties p ON p.id=CAST(substr(e.account,instr(e.account,':')+1) AS INTEGER) AND e.account=p.kind||':'||p.id AND p.branch_id=?
             WHERE e.document_id=? AND p.kind IN ('customer','supplier') GROUP BY e.account,e.currency,c.decimals,p.name ORDER BY e.account",[$this->branch,$doc]);
     }
     private function cashKind(string $account,int $sign,string $kind):bool {
@@ -41,7 +41,8 @@ final class ProfitSettlement
         return -(int)$this->rows("SELECT COALESCE(SUM(base_minor),0) AS n FROM entries WHERE document_id=? AND account='fx'",[$doc])[0]['n'];
     }
     private function linked(int $doc,string $account,string $to):array {
-        return $this->rows("SELECT d.id,d.day,d.kind,SUM(e.native_minor) AS native,SUM(e.base_minor) AS base FROM documents d
+        return $this->rows("SELECT d.id,d.day,d.kind,SUM(e.native_minor) AS native,SUM(e.base_minor) AS base,
+            -(SELECT COALESCE(SUM(f.base_minor),0) FROM entries f WHERE f.document_id=d.id AND f.account='fx') AS fx FROM documents d
             JOIN entries e ON e.document_id=d.id AND e.account=? WHERE d.branch_id=? AND d.related_id=? AND d.day<=?
             AND d.kind IN ('receipt','supplier_payment','customer_refund','supplier_refund') AND d.reversal_of IS NULL
             AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id) GROUP BY d.id ORDER BY d.day,d.id",[$account,$this->branch,$doc,$to]);
@@ -60,7 +61,7 @@ final class ProfitSettlement
             $evidence=[];
             foreach($this->linked($id,$account,$to) as $p) {
                 if (!$this->cashKind($account,$sign,$p['kind']) || ((int)$p['native']<=>0)!==-$sign) {$valid=false;continue;}
-                $remaining+=(int)$p['native'];$on=max($on,$p['day']);$delta=$this->fx((int)$p['id']);$fx+=$delta;$deps[]=(int)$p['id'];
+                $remaining+=(int)$p['native'];$on=max($on,$p['day']);$delta=(int)$p['fx'];$fx+=$delta;$deps[]=(int)$p['id'];
                 $evidence[]=['id'=>(int)$p['id'],'day'=>$p['day'],'native'=>(int)$p['native'],'fx'=>$delta];
             }
             foreach($this->matches($id,$account) as $match) {
