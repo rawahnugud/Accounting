@@ -262,3 +262,57 @@ try {
     same($m->undo($import['batch']),1); same($balance("cash:$safe"),0);
     pass('wrapped monetary PDF cells, negative bank history, explicit destinations, cash safe balance, duplicate protection and reversal');
 } finally { unlink($sample); }
+
+// Large legacy numbers can split before the decimal point, as well as across three lines.
+// A totals-only final page is valid, but no source amount may be silently adjusted.
+$sample=tempnam(sys_get_temp_dir(),'legacy-billion-');
+try {
+    file_put_contents($sample,base64_decode(file_get_contents(__DIR__.'/fixtures/legacy-php-demo.pdf.b64'),true));
+    $cells=(new Smalot\PdfParser\Parser())->parseFile($sample)->getPages()[0]->getDataTm();
+    $cells[21][1]='2,000,000,000.00';
+    $cells[22][1]='2,000,000,00';
+    $cells[27][1]='(';
+    $cells[28][1]='3,234,567,89';
+    $cells[31][1]='3,234,567,89';
+    $cells[32][1]='2,000,000,00';
+    $cells[33][1]='( 1,234,567,890.00 )';
+    foreach ([32=>'0.00',31=>'0.00',28=>'0.00',22=>'0.00'] as $i=>$tail) {
+        // Insert larger indices first, except the balance which is inserted separately below.
+        if ($i===22) { continue; }
+        $second=$cells[$i]; $second[1]=$tail;
+        $cells[$i][0][5]=(float)$cells[$i][0][5]+5.75;
+        $second[0][5]=(float)$second[0][5]-5.75;
+        array_splice($cells,$i+1,0,[$second]);
+    }
+    $balanceCell=$cells[27]; $balanceCell[0][5]=496; $balanceCell[1]='1,234,567,890.00';
+    $cells[27][0][5]=507.5;
+    $close=$balanceCell; $close[0][5]=484.5; $close[1]=')';
+    array_splice($cells,28,0,[$balanceCell,$close]);
+    $second=$cells[22]; $second[1]='0.00'; $cells[22][0][5]=537.75; $second[0][5]=526.25;
+    array_splice($cells,23,0,[$second]);
+    // A numeric final fragment of a description can sit slightly inside the rate column.
+    $fragment=$cells[19]; $fragment[0][4]=206.4; $fragment[0][5]=520.5; $fragment[1]='5';
+    array_splice($cells,19,0,[$fragment]);
+    $totalAt=array_search('يــلاــمــجلإا',array_column($cells,1),true);
+    $footer=end($cells);
+    $page1=array_slice($cells,0,$totalAt); $footer[1]='1/2'; $page1[]=$footer;
+    $page2=array_slice($cells,$totalAt); $page2[count($page2)-1][1]='2/2';
+    $rows=App\Accounting\LegacyPhpPdf::rows([$page1,$page2]);
+    same(array_slice($rows[5],1,3),['2,000,000,000.00','','2,000,000,000.00']);
+    same(array_slice($rows[6],1,3),['','3,234,567,890.00','(1,234,567,890.00)']);
+    same(str_ends_with($rows[5][5],'5'),true);
+    // Same visual report can clip a closing parenthesis when the opening one occupies its own line.
+    foreach ($page1 as $i=>$cell) {
+        if ($cell[1]===')') { unset($page1[$i]); break; }
+    }
+    foreach ($page1 as &$cell) {
+        if (in_array($cell[1],['(','1,234,567,890.00'],true)) { $cell[0][5]=$cell[1]==='('?501.75:490.25; }
+    }
+    unset($cell);
+    same(App\Accounting\LegacyPhpPdf::rows([array_values($page1),$page2]),$rows);
+    foreach ($page2 as &$cell) { if ($cell[1]==='( 1,234,567,890.00 )') { $cell[1]='( 1,234,567,890.02 )'; } }
+    unset($cell);
+    try { App\Accounting\LegacyPhpPdf::rows([array_values($page1),$page2]); throw new RuntimeException('Expected closing mismatch rejection'); }
+    catch (DomainException $e) { same($e->getMessage(),App\Accounting\LegacyPhpPdf::CLOSING_MISMATCH); }
+    pass('billion-value wrapped PDF, clipped parenthesis, overflow description, totals-only final page and strict closing reconciliation');
+} finally { unlink($sample); }
