@@ -365,16 +365,27 @@ final class Migration
                 return $this->post($f);
             }];
         }
+        $posted=[]; $occurrences=[];
         foreach ($lines as $l) {
-            $jobs[]=[$where.$l['line'],"{$l['date']} · ".$shown($l['net'])." · ".(mb_strlen($l['text'])>60 ? mb_substr($l['text'],0,59).'…' : $l['text']),function() use ($l,$entry,$shown,$kind) {
+            $jobs[]=[$where.$l['line'],"{$l['date']} · ".$shown($l['net'])." · ".(mb_strlen($l['text'])>60 ? mb_substr($l['text'],0,59).'…' : $l['text']),function() use ($l,$entry,$shown,$kind,&$posted,&$occurrences) {
                 if ($l['balance']!==$l['running']) { throw new DomainException('The file shows a balance of '.$shown($l['balance']).' but the lines add up to '.$shown($l['running']).'.'); }
                 if (!$l['net']) { return ['Zero amount, skipped',null]; }
                 $f=$entry($l['date'],$l['net'],$l['receipt']!=='' ? 'Old #'.$l['receipt'] : 'Old system',$l['text'],self::ticket($l['text']));
-                // PDF wording can differ from CSV. Block an overlapping old receipt instead of posting it twice.
-                if ($l['receipt']!=='' && $this->books->rows("SELECT d.id FROM documents d JOIN entries e ON e.document_id=d.id WHERE d.branch_id=? AND d.day=? AND d.reference=? AND e.account=? AND d.request_key<>? AND d.kind='opening_party'",[$this->branch,$f['day'],$f['reference'],$kind.':'.$f[$kind],$f['request_key']])) {
-                    throw new DomainException('An old entry with this account, date and receipt already exists. Review it before importing another format.');
+                // One receipt can cover several tickets or debit and credit lines. Preserve distinct rows
+                // within this statement, while blocking overlaps from another statement/format.
+                $original=$f['request_key'];
+                $n=$occurrences[$original]=($occurrences[$original] ?? 0)+1;
+                if ($n>1) { $f['request_key']=(string)Uuid::v5(Uuid::fromString(self::NAMESPACE),$original.'|statement-repeat|'.$n); }
+                if ($this->books->rows('SELECT id FROM documents WHERE branch_id=? AND request_key=?',[$this->branch,$f['request_key']])) { return $this->post($f); }
+                if ($l['receipt']!=='') {
+                    $overlap=$this->books->rows("SELECT d.id FROM documents d JOIN entries e ON e.document_id=d.id WHERE d.branch_id=? AND d.day=? AND d.reference=? AND e.account=? AND d.kind='opening_party'",[$this->branch,$f['day'],$f['reference'],$kind.':'.$f[$kind]]);
+                    foreach ($overlap as $old) {
+                        if (!isset($posted[(int)$old['id']])) { throw new DomainException('An old entry with this account, date and receipt already exists. Review it before importing another format.'); }
+                    }
                 }
-                return $this->post($f);
+                $result=$this->post($f);
+                if ($result[1]!==null) { $posted[(int)$result[1]]=true; }
+                return $result;
             }];
         }
         return $jobs;
@@ -386,7 +397,7 @@ final class Migration
         $t=str_replace('ـ','',$text);
         $get=fn(string $re)=>preg_match($re,$t,$m) ? trim($m[1],' -') : '';
         $booking=$get('/(?:حجز\/تذكرة رقم|تذكرةحجز رقم|حجز رقم)\s+(\S+)/u');
-        return ['airline'=>$get('/(?:مبيعات تذاكر|تذاكر مسترده)\s+(.+?)\s+لحساب/u'),'passenger'=>$get('/(?:إسم المسافر|أسماء المسافرين)\s+(.+?)(?:\s+الوجه[هة]|$)/u'),
+        return ['airline'=>$get('/(?:مبيعات تذاكر|تذاكر مسترده)\s+(.+?)\s+لحساب/u'),'passenger'=>$get('/(?:إسم المسافر|أسماء المسافرين|المسافر)\s+(.+?)(?:\s+الوجه[هة]|$)/u'),
             'route'=>$get('/الوجه[هة]\s*(.*)$/u'),'service'=>$booking!=='' ? 'Ticket' : ''] + (preg_match('/^\d{10,14}$/',$booking) ? ['ticket'=>$booking] : ['pnr'=>$booking]);
     }
 }
