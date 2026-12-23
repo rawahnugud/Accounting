@@ -80,3 +80,23 @@ An administrator may open **Review account maturity** from a statement, chart or
 An administrator can quick-add a fixed asset account from **Non-current assets**, record an opening value not already in the books, post a cash/bank-funded purchase, and record depreciation manually. The asset's historic cost is in the branch reporting currency and accumulated depreciation is tracked separately; depreciation expense is included in profit and loss. Review depreciation amounts and timing with the accountant; no automatic depreciation schedule, asset disposal workflow, or conversion of existing expense entries is performed. Never enter an old purchase twice. All new asset operations use the normal append-only ledger, period restrictions and reversal checks. A salary accrual debits salary and wage expense and credits salary and wage payable; a payment debits the liability and credits cash, not expense again.
 
 Run `php tests/classification.php` and `python3 tests/classification_http.py` in addition to the existing acceptance checks. The migration is additive and does not create any balances or change previous journal entries.
+
+## One-time trial-to-live cutover
+
+**Only use when every recorded transaction is trial data.** Stop all staff posting, close open forms, cancel any staged CSV import, and ensure no automated writer is operating. This is not a normal accounting correction, and the normal update does not run this command.
+
+On the active cPanel release, preview the count of transactions and dependent records without changing the database:
+
+```bash
+cd "$HOME/apps/accounting-php81" &&
+export PATH="/opt/alt/php81/usr/bin:$PATH" &&
+php scripts/reset-trial.php
+```
+
+After reviewing the dry run and confirming that every recorded financial transaction is disposable, execute the explicit cutover as the server owner. Use the email of an existing administrator:
+
+```bash
+php scripts/reset-trial.php --apply --confirm=RESET-TRIAL-ENTRIES --actor=ADMIN_EMAIL
+```
+
+The script locks all database writes, creates and verifies a private full SQLite snapshot (in ACCOUNTING_BACKUPS or ~/accounting-backups), clears recorded transactions, opening balances, pending requests, settlements, legacy profit distributions, reconciliations, import histories, period closures and balance classifications. Original triggers are restored inside the transaction; any failure rolls back. Trial financial audit events are archived in the full backup, while administrative and security audit history is retained and a reset event is recorded. It does not change users, accounts, currencies, rates, credit/salary terms, staff leave, company settings, or existing numbering counters. It refuses unknown/missing tables and active import previews. Retain the snapshot privately and copy it off-site before live trading. A complete restore replaces the entire database; do not restore over subsequently recorded live transactions. After a successful reset, sign in afresh and record verified actual opening balances for every relevant account and currency before posting live business.
