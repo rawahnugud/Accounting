@@ -67,12 +67,12 @@ final class LegacyPhpPdf
     public static function rows(array $pages): array
     {
         if (!$pages || count($pages)>100) { throw new DomainException(self::BAD); }
-        $name=$currency=$opening=$closing=$total=null; $period=[]; $records=[];
+        $name=$currency=$opening=$closing=$total=null; $period=[]; $records=[]; $headers=null;
         $aliases=['االيصال'=>'الايصال','االفتتاحي'=>'الافتتاحي','الرصيداالفتتاحي'=>'الرصيدالافتتاحي','االجمالي'=>'الاجمالي'];
         $columns=['البيان','سعرالصرف','الايصال','الرصيد','دائن','مدين','التاريخ'];
         $money=fn($v)=>preg_match(self::MONEY,$v)===1;
         $minor=fn($v)=>$v==='' ? 0 : (str_starts_with($v,'(')||str_starts_with($v,'-')?-1:1)*Amounts::parse(trim($v,'() -'),2);
-        foreach ($pages as $page) {
+        foreach ($pages as $pageIndex=>$page) {
             if (count($page)>1500) { throw new DomainException(self::BAD); }
             $cells=[]; $labels=[];
             foreach ($page as $i=>$part) {
@@ -102,12 +102,19 @@ final class LegacyPhpPdf
                 if ($period && $period!==$newPeriod) { throw new DomainException(self::BAD); }
                 $period=$newPeriod;
             }
-            foreach ($columns as $label) { if (!isset($labels[$label])) { throw new DomainException(self::BAD); } }
-            $headers=array_map(fn($l)=>$labels[$l],$columns);
-            $y=$headers[0]['y']; $start=max(array_column($headers,'i'));
-            for ($j=1;$j<count($headers);$j++) {
-                if ($headers[$j]['x']<=$headers[$j-1]['x'] || abs($headers[$j]['y']-$y)>2) { throw new DomainException(self::BAD); }
-            }
+            $present=array_intersect($columns,array_keys($labels));
+            if (count($present)===count($columns)) {
+                $headers=array_map(fn($l)=>$labels[$l],$columns);
+                $y=$headers[0]['y']; $start=max(array_column($headers,'i'));
+                for ($j=1;$j<count($headers);$j++) {
+                    if ($headers[$j]['x']<=$headers[$j-1]['x'] || abs($headers[$j]['y']-$y)>2) { throw new DomainException(self::BAD); }
+                }
+            } elseif (!$present && $headers!==null) {
+                // Continuation pages of this report omit the column headings.
+                $y=INF; $start=-1;
+            } else { throw new DomainException(self::BAD); }
+            $footers=array_values(array_filter($cells,fn($c)=>preg_match('~^\d+/\d+$~D',$c['text'])));
+            if (count($footers)!==1 || $footers[0]['text']!==($pageIndex+1).'/'.count($pages)) { throw new DomainException(self::BAD); }
             // Values are left-origin coordinates. Require unique, reconciled column assignments rather than guessing.
             $edge=$headers[1]['x']-20;
             $column=function(float $x) use ($headers,$edge): int {
@@ -141,7 +148,7 @@ final class LegacyPhpPdf
                 $note=preg_replace('/\s+/u',' ',$note);
                 $note=preg_replace('~حجز\s*/\s*تذكرة~u','حجز/تذكرة',$note);
                 $note=preg_replace('/-(\w+) Exchange\b/u','$1-Exchange',$note);
-                $note=preg_replace('/الوجه[هة] -([A-Z]{3}(?:-[A-Z]{3})+) ([A-Z]{3})$/u','الوجهه $1-$2',$note);
+                $note=preg_replace('/الوجه[هة] -([A-Z]{3}(?:-[A-Z]{3})*) ([A-Z]{3}(?:-[A-Z]{3})*)$/u','الوجهه $1-$2',$note);
                 $records[]=[$values[6],$values[5],$values[4],$values[3],$values[2],'سعر الصرف التاريخي: '.$values[1].' | '.$note,$values[1]];
             }
             // Unassigned text or a transaction not associated with a date must never disappear silently.
