@@ -144,6 +144,7 @@ same($balance("customer:$demo"),90900);
 try { App\Accounting\LegacyStatementPdf::rows(str_replace('1,377.00           اإلج','1,378.00           اإلج',$layout),$raw); throw new RuntimeException('Expected rejection'); } catch (DomainException) {}
 pass('legacy PDF rows preserve sides and wrapped descriptions, reconcile totals, preview without writes, and block duplicate format imports');
 
-$legacyWindows=mb_convert_encoding("كشف حساب\n".$statement,'Windows-1256','UTF-8');
-same(mb_check_encoding(Migration::csvEncoding($legacyWindows),'UTF-8'),true);
+$legacyWindows=iconv('UTF-8','CP1256',"كشف حساب\n".$statement);
+same(Migration::csvEncoding($legacyWindows),"كشف حساب\n".$statement);
+same($m->load([['legacy.csv',$legacyWindows]],false,'customer','balance')['ok'],true);
 pass('Arabic legacy Windows CSV is normalized before staging');
