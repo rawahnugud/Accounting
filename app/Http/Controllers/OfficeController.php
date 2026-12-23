@@ -766,16 +766,15 @@ final class OfficeController extends AbstractController
             $this->csrf($r);$delegate=$r->request->getInt('delegate')?:null;
             $this->db->exec('BEGIN IMMEDIATE');
             try {
-                $a=$this->rows('SELECT * FROM profit_share_access WHERE singleton=1')[0]??null;
-                if (!$a||(int)$a['owner_id']!==(int)$u['id']) throw new DomainException('Only the selected owner can manage this access.');
-                if ($delegate!==null&&($delegate===(int)$u['id']||!$this->rows("SELECT id FROM users WHERE id=? AND (is_admin=1 OR EXISTS(SELECT 1 FROM branch_staff WHERE user_id=users.id AND role='cashier'))",[$delegate]))) throw new DomainException('Choose an active posting login.');
-                $this->db->prepare('INSERT INTO profit_share_access VALUES(1,?,?) ON CONFLICT(singleton) DO UPDATE SET delegate_id=excluded.delegate_id')->execute([$u['id'],$delegate]);
-                $this->db->prepare('INSERT INTO audit_events(user_id,action,detail) VALUES (?,?,?)')->execute([$u['id'],'Profit sharing access','Owner '.$u['id'].'; delegate '.($delegate??'none')]);
+                if (!$this->rows('SELECT id FROM users WHERE id=? AND is_admin=1',[$u['id']])) throw new DomainException('Only an administrator can manage this access.');
+                if ($delegate!==null&&!$this->rows("SELECT id FROM users WHERE id=? AND is_admin=0 AND EXISTS(SELECT 1 FROM branch_staff WHERE user_id=users.id AND role='cashier')",[$delegate])) throw new DomainException('Choose an active posting login.');
+                $this->db->prepare('INSERT INTO profit_share_access VALUES(1,?,?) ON CONFLICT(singleton) DO UPDATE SET owner_id=excluded.owner_id,delegate_id=excluded.delegate_id')->execute([$u['id'],$delegate]);
+                $this->db->prepare('INSERT INTO audit_events(user_id,action,detail) VALUES (?,?,?)')->execute([$u['id'],'Profit sharing access','Administrator '.$u['id'].'; delegate '.($delegate??'none')]);
                 $this->db->exec('COMMIT');$this->addFlash('message','Saved.');
                 return $this->redirectToRoute('profit_share');
             } catch(\Throwable $e) {$this->db->exec('ROLLBACK');if (!$e instanceof DomainException) throw $e;$this->addFlash('error',$e->getMessage());}
         }
-        $users=$this->rows("SELECT id,name,email FROM users WHERE id<>? AND (is_admin=1 OR EXISTS(SELECT 1 FROM branch_staff WHERE user_id=users.id AND role='cashier')) ORDER BY name",[$u['id']]);
+        $users=$this->rows("SELECT id,name,email FROM users WHERE is_admin=0 AND EXISTS(SELECT 1 FROM branch_staff WHERE user_id=users.id AND role='cashier') ORDER BY name",[]);
         $configured=$this->rows('SELECT * FROM profit_share_access WHERE singleton=1')[0]??null;
         return $this->render('profit_share_access.html.twig',compact('users','configured'));
     }
