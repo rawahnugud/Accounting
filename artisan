@@ -56,14 +56,6 @@ $cli->register('migrate')->setDescription('Apply pending Accounting schema migra
         return 0;
     });
 
-// Backward-compatible reminder for older deployment instructions.
-$cli->register('profit-sharing:owner')->setDescription('Profit sharing is available to all administrators without activation')
-    ->addArgument('email', InputArgument::OPTIONAL)
-    ->setCode(function ($input,$output):int {
-        $output->writeln('No activation required. Administrators can open Profit Sharing directly; choose an optional staff delegate under Manage access.');
-        return 0;
-    });
-
 $cli->register('staff:assign')->setDescription('Assign a staff member to a branch')
     ->addArgument('email', InputArgument::REQUIRED)
     ->addArgument('branch', InputArgument::REQUIRED)

@@ -72,6 +72,12 @@ with tempfile.TemporaryDirectory() as temp:
             creds["password"] = password
             assert "Staff sign in" not in call("/login",creds)
             home = call("/")
+            # Retired feature cannot be opened or posted to by any member of staff.
+            for path in ("/profit-sharing", "/profit-sharing/access", "/profit-share-credit", "/new?task=profit_share_credit"):
+                call(path, status=404)
+                if path != "/new?task=profit_share_credit" or role != "viewer":
+                    call(path, {"_token":field(home,"_token"),"kind":"profit_share_credit"}, status=404)
+            assert "/profit-sharing" not in home and "/profit-share-credit" not in home
             assert "Recent sales" in home and 'data-key="boardOpen"' in home
             assert 'id="daily-work-title">Daily operations' in home and '/banks?action=statement' in home
 
@@ -195,6 +201,19 @@ with tempfile.TemporaryDirectory() as temp:
         control = call("/settings")
         token = field(control,"_token")
         assert "Admin control panel" in control
+        # The feature must be absent even for administrators and historical delegates.
+        conn.execute("INSERT INTO profit_share_access VALUES (1,2,1)")
+        conn.commit()
+        for route in ("/profit-sharing", "/profit-sharing/access", "/profit-share-credit", "/new?task=profit_share_credit", "/new"):
+            if route != "/new":
+                call(route, status=404)
+            call(route, {"_token":token,"kind":"profit_share_credit","mode":"save"}, status=404)
+        for lang in ("en","ar"):
+            for route in ("/dashboard","/settings","/services","/reports","/new"):
+                retired_page=call(route+"?lang="+lang)
+                assert "/profit-sharing" not in retired_page and "/profit-share-credit" not in retired_page
+        call("/dashboard?lang=en")
+        print("PASS profit sharing and its old direct routes are removed for every role")
         desk=control.split('aria-label="Desktop navigation">',1)[1].split('</nav>',1)[0]
         assert re.findall(r'data-section="([^"]+)"', desk)[-3:] == ["reports","users","control"]
         assert 'href="/payroll"' in desk and 'setup=user' in desk

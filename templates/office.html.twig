@@ -22,7 +22,6 @@
 {% set here=app.request.pathInfo~(app.request.queryString?'?'~app.request.queryString:'') %}
 {% if not doc and section not in ['dashboard','report'] and not choosing %}<p class="context">{{ info.company }} <span>{{ info.view }}</span></p>{% endif %}
 {% if section=='dashboard' %}
-{% if profit_share_access(app.user.userIdentifier).allowed %}<a class="directory-inline-link dashboard-profit-link" href="{{ path('profit_share',{branch:branch}) }}">{{ icon('chart') }} {{ 'Monthly profit sharing'|ui }}</a>{% endif %}
 {% set monthly=path('office',{branch:branch,section:'reports',from:today|slice(0,8)~'01'}) %}
 {% set customerOpen=aging|filter(o=>o.account starts with 'customer:' and o.outstanding_minor>0) %}
 {% set stale=today|date_modify('-30 days')|date('Y-m-d') %}

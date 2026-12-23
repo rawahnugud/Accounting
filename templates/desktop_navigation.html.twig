@@ -96,7 +96,6 @@
 {% endif %}
 {{ link.area('staff-salaries','Staff & Salaries',navBranch) }}
 </div></details>
-{% if profitAccess.allowed %}<a class="tabos-dashboard tabos-profit" href="{{ path('profit_share',{branch:navBranch}) }}" {% if route=='profit_share' %}aria-current="page"{% endif %}>{{ icon('chart') }}<span>{{ 'Profit sharing'|ui }}</span></a>{% endif %}
 <details class="tabos-menu" data-section="reports"{{ (routeSection=='statements' or route=='daily_review')?' data-current' }}>{{ link.heading('Reports','chart') }}<div class="tabos-options">
 {{ link.office('dashboard','Supervisor dashboard',navBranch) }}
 <a href="{{ path('daily_review',{branch:navBranch}) }}">{{ 'Daily review'|ui }}</a>
@@ -119,7 +118,6 @@
 </div></details>
 <details class="tabos-menu" data-section="control"{{ (route=='control' and not settingsUser and app.request.query.get('directory')!='1') or route in ['activity','migration']?' data-current' }}>{{ link.heading('Control panel','settings') }}<div class="tabos-options">
 <a href="{{ path('control') }}">{{ 'Administration'|ui }}</a>
-{% if profitAccess.setup %}<a href="{{ path('profit_share_access') }}">{{ 'Profit sharing access'|ui }}</a>{% endif %}
 <a href="{{ path('control',{directory:1}) }}">{{ 'Account directory'|ui }}</a>
 {{ link.setting('company profile','Company details',navBranch) }}
 {{ link.setting('currency','Add currency',navBranch) }}

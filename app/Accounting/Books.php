@@ -10,7 +10,7 @@ final class Books
 {
     public const ADMIN_TYPES = ['opening','opening_party','reverse','deposit','withdrawal','payroll','advance','recovery','salary_payment','liability','loan'];
     public const ASSET_TYPES=['asset_opening','asset_purchase','asset_depreciation'];
-    public const EXPENSE_CATEGORIES = ['Rent','Utilities','Staff costs','Visa and government fees','Bank charges','Office supplies','Marketing','Transport','Communication','Maintenance','Profit-sharing commissions'];
+    public const EXPENSE_CATEGORIES = ['Rent','Utilities','Staff costs','Visa and government fees','Bank charges','Office supplies','Marketing','Transport','Communication','Maintenance'];
     public const TYPES = [
         'sale'=>'Service sale', 'reissue'=>'Ticket reissue (incremental amounts)', 'refund'=>'Customer and supplier credit',
         'receipt'=>'Customer receipt', 'supplier_payment'=>'Supplier payment', 'customer_refund'=>'Pay customer refund',
@@ -158,19 +158,13 @@ final class Books
     {
         return $this->build($form,false);
     }
-    /** Internal only; profit closes own the write transaction and audit snapshot. */
-    public function postProfitShareWithinTransaction(array $form): array
-    {
-        if (!in_array($form['kind']??'', ['liability','profit_share_credit','reverse'],true)) throw new DomainException('Choose an operation.');
-        return $this->build($form,false,false,true);
-    }
-    private function build(array $f,bool $preview,bool $guard=false,bool $profitClose=false,bool $allowMatchFx=false): array
+    private function build(array $f,bool $preview,bool $guard=false,bool $allowMatchFx=false): array
     {
         $access=$this->one("SELECT u.is_admin, s.role FROM users u LEFT JOIN branch_staff s ON s.user_id=u.id AND s.branch_id=? WHERE u.id=?",[$this->branch,$this->actor]);
         $admin=(bool)$access['is_admin'];
         if (!$admin && $access['role']!=='cashier') { throw new DomainException('Posting permission required.'); }
         $kind=$f['kind'] ?? '';
-        if ($kind==='profit_share_credit'&&!$profitClose) throw new DomainException('Manage this entry from Profit Sharing.');
+        if ($kind==='profit_share_credit') throw new DomainException('This historical profit-sharing entry is locked.');
         if (!isset(self::TYPES[$kind])) { throw new DomainException('Choose an operation.'); }
         if (in_array($kind,self::ASSET_TYPES,true) && !$admin) { throw new DomainException('Administrator access required.'); }
         // Sales staff (the cashier branch role) record every operation; only the control panel stays with administrators.
@@ -296,8 +290,8 @@ final class Books
         if ($related && !in_array($kind,['reverse','reissue','refund','receipt','supplier_payment','salary_payment','repayment','customer_refund','supplier_refund'],true)) {
             throw new DomainException('This transaction cannot link an original document.');
         }
-        if ($kind==='reverse' && $original && $this->rows("SELECT 1 FROM sqlite_master WHERE type='table' AND name='profit_share_dependencies'") && $this->rows('SELECT 1 FROM profit_share_dependencies s WHERE s.document_id=? AND NOT EXISTS(SELECT 1 FROM profit_share_cancellations c WHERE c.close_id=s.close_id)',[$related])) throw new DomainException('Reopen the related profit distribution before changing its settlements.');
-        if ($kind==='reverse' && $original && !$profitClose && ($original['kind']==='profit_share_credit' || ($this->rows("SELECT 1 FROM sqlite_master WHERE type='table' AND name='profit_share_allocations'") && $this->rows('SELECT close_id FROM profit_share_allocations WHERE obligation_id=?',[$related])))) throw new DomainException('Manage this entry from Profit Sharing.');
+        if ($kind==='reverse' && $original && $this->rows("SELECT 1 FROM sqlite_master WHERE type='table' AND name='profit_share_dependencies'") && $this->rows('SELECT 1 FROM profit_share_dependencies s WHERE s.document_id=? AND NOT EXISTS(SELECT 1 FROM profit_share_cancellations c WHERE c.close_id=s.close_id)',[$related])) throw new DomainException('This settlement belongs to a historical profit distribution and is locked.');
+        if ($kind==='reverse' && $original && ($original['kind']==='profit_share_credit' || ($this->rows("SELECT 1 FROM sqlite_master WHERE type='table' AND name='profit_share_allocations'") && $this->rows('SELECT close_id FROM profit_share_allocations WHERE obligation_id=?',[$related])))) throw new DomainException('This historical profit-sharing entry is locked.');
         if ($original && in_array($original['kind'],self::ASSET_TYPES,true) && !$admin) { throw new DomainException('Administrator access required.'); }
         if ($kind==='reverse'&&$original&&$original['kind']==='allocation_fx'&&!$allowMatchFx) throw new DomainException('Reverse the matched payment or ticket instead.');
         if ($original && $original['kind']==='revaluation') { throw new DomainException('A revaluation cannot be linked or reversed. Run a new revaluation instead.'); }
@@ -369,7 +363,7 @@ final class Books
         $meta=['override_by'=>$this->overrides?$this->actor:null];
 
         $category=trim($f['category'] ?? '');
-        if ($category!=='' && (!in_array($kind,['fee','liability','profit_share_credit'],true) || !in_array($category,self::EXPENSE_CATEGORIES,true))) {
+        if ($category!=='' && (!in_array($kind,['fee','liability'],true) || !in_array($category,self::EXPENSE_CATEGORIES,true))) {
             throw new DomainException('Choose an expense category from the list.');
         }
         $inherited=$original && in_array($kind,['reissue','refund'],true) ? json_decode($original['details'],true) : [];
@@ -479,7 +473,7 @@ final class Books
                 if ($m['fx_doc'] && (int)$m['fx_doc']!==$related) {
                     $fxDay=max($day,$this->one('SELECT day FROM documents WHERE id=?',[$m['fx_doc']])['day']);
                     $this->build(['kind'=>'reverse','day'=>$fxDay,'reference'=>'Cancel allocation '.$m['id'],
-                        'related'=>(string)$m['fx_doc'],'request_key'=>(string)Uuid::v4()],false,false,false,true);
+                        'related'=>(string)$m['fx_doc'],'request_key'=>(string)Uuid::v4()],false,false,true);
                 }
             }
             if (!$original || $this->rows('SELECT d.id FROM documents d WHERE d.related_id=? AND NOT EXISTS (SELECT 1 FROM documents x WHERE x.reversal_of=d.id)',[$related])) {
@@ -492,7 +486,7 @@ final class Books
             $accounts=match($kind) {
                 'receipt'=>[$cash('cash'),$party('customer')], 'customer_refund'=>[$party('customer'),$cash('cash')],
                 'supplier_payment'=>[$party('supplier'),$cash('cash')], 'supplier_refund'=>[$cash('cash'),$party('supplier')],
-                'liability'=>[['expense',$base],$party('creditor')], 'profit_share_credit'=>[['expense',$base],$party('customer')], 'loan'=>[$cash('cash'),$party('creditor')], 'repayment'=>[$party('creditor'),$cash('cash')],
+                'liability'=>[['expense',$base],$party('creditor')], 'loan'=>[$cash('cash'),$party('creditor')], 'repayment'=>[$party('creditor'),$cash('cash')],
                 'payroll'=>[['salary_expense',$base],$party('employee')], 'salary_payment'=>[$party('employee'),$cash('cash')],
                 'advance'=>[['advance:'.explode(':',$party('employee')[0])[1],$party('employee')[1]],$cash('cash')],
                 'recovery'=>[$party('employee'),['advance:'.explode(':',$party('employee')[0])[1],$party('employee')[1]]],
