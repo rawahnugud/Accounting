@@ -23,6 +23,7 @@ final class Corrections
             OR EXISTS(SELECT 1 FROM branch_staff s WHERE s.user_id=u.id AND s.branch_id=d.branch_id AND s.role=\'cashier\'))
             WHERE d.id=? AND d.branch_id=? AND d.reversal_of IS NULL AND d.kind NOT IN (\'allocation_fx\',\'reverse\',\'revaluation\')
             AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id)',[$this->actor,$id,$this->branch]);
+        if ($row && ($row[0]['kind']==='profit_share_credit'||($this->books->rows("SELECT 1 FROM sqlite_master WHERE type='table' AND name='profit_share_allocations'") && $this->books->rows('SELECT close_id FROM profit_share_allocations WHERE obligation_id=?',[$id])))) throw new DomainException('Manage this entry from Profit Sharing.');
         return $row[0] ?? throw new DomainException('This document is unavailable for correction.');
     }
 

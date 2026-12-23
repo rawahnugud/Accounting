@@ -80,6 +80,7 @@ final class OfficeController extends AbstractController
             'receipt'=>['customer','Payment receipt','Amount credited to customer'],
             'customer_refund'=>['customer','Customer refund voucher','Customer account movement'],
             'refund'=>['customer','Credit note','Credit to customer account'],
+            'profit_share_credit'=>['customer','Profit share credit','Credit to customer account'],
             'reissue'=>['customer','Additional service invoice','Additional charge to customer'],
             'supplier_payment'=>['supplier','Payment voucher','Amount paid on supplier account'],
             'supplier_refund'=>['supplier','Supplier refund receipt','Amount credited on supplier account'],
@@ -793,6 +794,10 @@ final class OfficeController extends AbstractController
         $month=(string)$r->query->get('month',date('Y-m',strtotime('first day of last month')));
         $basis=(string)$r->query->get('basis','profit');
         $profit=new \App\Accounting\MonthlyProfit($this->db,$branch);
+        if ($r->isMethod('GET')&&($r->query->has('from')||$r->query->has('to'))) {
+            try {$month=$profit->periodKey((string)$r->query->get('from',''),(string)$r->query->get('to',''));}
+            catch(DomainException $e) {$this->addFlash('error',$e->getMessage());$account='';}
+        }
         $calc=null;$allocation=null;$close=null;$signature='';$percentages=[];$stale=false;
         if ($r->isMethod('POST')) {
             $this->csrf($r);
@@ -837,13 +842,13 @@ final class OfficeController extends AbstractController
             try {
                 $calc=$profit->calculate($account,$month,$basis);
                 $close=$profit->existing($account,$month);
-                if ($close) {$basis=$close['basis'];$stale=json_decode($close['snapshot'],true)!==$calc['rows'];$allocation=null;}
+                if ($close) {$basis=$close['basis'];$calc=$profit->calculate($account,$month,$basis);$stale=json_decode($close['snapshot'],true)!==$calc['rows'];$allocation=null;}
             } catch (DomainException $e) {$this->addFlash('error',$e->getMessage());$calc=null;}
         }
         $accounts=$this->rows("SELECT kind||':'||id AS key,name,kind,currency FROM parties WHERE branch_id=? AND kind IN ('customer','supplier') ORDER BY kind,name",[$branch]);
-        $beneficiaries=$this->rows("SELECT 'creditor:'||id AS key,name,currency FROM parties WHERE branch_id=? AND kind='creditor' ORDER BY name",[$branch]);
+        $beneficiaries=$this->rows("SELECT kind||':'||id AS key,name,currency,kind FROM parties WHERE branch_id=? AND kind IN ('customer','creditor') ORDER BY kind,name",[$branch]);
         if ($r->isMethod('GET')&&$calc&&!$close&&$calc['distributable']>0) {
-            $previous=$this->rows('SELECT id FROM profit_share_closes WHERE branch_id=? AND account=? AND month<? AND NOT EXISTS(SELECT 1 FROM profit_share_cancellations x WHERE x.close_id=profit_share_closes.id) ORDER BY month DESC LIMIT 1',[$branch,$account,$month])[0]??null;
+            $previous=$this->rows("SELECT id FROM profit_share_closes WHERE branch_id=? AND account=? AND (CASE WHEN length(month)=7 THEN date(month||'-01','start of month','+1 month','-1 day') ELSE substr(month,13,10) END)<? AND NOT EXISTS(SELECT 1 FROM profit_share_cancellations x WHERE x.close_id=profit_share_closes.id) ORDER BY month DESC LIMIT 1",[$branch,$account,$calc['from']])[0]??null;
             if ($previous) {
                 foreach($this->rows('SELECT recipient,basis_points FROM profit_share_allocations WHERE close_id=? ORDER BY recipient',[$previous['id']]) as $share) {
                     if ($share['recipient']==='midnight'||in_array($share['recipient'],array_column($beneficiaries,'key'),true)) $percentages[$share['recipient']]=Amounts::format((int)$share['basis_points'],2);
@@ -865,7 +870,9 @@ final class OfficeController extends AbstractController
         $history=$this->rows('SELECT c.id,c.account,c.account_name,c.month,c.currency,c.profit_minor,x.close_id AS cancelled FROM profit_share_closes c LEFT JOIN profit_share_cancellations x ON x.close_id=c.id WHERE c.branch_id=? ORDER BY c.month DESC,c.id DESC LIMIT 50',[$branch]);
         foreach ($history as &$h) {$h['display']=$format((int)$h['profit_minor']);}unset($h);
         $today=date('Y-m-d');
-        return $this->render('profit_sharing.html.twig',['branch'=>$link]+compact('info','account','month','basis','accounts','beneficiaries','currencies','calc','allocation','close','stale','signature','percentages','history','today','access'));
+        try {[$dateFrom,$dateTo]=$profit->month($month);} catch(DomainException $e) {[$dateFrom,$dateTo]=$profit->month(date('Y-m',strtotime('first day of last month')));}
+        foreach ($history as &$h) {[$h['from'],$h['to']]=$profit->month($h['month']);}unset($h);
+        return $this->render('profit_sharing.html.twig',['branch'=>$link]+compact('info','account','month','basis','accounts','beneficiaries','currencies','calc','allocation','close','stale','signature','percentages','history','today','access','dateFrom','dateTo'));
     }
 
     public function dailyReview(Request $r): Response
@@ -1570,7 +1577,7 @@ final class OfficeController extends AbstractController
             foreach ($recentTransactions as &$transaction) {
                 // Show one identifiable posted account movement, not a sum of the two sides of a journal.
                 $preferred=match($transaction['kind']) {
-                    'sale','reissue','refund','receipt','customer_refund'=>['customer:'],
+                    'sale','reissue','refund','receipt','customer_refund','profit_share_credit'=>['customer:'],
                     'supplier_payment','supplier_refund'=>['supplier:'],
                     'liability','loan','repayment'=>['creditor:'],
                     'payroll','salary_payment'=>['employee:'],
@@ -1610,6 +1617,7 @@ final class OfficeController extends AbstractController
         }
         if ($doc) { $doc['details']=json_decode($doc['details'],true); }
         if ($doc) {
+            $doc['profit_share_locked']=(bool)$this->rows('SELECT close_id FROM profit_share_allocations WHERE obligation_id=?',[$doc['id']]);
             $doc['account_movements']=[];
             foreach ($this->rows('SELECT account,currency,SUM(native_minor) AS native FROM entries WHERE document_id=? GROUP BY account,currency',[$doc['id']]) as $entry) {
                 $role=explode(':',$entry['account'])[0];

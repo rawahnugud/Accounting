@@ -1,7 +1,7 @@
 {# Actual PDF account statement; use the same restrained document hierarchy as browser print. #}
 {% import 'statement_macros.html.twig' as m %}
 {% set cashBook=account.group in ['Bank','Safe'] %}{% set customer=account.group=='Customer' %}
-{% set inLabel=(cashBook?'Money in':(customer?'Charges':'Debit'))|ui %}{% set outLabel=(cashBook?'Money out':(customer?'Payments':'Credit'))|ui %}
+{% set inLabel=(cashBook?'Money in':(customer?'Charges':'Debit'))|ui %}{% set outLabel=(cashBook?'Money out':(customer?'Payments / credits':'Credit'))|ui %}
 {% macro bal(item, customer) %}{% import 'statement_macros.html.twig' as m %}{{ customer ? m.customer_balance(item) : m.balance(item) }}{% endmacro %}{% import _self as s %}
 {% set start=rtl?'right':'left' %}{% set end=rtl?'left':'right' %}
 <html dir="{{ rtl?'rtl':'ltr' }}"><head><style>{{ include('pdf_document_styles.html.twig') }}</style></head><body>
@@ -16,7 +16,7 @@
 <table class="figures"><tr>
 <td><div class="label">{{ 'Opening balance'|ui }}</div><strong>{{ s.bal(statement.opening,customer) }} <bdi>{{ account.currency }}</bdi></strong></td>
 <td><div class="label">{{ customer ? 'Total charges'|ui : inLabel }}</div><strong><bdi>{{ statement.debits }}</bdi></strong></td>
-<td><div class="label">{{ customer ? 'Total payments'|ui : outLabel }}</div><strong><bdi>{{ statement.credits }}</bdi></strong></td>
+<td><div class="label">{{ customer ? 'Total payments / credits'|ui : outLabel }}</div><strong><bdi>{{ statement.credits }}</bdi></strong></td>
 </tr></table>
 {% if includeAnalysis and classificationParts %}<p class="classification-note">{{ 'Classification at'|ui }} <bdi>{{ to }}</bdi>: {% for label,amount in classificationParts %}{{ label|ui }} <bdi>{{ amount }} {{ account.currency }}</bdi>{{ not loop.last?' · ' }}{% endfor %}. {{ 'The statement shows all movements on this account.'|ui }}</p>{% endif %}
 {% if includeAnalysis and ageing %}<table class="ageing"><tr>{% for label,v in {'0–30 days':ageing[0],'31–60 days':ageing[1],'61–90 days':ageing[2],'Over 90 days':ageing[3]} %}<td{{ v matches '/[1-9]/'?' class="due"' }}><div class="label">{{ label|ui }}</div><bdi>{{ v }}</bdi></td>{% endfor %}</tr></table>{% endif %}

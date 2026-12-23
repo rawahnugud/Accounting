@@ -171,7 +171,7 @@ if (postingForm) {
 }
 </script>
 {% else %}
-{% if doc %}{% set changeable=info.role!='viewer' and not doc.voided and not doc.reversal_of and doc.kind not in ['allocation_fx','revaluation'] and (info.role=='admin' or doc.kind not in ['asset_opening','asset_purchase','asset_depreciation']) %}
+{% if doc %}{% set changeable=info.role!='viewer' and not doc.voided and not doc.reversal_of and not doc.profit_share_locked|default(false) and doc.kind not in ['allocation_fx','revaluation'] and (info.role=='admin' or doc.kind not in ['asset_opening','asset_purchase','asset_depreciation']) %}
 {% set documentActions %}
 <aside class="studio-doc-side no-print" aria-label="{{ 'Document actions'|ui }}">
 {% if sale %}
@@ -192,7 +192,7 @@ if (postingForm) {
 <section class="card studio-doc-actions">
 <header class="studio-doc-panel-head"><span class="studio-doc-icon">{{ icon('statement') }}</span><div><h2>{{ 'Document actions'|ui }}</h2><p><bdi>{{ doc.label ?: 'D-'~doc.id }}</bdi></p></div></header>
 <div class="doc-toolbar studio-doc-tools">
-{% set pdfTitles={'sale':'Customer invoice','receipt':'Payment receipt','customer_refund':'Customer refund voucher','refund':'Credit note','reissue':'Additional service invoice','supplier_payment':'Payment voucher','supplier_refund':'Supplier refund receipt'} %}
+{% set pdfTitles={'sale':'Customer invoice','receipt':'Payment receipt','customer_refund':'Customer refund voucher','refund':'Credit note','profit_share_credit':'Profit share credit','reissue':'Additional service invoice','supplier_payment':'Payment voucher','supplier_refund':'Supplier refund receipt'} %}
 {% set printLabel=not doc.voided and not doc.reversal_of ? pdfTitles[doc.kind]|default('Accounting voucher') : 'Accounting voucher' %}
 <a class="button studio-doc-primary" href="{{ path('office',{branch:branch,section:'d',doc:doc.id,download:doc.kind=='sale' and not doc.voided and not doc.reversal_of?'invoice':'document'}) }}" target="_blank" rel="noopener">{{ icon('print') }}{{ printLabel|ui }} · PDF</a>
 <button type="button" class="secondary doc-copy" data-copy-reference="{{ doc.label ?: ('D-'~doc.id) }}" data-copied="{{ 'Document number copied'|ui }}" data-copy-failed="{{ 'Could not copy the document number'|ui }}">{{ icon('statement') }}{{ 'Copy document number'|ui }}</button><span role="status" class="copy-status" hidden></span>

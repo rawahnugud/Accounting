@@ -81,7 +81,7 @@
 </div>
 {# Daily statement and default PDF show only the account's actual movements; internal analysis is optional. #}
 {% set customer=account.group=='Customer' %}{% set cashBook=account.group in ['Bank','Safe'] %}
-{% set inLabel=(cashBook?'Money in':(customer?'Charges':'Debit'))|ui %}{% set outLabel=(cashBook?'Money out':(customer?'Payments':'Credit'))|ui %}
+{% set inLabel=(cashBook?'Money in':(customer?'Charges':'Debit'))|ui %}{% set outLabel=(cashBook?'Money out':(customer?'Payments / credits':'Credit'))|ui %}
 <article class="statement-paper">
 <div class="statement-letterhead financial-letterhead">
 <div class="document-brand"><img src="{{ app.request.basePath }}/assets/midnight-travel.png" alt="Midnight Travel"><div><strong><span lang="ar" dir="rtl">وكالة ميد نايت للسفر و السياحة</span></strong></div></div>
@@ -91,7 +91,7 @@
 <div class="statement-hero-balance"><small>{{ (customer and statement.closing_minor>0?'Amount due':'Closing balance')|ui }}</small><strong>{{ _self.bal(statement.closing,customer) }} <bdi>{{ account.currency }}</bdi></strong></div></div>
 <div class="statement-figures statement-totals"><div><small>{{ 'Opening balance'|ui }}</small><strong>{{ _self.bal(statement.opening,customer) }} <bdi>{{ account.currency }}</bdi></strong></div>
 <div><small>{{ customer ? 'Total charges'|ui : inLabel }}</small><strong><bdi>{{ statement.debits }}</bdi></strong></div>
-<div><small>{{ customer ? 'Total payments'|ui : outLabel }}</small><strong><bdi>{{ statement.credits }}</bdi></strong></div></div>
+<div><small>{{ customer ? 'Total payments / credits'|ui : outLabel }}</small><strong><bdi>{{ statement.credits }}</bdi></strong></div></div>
 <p class="studio-statement-currency no-print">{{ 'All amounts in'|ui }} <bdi>{{ account.currency }}</bdi></p>
 <div class="scroll"><table class="statement-table" data-statement-state="{{ [branch,selected,from,to,balanceList]|join(':') }}"><thead><tr><th>{{ 'Date'|ui }}</th><th>{{ 'Details'|ui }}</th><th class="num">{{ inLabel }}</th><th class="num">{{ outLabel }}</th><th class="num">{{ 'Balance'|ui }}</th>{% if info.role!='viewer' %}<th class="no-print"></th>{% endif %}</tr></thead><tbody>
 {% set edit=info.role!='viewer' %}

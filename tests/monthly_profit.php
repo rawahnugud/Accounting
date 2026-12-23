@@ -78,3 +78,40 @@ same($access->forEmail('mayssa@example.test'),['allowed'=>false,'setup'=>false])
 denied(fn()=>$m->close('customer:3','2026-02',['creditor:5'=>'100'],'x',2));
 echo "PASS revoked administrator and delegate posting permissions
 ";
+
+// Customer allocations are separate expense/receivable credits, never ticket refunds or cash receipts.
+$db->exec("UPDATE users SET is_admin=1 WHERE id=1; UPDATE branch_staff SET role='cashier' WHERE user_id=2");
+$post('sale',['customer'=>3,'supplier'=>2,'amount'=>'210','cost'=>'100','cost_currency'=>'USD','day'=>'2026-02-05']);
+$post('sale',['customer'=>3,'supplier'=>2,'amount'=>'160','cost'=>'100','cost_currency'=>'USD','day'=>'2026-02-15']);
+same($m->periodKey('2026-02-01','2026-02-28'),'2026-02');
+denied(fn()=>$m->periodKey('2026-02-28','2026-02-01'));
+$range=$m->periodKey('2026-02-05','2026-02-10');
+same($range,'2026-02-05..2026-02-10');
+$calc=$m->calculate('customer:3',$range);
+same((int)$calc['distributable'],11000);same(count($calc['rows']),1);
+$split=$m->allocationPreview($calc,['customer:1'=>'50','creditor:5'=>'50'],1);
+same($split['shares']['customer:1']['native'],55000000);
+$balBefore=(int)$db->query("SELECT SUM(native_minor) FROM entries WHERE account='customer:1'")->fetchColumn();
+$cashBefore=(int)$db->query("SELECT SUM(native_minor) FROM entries WHERE account='cash:1'")->fetchColumn();
+$id=$m->close('customer:3',$range,['customer:1'=>'50','creditor:5'=>'50'],$m->signature($calc,$split),1);
+$closed=$m->existing('customer:3',$range);
+$customer=$closed['allocations'][1];if($customer['recipient']!=='customer:1')throw new RuntimeException('Customer allocation missing');
+$doc=(int)$customer['obligation_id'];
+same($db->query("SELECT kind FROM documents WHERE id=$doc")->fetchColumn(),'profit_share_credit');
+same((int)$db->query("SELECT SUM(native_minor) FROM entries WHERE account='customer:1'")->fetchColumn(),$balBefore-55000000);
+same((int)$db->query("SELECT SUM(native_minor) FROM entries WHERE account='cash:1'")->fetchColumn(),$cashBefore);
+$statement=(new App\Accounting\AccountStatement($db))->read(1,'customer:1','SDG',2,'2026-02-05','2026-02-10');
+same($statement['lines'][0]['operation'],'Profit share credit');same($statement['credits'],'550,000.00');
+denied(fn()=>$post('profit_share_credit',['customer'=>1,'amount'=>'5','day'=>'2026-02-10']));
+denied(fn()=>$post('reverse',['related'=>$doc,'day'=>'2026-02-10']));
+denied(fn()=>(new App\Accounting\Corrections($db,1,1))->form($doc));
+$overlap=$m->calculate('customer:3','2026-02');$overlapSplit=$m->allocationPreview($overlap,['customer:1'=>'100'],1);
+denied(fn()=>$m->close('customer:3','2026-02',['customer:1'=>'100'],$m->signature($overlap,$overlapSplit),1));
+$m->reopen('customer:3',$range,'Correct unused customer credit',1);
+same((int)$db->query("SELECT SUM(native_minor) FROM entries WHERE account='customer:1'")->fetchColumn(),$balBefore);
+$m->close('customer:3',$range,['customer:1'=>'50','creditor:5'=>'50'],$m->signature($calc,$split),1);
+$closed=$m->existing('customer:3',$range);$doc=(int)$closed['allocations'][1]['obligation_id'];
+$post('customer_refund',['customer'=>1,'cash'=>1,'related'=>$doc,'amount'=>'1','day'=>'2026-02-11']);
+denied(fn()=>$m->reopen('customer:3',$range,'Already partially paid',1));
+echo "PASS arbitrary date range, native SDG customer statement credit, no cash movement, overlapping range rejected, guarded reversal and linked refund
+";
