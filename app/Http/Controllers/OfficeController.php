@@ -183,9 +183,15 @@ final class OfficeController extends AbstractController
 
     private function rows(string $sql,array $args=[]): array
     {
+        $threshold=(int)($_SERVER['ACCOUNTING_SLOW_QUERY_MS'] ?? getenv('ACCOUNTING_SLOW_QUERY_MS') ?: 0);
+        $start=$threshold>0 ? hrtime(true) : 0;
         $q=$this->db->prepare($sql);
         $q->execute($args);
-        return $q->fetchAll(PDO::FETCH_ASSOC);
+        $rows=$q->fetchAll(PDO::FETCH_ASSOC);
+        if ($start && ($ms=(hrtime(true)-$start)/1000000)>=$threshold) {
+            error_log(sprintf('Accounting slow read %.0f ms query=%s', $ms, substr(hash('sha256',$sql),0,12)));
+        }
+        return $rows;
     }
     private function identity(): array
     {
@@ -1244,19 +1250,37 @@ final class OfficeController extends AbstractController
         }
         $condition=implode(' AND ',$where);
         // Forms need no totals, and only the ledger and its exports list lines.
-        $totals=$section==='post' ? [] : $this->rows("SELECT account,currency,SUM(native_minor) AS native,SUM(base_minor) AS base FROM ledger WHERE $condition GROUP BY account,currency ORDER BY account",$args);
-        $limit=$section==='report' ? ' LIMIT 501' : '';
-        $lines=in_array($section,['post','dashboard'],true) ? [] : $this->rows("SELECT * FROM ledger WHERE $condition ORDER BY day DESC,number DESC,account$limit",$args);
-        $truncated=$section==='report' && count($lines)>500;
-        if ($truncated) { array_pop($lines); }
+        $totals=in_array($section,['post','export','workbook'],true) ? [] : $this->rows("SELECT account,currency,SUM(native_minor) AS native,SUM(base_minor) AS base FROM ledger WHERE $condition GROUP BY account,currency ORDER BY account",$args);
+        // Page whole journal documents (never cut a document in half). Exports retain all filtered lines.
+        $page=max(1,min(1000000,$query->getInt('page',1)));
+        $paging=$section==='report' && $slug!=='d' && !$query->getInt('doc');
+        $truncated=false;
+        if ($paging) {
+            $offset=($page-1)*100;
+            $lines=$this->rows("WITH journal_page AS (
+                SELECT number FROM ledger WHERE $condition GROUP BY number
+                ORDER BY MAX(day) DESC,number DESC LIMIT 101 OFFSET $offset
+            ) SELECT * FROM ledger WHERE $condition AND number IN (SELECT number FROM journal_page)
+                ORDER BY day DESC,number DESC,account,currency,native_minor,base_minor", [...$args,...$args]);
+            $numbers=array_values(array_unique(array_column($lines,'number')));
+            $truncated=count($numbers)>100;
+            if ($truncated) {
+                $extraNumber=end($numbers);
+                $lines=array_values(array_filter($lines,static fn($line)=>$line['number']!==$extraNumber));
+            }
+        } else {
+            $lines=in_array($section,['post','dashboard'],true) ? [] : $this->rows("SELECT * FROM ledger WHERE $condition ORDER BY day DESC,number DESC,account", $args);
+        }
         foreach ($lines as &$l) {
             $l['name']=$names[$l['account']] ?? $l['account'];
             $l['amount']=Amounts::format($l['native_minor'],$prec[$l['currency']]);
             // CSV and Excel exports keep the booked reporting amounts; only the screen shows the chosen total currency.
             $l['report']=Amounts::format($l['base_minor'],$prec[$info['base']]);
             // Screens show thousands separators like the totals; CSV and Excel keep the plain amounts above.
-            $l['shown']=Amounts::display($l['native_minor'],$prec[$l['currency']]);
-            $l['shown_report']=Amounts::display($inView($l['currency'],(int)$l['native_minor'],(int)$l['base_minor']),$prec[$view]);
+            if ($section==='report') {
+                $l['shown']=Amounts::display($l['native_minor'],$prec[$l['currency']]);
+                $l['shown_report']=Amounts::display($inView($l['currency'],(int)$l['native_minor'],(int)$l['base_minor']),$prec[$view]);
+            }
         } unset($l);
         if ($section==='workbook') {
             $xml=static fn($s)=>htmlspecialchars((string)$s,ENT_XML1|ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
@@ -1349,7 +1373,19 @@ final class OfficeController extends AbstractController
         $doc=$query->getInt('doc') ? ($this->rows('SELECT d.*,EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id) AS voided,u.name AS staff,n.label,cp.address,cp.contact,cp.registration FROM documents d JOIN users u ON u.id=d.user_id LEFT JOIN document_numbers n ON n.document_id=d.id JOIN branches b ON b.id=d.branch_id LEFT JOIN company_profiles cp ON cp.company_id=b.company_id WHERE d.branch_id=? AND d.id=?',[$branch,$query->getInt('doc')])[0] ?? null) : null;
         // Open items are costly to work out, so only the dashboard and operation forms read them.
         $board=$section==='dashboard';
-        $aging=$board || $section==='post' ? $this->rows('SELECT * FROM open_items WHERE branch_id=? AND outstanding_minor<>0 ORDER BY due,id',[$branch]) : [];
+        $aging=[];
+        if ($board) {
+            $aging=$this->rows('SELECT * FROM open_items WHERE branch_id=? AND outstanding_minor<>0 ORDER BY due,id',[$branch]);
+        } elseif ($section==='post' && !$preview && !$payment) {
+            // The form's linked-document picker only uses these account types; sales and transfers do not need ageing.
+            $openKind=match($f['kind'] ?? $r->query->get('task','')) {
+                'receipt','customer_refund'=>'customer:', 'supplier_payment','supplier_refund'=>'supplier:',
+                'salary_payment'=>'employee:', 'repayment'=>'creditor:', default=>null,
+            };
+            if ($openKind!==null) {
+                $aging=$this->rows('SELECT * FROM open_items WHERE branch_id=? AND account LIKE ? AND outstanding_minor<>0 ORDER BY due,id',[$branch,$openKind.'%']);
+            }
+        }
         if ($board) {
             // Customers and suppliers pay on account, so the dashboard applies every payment and credit to the oldest unpaid items first.
             // Customers owe us on the debit side; suppliers, lenders and staff are owed on the credit side. Excess payments are not unpaid items.
@@ -1427,15 +1463,15 @@ final class OfficeController extends AbstractController
             -SUM(CASE WHEN e.account='sales' THEN e.base_minor ELSE 0 END) AS revenue,
             SUM(CASE WHEN e.account IN ('service_cost','commission') THEN e.base_minor ELSE 0 END) AS cost
             FROM documents d JOIN entries e ON e.document_id=d.id
-            LEFT JOIN parties p ON p.branch_id=d.branch_id AND e.account='customer:'||p.id
+            LEFT JOIN parties p ON p.id=CAST(substr(e.account,10) AS INTEGER) AND p.branch_id=d.branch_id AND e.account='customer:'||p.id
             WHERE d.id IN (SELECT s.id FROM documents s WHERE s.branch_id=? AND s.kind IN ('sale','reissue','refund')
             AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=s.id) ORDER BY s.id DESC LIMIT 6)
             GROUP BY d.id ORDER BY d.id DESC",[$branch]) : [];
         // Revenue and cost convert per booked currency, so a sale already in the total currency keeps its booked amount.
-        $saleIds=array_map('intval',array_column($recentSales,'id')) ?: [0];
+        $saleIds=array_map('intval',array_column($recentSales,'id'));
         $saleValue=[];
-        foreach ($this->rows("SELECT document_id,account,currency,SUM(native_minor) AS native,SUM(base_minor) AS base FROM entries
-            WHERE document_id IN (".implode(',',$saleIds).") AND account IN ('sales','service_cost','commission') GROUP BY 1,2,3") as $e) {
+        foreach ($saleIds ? $this->rows("SELECT document_id,account,currency,SUM(native_minor) AS native,SUM(base_minor) AS base FROM entries
+            WHERE document_id IN (".implode(',',$saleIds).") AND account IN ('sales','service_cost','commission') GROUP BY 1,2,3") : [] as $e) {
             $saleValue[$e['document_id']][$e['account']]=($saleValue[$e['document_id']][$e['account']] ?? 0)+$inView($e['currency'],(int)$e['native'],(int)$e['base']);
         }
         foreach ($recentSales as &$sale) {
@@ -1552,7 +1588,7 @@ final class OfficeController extends AbstractController
             $preview[$i]['base']=Amounts::display($e['base'],$prec[$info['base']]);
         }
         return $this->render('office.html.twig',['branch'=>$link]+compact('history','historyViews','sale','payment','section','info','metrics','dual','banks','parties','cash','fixedAssets','names','doc','lines','totals','prec','preview','previewImpact','f','aging','schedule','services','pending','back','duplicate')+['profile'=>$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [],
-            'rateContext'=>$rateContext,'recentSales'=>$recentSales,'recentTransactions'=>$recentTransactions,'pulse'=>$pulse,'trend'=>$trend,'owe'=>$owe,'buckets'=>$buckets,'adminTypes'=>Books::ADMIN_TYPES,'truncated'=>$truncated,'expenseCategories'=>Books::EXPENSE_CATEGORIES,
+            'rateContext'=>$rateContext,'recentSales'=>$recentSales,'recentTransactions'=>$recentTransactions,'pulse'=>$pulse,'trend'=>$trend,'owe'=>$owe,'buckets'=>$buckets,'adminTypes'=>Books::ADMIN_TYPES,'truncated'=>$truncated,'page'=>$page,'paging'=>$paging,'expenseCategories'=>Books::EXPENSE_CATEGORIES,
             // Reissues and refunds pick from ticket sales, tagged with their customer so the list narrows to the chosen one.
             'recentDocs'=>$section==='post' ? $this->rows('SELECT id,reference,day,json_extract(details,\'$.passenger\') AS passenger,json_extract(details,\'$.ticket\') AS ticket,(SELECT substr(e.account,10) FROM entries e WHERE e.document_id=d.id AND e.account LIKE \'customer:%\' LIMIT 1) AS customer
                 FROM documents d WHERE branch_id=? AND reversal_of IS NULL AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id)'

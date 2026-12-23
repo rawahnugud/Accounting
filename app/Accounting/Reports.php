@@ -23,8 +23,8 @@ final class Reports
             'service'=>'COALESCE(original.details,d.details)',
             'airline'=>'COALESCE(original.details,d.details)',
             'employee'=>'u.name',
-            'supplier'=>"(SELECT GROUP_CONCAT(p.name,', ') FROM entries a JOIN parties p ON a.account='supplier:'||p.id WHERE a.document_id=COALESCE(d.reversal_of,d.id))",
-            'customer'=>"(SELECT GROUP_CONCAT(p.name,', ') FROM entries a JOIN parties p ON a.account='customer:'||p.id WHERE a.document_id=COALESCE(d.reversal_of,d.id))"
+            'supplier'=>"(SELECT GROUP_CONCAT(p.name,', ') FROM entries a JOIN parties p ON p.id=CAST(substr(a.account,10) AS INTEGER) AND a.account='supplier:'||p.id WHERE a.document_id=COALESCE(d.reversal_of,d.id))",
+            'customer'=>"(SELECT GROUP_CONCAT(p.name,', ') FROM entries a JOIN parties p ON p.id=CAST(substr(a.account,10) AS INTEGER) AND a.account='customer:'||p.id WHERE a.document_id=COALESCE(d.reversal_of,d.id))"
         ];
         $group=isset($dimensions[$group])?$group:'service';
         $dimension=$dimensions[$group];
@@ -52,7 +52,8 @@ final class Reports
             $add('profit',$label,$r['currency'],-(int)$r['native']);
         }
         $classification=new Classification($this->db);
-        $classified=$classification->classify($branch,$to);
+        $balances=$classification->balances($branch,$to);
+        $classified=$classification->classify($branch,$to,$balances);
         $sections=[
             'Current assets'=>['Cash','Receivables','Staff advances','Supplier prepayments','Other receivables'],
             'Non-current assets'=>['Fixed assets','Accumulated depreciation','Other non-current assets'],
@@ -66,7 +67,7 @@ final class Reports
             $sheet[$label]+=$shown;
             if ($native) { $add('sheet',$label,$currency,$native); }
         };
-        foreach ($classification->balances($branch,$to) as $r) {
+        foreach ($balances as $r) {
             $native=(int)$r['native']; $amount=$value($r['currency'],$native,(int)$r['amount']);
             $kind=Classification::kind($r['account']);
             $c=$classified[$r['account'].'@'.$r['currency']] ?? null;

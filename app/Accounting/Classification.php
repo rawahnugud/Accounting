@@ -58,7 +58,7 @@ final class Classification
     }
 
     /** Split in original and booked currency. A changed historical ledger invalidates its review. */
-    public function classify(int $branch,string $day):array
+    public function classify(int $branch,string $day,?array $balances=null):array
     {
         $reviews=[];
         foreach ($this->rows('SELECT r.* FROM account_maturity_reviews r WHERE branch_id=? AND day=? AND id=(SELECT MAX(x.id) FROM account_maturity_reviews x
@@ -66,7 +66,7 @@ final class Classification
             $reviews[$review['account'].'@'.$review['currency']]=$review;
         }
         $result=[];
-        foreach ($this->balances($branch,$day) as $r) {
+        foreach ($balances ?? $this->balances($branch,$day) as $r) {
             $kind=self::kind($r['account']); $native=(int)$r['native']; $base=(int)$r['amount'];
             if (!self::eligible($r['account']) && !in_array($kind,['asset','asset_depreciation'],true)) { continue; }
             $key=$r['account'].'@'.$r['currency'];

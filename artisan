@@ -34,6 +34,7 @@ $cli->register('migrate')->setDescription('Apply pending Accounting schema migra
             '2026_12_22_000015_account_classification' => '015_account_classification.sql',
             '2026_12_23_000016_profit_sharing' => '016_profit_sharing.sql',
             '2026_12_23_000017_settled_profit_sharing' => '017_settled_profit_sharing.sql',
+            '2026_12_23_000018_read_performance' => '018_read_performance.sql',
         ];
         $db->exec('BEGIN IMMEDIATE');
         try {
