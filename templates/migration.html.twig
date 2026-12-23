@@ -12,6 +12,7 @@
 <fieldset><legend>{{ 'For old-system statements'|ui }}</legend>
 <label>{{ 'Account type'|ui }}<select name="kind">{% for value,text in {'customer':'Customer','supplier':'Supplier','creditor':'Creditor','bank':'Bank','safe':'Cash safe'} %}<option value="{{ value }}">{{ text|ui }}</option>{% endfor %}</select></label>
 <label>{{ 'Bank or cash safe destination'|ui }}<select name="target"><option value="0">{{ 'Choose an account'|ui }}</option>{% for a in cashAccounts %}<option value="{{ a.id }}">{{ (a.kind=='bank'?'Bank':'Cash safe')|ui }} · {{ a.name }} · {{ a.currency }}</option>{% endfor %}</select></label>
+<small>{{ 'If the same party has statements in different currencies, each currency uses a separate account; new conflicting names receive a currency suffix.'|ui }}</small>
 <small>{{ 'For bank and cash safe statements, select the existing account and upload one file at a time. Historical movements use an opening equity offset, not sales or expenses. Do not import the same statement into more than one account.'|ui }}</small>
 <label>{{ 'What to import'|ui }}<select name="what"><option value="history">{{ 'Every statement line, with ticket details'|ui }}</option><option value="balance">{{ 'Closing balance only'|ui }}</option></select></label>
 </fieldset>
