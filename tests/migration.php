@@ -316,3 +316,43 @@ try {
     catch (DomainException $e) { same($e->getMessage(),App\Accounting\LegacyPhpPdf::CLOSING_MISMATCH); }
     pass('billion-value wrapped PDF, clipped parenthesis, overflow description, totals-only final page and strict closing reconciliation');
 } finally { unlink($sample); }
+
+// One legacy party may have different currency ledgers and matching receipt references.
+// The existing account stays untouched; the second currency gets a distinct ID and visible name.
+$dual=fn(string $name,string $currency)=>implode("\n",[
+    "23/Dec/2026,01-Jan-2026,$name,الحساب",
+    "$currency,العملة",
+    '0.00,الرصيد الافتتاحي',
+    '2500.00,الرصيد الختامي',
+    'التاريخ,مدين,دائن,الرصيد,الايصال,البيان,سعر الصرف',
+    '2026-05-30,5000.00,,5000.00,1,Demo receipt,1.00',
+    '2026-07-04,,2500.00,2500.00,83,Demo payment,1.00'
+]);
+$sdg=[['demo-sdg.csv',$dual('Dual demo','SDG')]];
+$usd=[['demo-usd.csv',$dual('Dual demo','USD')]];
+$before=$count();
+same($m->load(array_merge($sdg,$usd),false,'customer','history')['ok'],true);
+same($count(),$before);
+same((int)$db->query("SELECT count(*) FROM parties WHERE name LIKE 'Dual demo%'")->fetchColumn(),0);
+$savedSdg=$m->load($sdg,true,'customer','history');
+same($savedSdg['documents'],2);
+$sdgId=(int)$db->query("SELECT id FROM parties WHERE name='Dual demo' AND currency='SDG'")->fetchColumn();
+$check=$m->load($usd,false,'customer','history');
+same($check['ok'],true); same($check['results'][0]['message'],'New account · Dual demo (USD)');
+same($balance("customer:$sdgId"),250000);
+$savedUsd=$m->load($usd,true,'customer','history');
+same($savedUsd['documents'],2);
+$usdId=(int)$db->query("SELECT id FROM parties WHERE name='Dual demo (USD)' AND currency='USD'")->fetchColumn();
+same($balance("customer:$usdId"),250000); same($balance("customer:$sdgId"),250000);
+same($m->load($sdg,true,'customer','history')['documents'],0);
+same($m->load($usd,true,'customer','history')['documents'],0);
+same($m->load([['changed.csv',str_replace('Demo receipt','Changed receipt',$usd[0][1])]],true,'customer','history')['ok'],false);
+same($m->undo($savedUsd['batch']),2);
+same($balance("customer:$usdId"),0); same($balance("customer:$sdgId"),250000);
+// A pre-existing qualified name using the wrong currency must fail without posting against either account.
+$db->exec("INSERT INTO parties(branch_id,kind,name,currency) VALUES (1,'supplier','Conflict demo','SDG'),(1,'supplier','Conflict demo (USD)','AED')");
+$before=$count();
+$blocked=$m->load([['wrong.csv',$dual('Conflict demo','USD')]],true,'supplier','history');
+same($blocked['ok'],false); same($count(),$before);
+same((int)$db->query("SELECT COUNT(*) FROM parties WHERE name LIKE 'Conflict demo%'")->fetchColumn(),2);
+pass('same-name currencies get separate ledger IDs; shared receipt references, batch preview, duplicate protection and independent reversal');
