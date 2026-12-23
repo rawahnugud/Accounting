@@ -7,8 +7,8 @@
 <div class="grid">
 <section class="card"><h2>{{ 'Import'|ui }}</h2>
 <form class="migration-entry" method="post" enctype="multipart/form-data">{{ include('csrf.html.twig') }}<input type="hidden" name="branch" value="{{ branch }}">
-<label>{{ 'CSV files'|ui }}<input type="file" name="files[]" accept=".csv,text/csv" multiple required></label>
-<small>{{ 'Accounts and transactions templates, or account statements exported from the old system as CSV. Load accounts before transactions.'|ui }}</small>
+<label>{{ 'CSV or PDF files'|ui }}<input type="file" name="files[]" accept=".csv,.pdf,text/csv,application/pdf" multiple required></label>
+<small>{{ 'CSV templates or text-based account statements from the old system (CSV and PDF). Load accounts before transactions.'|ui }}</small>
 <fieldset><legend>{{ 'For old-system statements'|ui }}</legend>
 <label>{{ 'Account type'|ui }}<select name="kind">{% for value,text in {'customer':'Customer','supplier':'Supplier','creditor':'Creditor'} %}<option value="{{ value }}">{{ text|ui }}</option>{% endfor %}</select></label>
 <label>{{ 'What to import'|ui }}<select name="what"><option value="history">{{ 'Every statement line, with ticket details'|ui }}</option><option value="balance">{{ 'Closing balance only'|ui }}</option></select></label>
