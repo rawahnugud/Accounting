@@ -2,14 +2,14 @@
    remain unchanged. Translucent navigation uses no filters: transforms/filters
    would create a containing block for existing fixed menus. */
 html[data-theme=light] body.staff{
- --canvas:#f6f2f3;
+ --canvas:#f7f5f0;
  --glass-surface:rgba(255,255,255,.83);
- --glass-edge:#e9dce4;
+ --glass-edge:#e5dfd6;
  --glass-shadow:0 5px 20px rgba(76,39,58,.055);
  background:
-   radial-gradient(ellipse at 9% 0%,rgba(226,202,217,.62),transparent 44rem),
-   radial-gradient(ellipse at 95% 5%,rgba(239,218,229,.75),transparent 34rem),
-   radial-gradient(ellipse at 12% 100%,rgba(232,218,227,.56),transparent 38rem),
+   radial-gradient(ellipse at 9% 0%,rgba(231,220,207,.49),transparent 44rem),
+   radial-gradient(ellipse at 95% 5%,rgba(233,219,227,.28),transparent 34rem),
+   radial-gradient(ellipse at 12% 100%,rgba(229,221,207,.32),transparent 38rem),
    var(--canvas);
  background-repeat:no-repeat;
 }
@@ -23,10 +23,10 @@ html[data-theme=light] .staff .sidebar .tabos-masthead{
  border-block-end:1px solid var(--glass-edge);
 }
 @media(min-width:1061px){
- html[data-theme=light] .staff .studio-brand{border-color:#e0cfd9}
+ html[data-theme=light] .staff .studio-brand{border-color:var(--glass-edge)}
  html[data-theme=light] .staff .sidebar .tabos-nav :is(.tabos-menu>summary,.tabos-dashboard){color:#5b4955}
  html[data-theme=light] .staff .sidebar .tabos-nav :is(.tabos-menu[data-current]>summary,.tabos-menu[open]>summary,.tabos-dashboard[aria-current],.tabos-menu>summary:hover,.tabos-dashboard:hover){
-  background:linear-gradient(135deg,#f5e5ed,#ecdae5);
+  background:linear-gradient(135deg,#f8edf2,#f1e5eb);
   color:#702344;
   border-color:#e2c8d7;
  }
@@ -45,7 +45,7 @@ html[data-theme=light] .staff .studio-page-actions .studio-new:hover{
 }
 /* The main financial overview uses a light, high-contrast glass surface. */
 html[data-theme=light] .staff .studio-hero.executive-metrics{
- background:linear-gradient(145deg,rgba(255,255,255,.93),rgba(248,239,245,.83));
+ background:linear-gradient(145deg,rgba(255,255,255,.93),rgba(248,245,238,.85));
  color:#35252f;
  border:1px solid var(--glass-edge);
  border-radius:15px;
@@ -58,19 +58,19 @@ html[data-theme=light] .staff .studio-hero-primary>span .icon{color:#713a59}
 html[data-theme=light] .staff .studio-hero-primary>strong{color:#58223f}
 html[data-theme=light] .staff .studio-hero-primary>strong small{color:#713a59}
 html[data-theme=light] .staff .studio-hero .studio-hero-caption{color:#705763}
-html[data-theme=light] .staff .studio-hero-breakdown{border-color:#e2cfdc}
+html[data-theme=light] .staff .studio-hero-breakdown{border-color:#e4ddd3}
 html[data-theme=light] .staff .studio-hero-breakdown .executive-metric>span{color:#67505e}
 html[data-theme=light] .staff .studio-hero-breakdown .executive-metric strong{color:#3c2634}
 html[data-theme=light] .staff .studio-hero-breakdown .executive-metric strong small{color:#67505e}
 html[data-theme=light] .staff .studio-hero .executive-metric:focus-visible{outline-color:#762047}
 html[data-theme=light] .staff .studio-hero .studio-currency-context{
- border-color:#e2cfdc;
+ border-color:#e4ddd3;
  color:#67505e;
 }
 html[data-theme=light] .staff .studio-native-balances>span,
 html[data-theme=light] .staff .studio-rate-detail p{color:#67505e}
 html[data-theme=light] .staff .studio-native-balances>bdi{
- border-color:#dbc6d3;
+ border-color:#e0d7ca;
  background:rgba(255,255,255,.7);
  color:#4b3041;
 }
@@ -105,29 +105,63 @@ html[data-theme=light] .staff .studio-dashboard .signature-balances header{
  border-color:var(--glass-edge);
 }
 html[data-theme=light] .staff .studio-dashboard .register-filters{
- background:#eee2e9;
- border-color:#e5d4df;
+ background:#eeebe6;
+ border-color:#e4ded6;
 }
 html[data-theme=light] .staff .studio-dashboard .register-filters a[aria-current="page"]{color:#762047}
 /* Amounts and other table data remain on solid backgrounds. */
 html[data-theme=light] .staff .studio-dashboard .executive-register table thead th{
- background:#f4edf1;
+ background:#f4f1eb;
  color:#58414f;
 }
 html[data-theme=light] .staff .studio-dashboard .executive-register table tbody td{background:#fff}
 html[data-theme=light] .staff .studio-dashboard .executive-register table tbody tr:hover td{background:#fbf7f9}
 html[data-theme=light] .staff .studio-dashboard .signature-balances .tiles>a{
  background:rgba(255,255,255,.73);
- border-color:#e9dce4;
+ border-color:var(--glass-edge);
 }
 html[data-theme=light] .staff .studio-dashboard .signature-balances .tiles>a:hover{background:#f8edf3}
 html[data-theme=light] .staff .signature-extra>.board-more>summary{background:transparent;color:#53374a}
+/* Clear inherited navigation/office-list spacing that made the register and
+   bank headers unnecessarily tall. Keep the responsive column layouts. */
+html[data-theme=light] .staff main .studio-dashboard .register-filters{margin:0}
+html[data-theme=light] .staff .studio-dashboard .executive-panel-head h2,
+html[data-theme=light] .staff .studio-dashboard .signature-balances header h2{
+ margin:0;
+ padding:0;
+}
+@media(min-width:1061px){
+ html[data-theme=light] .staff #workspace:has(.studio-dashboard)>.page-heading{
+  margin:.45rem 0 .7rem;
+  padding-block:.1rem;
+ }
+ html[data-theme=light] .staff .studio-dashboard{gap:.72rem}
+ html[data-theme=light] .staff .studio-hero.executive-metrics{padding:.9rem 1.15rem}
+ html[data-theme=light] .staff .studio-hero-breakdown{gap:.36rem}
+ html[data-theme=light] .staff .studio-hero .studio-currency-context{padding-block-start:.36rem}
+ html[data-theme=light] .staff .studio-dashboard .daily-work-head{margin-block-end:.4rem}
+ html[data-theme=light] .staff main .studio-dashboard .daily-work .task-links.daily>a{
+  padding:.5rem .65rem;
+  min-height:3.55rem;
+ }
+ html[data-theme=light] .staff main .studio-dashboard .daily-more{margin-block-start:.2rem}
+ html[data-theme=light] .staff .studio-dashboard .executive-panel-head,
+ html[data-theme=light] .staff .studio-dashboard .signature-balances header{
+  padding:.5rem .85rem;
+  min-height:3rem;
+ }
+ html[data-theme=light] .staff .studio-dashboard .executive-register .register-empty td{padding:.7rem .85rem}
+ html[data-theme=light] .staff .studio-dashboard .signature-balances .tiles>a{
+  padding:.6rem .75rem;
+  gap:.28rem;
+ }
+}
 /* The login page keeps the genuine logo and existing form, labels and methods. */
 .guest.login-page{
  background:
-  radial-gradient(ellipse at 12% 8%,#e9d5e3 0,transparent 38rem),
-  radial-gradient(ellipse at 94% 88%,#eddee7 0,transparent 36rem),
-  #f6f2f3;
+  radial-gradient(ellipse at 12% 8%,#eee5da 0,transparent 38rem),
+  radial-gradient(ellipse at 94% 88%,rgba(233,219,227,.3),transparent 36rem),
+  #f7f5f0;
  background-repeat:no-repeat;
 }
 .guest.login-page main{
@@ -152,12 +186,12 @@ html[data-theme=light] .staff .signature-extra>.board-more>summary{background:tr
  .guest.login-page main{backdrop-filter:blur(8px)}
 }
 @media(prefers-reduced-transparency:reduce){
- html[data-theme=light] body.staff{background:#f6f2f3;--glass-surface:#fff}
+ html[data-theme=light] body.staff{background:#f7f5f0;--glass-surface:#fff}
  html[data-theme=light] .staff .sidebar,
  html[data-theme=light] .staff .sidebar .tabos-masthead,
  html[data-theme=light] .staff .studio-dashboard .signature-balances .tiles>a,
  .guest.login-page main{background:#fff}
- html[data-theme=light] .staff .studio-hero.executive-metrics{background:#fbf5f8;backdrop-filter:none}
+ html[data-theme=light] .staff .studio-hero.executive-metrics{background:#fbf8f1;backdrop-filter:none}
  .guest.login-page main{backdrop-filter:none}
- .guest.login-page{background:#f6f2f3}
+ .guest.login-page{background:#f7f5f0}
 }
