@@ -363,6 +363,7 @@ final class OfficeController extends AbstractController
             'banks'=>$this->rows('SELECT a.*,b.name AS branch FROM cash_accounts a JOIN branches b ON b.id=a.branch_id'),
             'limits'=>$this->rows('SELECT c.name,c.reporting_currency,v.decimals,l.limit_minor FROM companies c JOIN currencies v ON v.code=c.reporting_currency LEFT JOIN approval_limits l ON l.company_id=c.id ORDER BY c.name'),
             'rates'=>$this->latestRates(),
+            'ownerReset'=>\App\Security\SensitiveAction::owner($this->getUser()->getUserIdentifier()),
         ]);
     }
     /**
@@ -537,6 +538,12 @@ final class OfficeController extends AbstractController
             $this->addFlash('error',$e->getMessage());
         }
     }
+    private function protectResetOwner(int $actor,int $target): void
+    {
+        if ($actor!==$target && \App\Security\SensitiveAction::owner((string)($this->rows('SELECT email FROM users WHERE id=?',[$target])[0]['email'] ?? ''))) {
+            throw new DomainException('Only the owner can change this account.');
+        }
+    }
     private function setup(array $f,int $actor): string
     {
         $act=$this->field($f,'action');
@@ -693,6 +700,7 @@ final class OfficeController extends AbstractController
             $run('INSERT INTO employee_logins(user_id,employee_id) VALUES (?,?)',[$f['user'],$employeeId]);
             // Grant the initial branch assignment in the same transaction.
         case 'access':
+            $this->protectResetOwner($actor,(int)($f['user'] ?? 0));
             $role=$f['role'] ?? '';
             if (!in_array($role,['admin','cashier','viewer','revoke'],true)) { throw new DomainException('Choose a role.'); }
             $target=(int)($f['user'] ?? 0);
@@ -708,6 +716,7 @@ final class OfficeController extends AbstractController
             }
             break;
         case 'staff password':
+            $this->protectResetOwner($actor,(int)($f['user'] ?? 0));
             $password=$f['password'] ?? '';
             if (strlen($password)<12 || strlen($password)>72 || str_contains($password,"\0")) { throw new DomainException('Enter a 12 to 72 byte password.'); }
             $run('UPDATE users SET password=?,updated_at=CURRENT_TIMESTAMP WHERE id=?',[password_hash($password,PASSWORD_BCRYPT),(int)($f['user'] ?? 0)]);

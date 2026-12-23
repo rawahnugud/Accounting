@@ -41,7 +41,7 @@ final class Kernel extends BaseKernel
             'router' => ['utf8' => true],
             'csrf_protection' => true,
             'session' => [
-                'name' => 'mt_accounting_session',
+                'name' => \App\Security\SensitiveAction::sandbox()?'mt_accounting_sandbox_session':'mt_accounting_session',
                 'handler_id' => 'session.handler.native_file',
                 'save_path' => ($_SERVER['LARAVEL_STORAGE_PATH'] ?? $this->getProjectDir().'/storage').'/framework/sessions',
                 'cookie_secure' => 'auto',
@@ -76,6 +76,8 @@ final class Kernel extends BaseKernel
         $services->set(FormExpired::class);
         $services->set(SecurityHeaders::class);
         $services->set(StaffProvider::class);
+        $services->set(\App\Security\StaffViewGuard::class);
+        $services->set(\App\Http\Controllers\OwnerToolsController::class)->public();
         $services->set(OfficeController::class)->public();
         $services->set(Staff::class)->public();
     }
@@ -88,6 +90,9 @@ final class Kernel extends BaseKernel
         $routes->add('overview','/overview')->controller([OfficeController::class,'overview'])->methods(['GET']);
         $routes->add('migration','/settings/import')->controller([OfficeController::class,'migration'])->methods(['GET','POST']);
         $routes->add('activity','/settings/activity')->controller([OfficeController::class,'activity'])->methods(['GET']);
+        $routes->add('owner_reset','/settings/owner-maintenance')->controller([\App\Http\Controllers\OwnerToolsController::class,'reset'])->methods(['GET','POST']);
+        $routes->add('staff_view','/settings/staff-view')->controller([\App\Http\Controllers\OwnerToolsController::class,'impersonate'])->methods(['GET','POST']);
+        $routes->add('staff_view_exit','/settings/staff-view/exit')->controller([\App\Http\Controllers\OwnerToolsController::class,'leave'])->methods(['POST']);
         $routes->add('control','/settings')->controller([OfficeController::class,'control'])->methods(['GET','POST']);
         $routes->add('work_area','/{section}')->controller([OfficeController::class,'office'])->defaults(['branch'=>0])
             ->requirements(['section'=>'accounts|banks|cash-safe|staff-salaries|services'])->methods(['GET']);

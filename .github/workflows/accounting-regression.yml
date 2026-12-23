@@ -34,6 +34,7 @@ jobs:
           python3 tests/classification_http.py
           python3 tests/upgrade.py
           python3 tests/reset_trial.py
+          python3 tests/owner_tools_http.py
       - name: Dependency advisory review
         run: composer audit --locked --no-dev
       - name: SQLite performance regression

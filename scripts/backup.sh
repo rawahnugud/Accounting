@@ -5,7 +5,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 077
 prefix=${1:-daily}
-backup_dir=${ACCOUNTING_BACKUPS:-"$HOME/accounting-backups"}
+if [[ $(basename "$(pwd -P)") == accounting-sandbox ]]; then
+    backup_dir="$(pwd -P)/sandbox-backups"
+else
+    backup_dir=${ACCOUNTING_BACKUPS:-"$HOME/accounting-backups"}
+fi
 mkdir -p "$backup_dir"
 backup_dir=$(cd "$backup_dir" && pwd -P)
 public_dir=$(cd public && pwd -P)
@@ -30,6 +34,8 @@ find "$backup_dir" -maxdepth 1 -name 'daily-*.sqlite' -mtime +"${ACCOUNTING_BACK
 # Off-site copy: when ACCOUNTING_OFFSITE_URL is set (normally in the private file ~/.accounting-offsite, see README),
 # the snapshot is compressed, encrypted with ACCOUNTING_BACKUP_PASSPHRASE and uploaded with curl, so the books
 # survive the loss of this server. A failed upload exits non-zero, so cron reports it; the local snapshot stays.
+# Never send synthetic training records to the production off-site destination.
+if [[ $(basename "$(pwd -P)") == accounting-sandbox ]]; then exit 0; fi
 offsite_file=${ACCOUNTING_OFFSITE_FILE:-"$HOME/.accounting-offsite"}
 if [ -f "$offsite_file" ]; then . "$offsite_file"; fi
 if [ -n "${ACCOUNTING_OFFSITE_URL:-}" ]; then

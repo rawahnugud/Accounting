@@ -1,0 +1,23 @@
+{% extends 'layout.html.twig' %}
+{% set title='Reset financial data' %}
+{% block content %}
+<a class="back-link" href="{{ path('control') }}">{{ 'All settings'|ui }}</a>
+<section class="panel">
+<h2>{{ 'Owner maintenance'|ui }}</h2>
+<p>{{ 'This clears all recorded financial data in every workspace. Accounts, staff, rates and settings remain. A verified private backup is required.'|ui }}</p>
+<p>{{ 'Use only for disposable trial data. Stop all staff posting and cancel pending imports first.'|ui }}</p>
+<div class="scroll"><table><thead><tr><th>{{ 'Records to clear'|ui }}</th><th>{{ 'Count'|ui }}</th></tr></thead><tbody>
+{% for label,count in counts %}{% if count > 0 %}<tr><td>{{ label|replace({'_':' '})|ui }}</td><td><bdi>{{ count }}</bdi></td></tr>{% endif %}{% endfor %}
+</tbody></table></div>
+{% if counts|reduce((sum,n)=>sum+n,0)>0 %}
+<form class="settings-entry-form" method="post" action="{{ path('owner_reset') }}">
+<input type="hidden" name="_token" value="{{ csrf_token('owner-reset') }}">
+<input type="hidden" name="preview" value="{{ nonce }}">
+<label>{{ 'Current password'|ui }}<input type="password" name="password" autocomplete="current-password" required></label>
+<label>{{ 'Type the exact phrase'|ui }} <bdi>RESET-TRIAL-ENTRIES</bdi><input name="confirmation" autocomplete="off" required dir="ltr"></label>
+<label><input type="checkbox" name="staff_stopped" value="yes" required> {{ 'I confirm all records are trial data and all staff have stopped posting.'|ui }}</label>
+<button class="danger" type="submit">{{ 'Reset financial data'|ui }}</button>
+</form>
+{% else %}<p>{{ 'Nothing to reset.'|ui }}</p>{% endif %}
+</section>
+{% endblock %}

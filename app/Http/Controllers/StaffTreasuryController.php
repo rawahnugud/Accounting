@@ -44,7 +44,7 @@ final class StaffTreasuryController extends AbstractController
             // Throttle both known and unknown addresses without disclosing account existence.
             $allowed=$this->allowPasswordReset($request->getClientIp() ?? 'unknown');
             $origin=$this->resetOrigin($request);
-            if ($allowed && $origin!==null && strlen($email)<=254 && filter_var($email,FILTER_VALIDATE_EMAIL)) {
+            if (!\App\Security\SensitiveAction::sandbox() && $allowed && $origin!==null && strlen($email)<=254 && filter_var($email,FILTER_VALIDATE_EMAIL)) {
                 $token=bin2hex(random_bytes(32));
                 // The cooldown and user lookup are part of the same atomic statement.
                 $save=$this->db->prepare("INSERT INTO password_reset_tokens(email,token,created_at)
