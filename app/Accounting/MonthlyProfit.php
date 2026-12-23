@@ -43,24 +43,78 @@ final class MonthlyProfit
             JOIN currencies v ON v.code=c.reporting_currency WHERE p.branch_id=? AND p.kind=? AND p.id=?',[$this->branch,$m[1],$m[2]])[0]
             ?? throw new DomainException('Choose a customer or supplier account.');
         [$from,$to]=$this->month($month);$month=$this->periodKey($from,$to);
-        // Accounting period is determined by posting dates. A later refund or reversal is a later-period adjustment, not a rewrite of a closed month.
-        $rows=$this->rows("SELECT d.id,d.day,d.kind,d.reference,n.label,d.reversal_of,
+        $current=$this->existing($account,$month);
+        // Preserve historical accrual closes; new closings only consume actually settled source documents.
+        $currentId=($current&&$current['policy']==='settled')?(int)$current['id']:0;
+        $candidates=$this->rows("SELECT d.id,d.day,d.kind,d.reference,d.related_id,n.label,d.reversal_of,
             COALESCE(SUM(CASE WHEN e.account='sales' THEN -e.base_minor ELSE 0 END),0) AS sales,
             COALESCE(SUM(CASE WHEN e.account='service_cost' THEN e.base_minor ELSE 0 END),0) AS cost,
-            COALESCE(SUM(CASE WHEN e.account='commission' THEN -e.base_minor ELSE 0 END),0) AS commission
-            FROM documents d JOIN entries e ON e.document_id=d.id
-            LEFT JOIN document_numbers n ON n.document_id=d.id
-            WHERE d.branch_id=? AND d.day BETWEEN ? AND ? AND e.account IN ('sales','service_cost','commission')
+            COALESCE(SUM(CASE WHEN e.account='commission' THEN -e.base_minor ELSE 0 END),0) AS commission,
+            (SELECT s.close_id FROM profit_share_sources s WHERE s.document_id=d.id AND NOT EXISTS(SELECT 1 FROM profit_share_cancellations x WHERE x.close_id=s.close_id) LIMIT 1) AS allocated_close
+            FROM documents d JOIN entries e ON e.document_id=d.id LEFT JOIN document_numbers n ON n.document_id=d.id
+            WHERE d.branch_id=? AND d.day<=? AND d.reversal_of IS NULL AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id)
+            AND d.kind IN ('sale','reissue','refund','legacy_ticket_cost','legacy_ticket_refund')
+            AND e.account IN ('sales','service_cost','commission')
             AND EXISTS(SELECT 1 FROM entries a WHERE a.document_id=d.id AND a.account=?)
-            GROUP BY d.id ORDER BY d.day,d.id",[$this->branch,$from,$to,$account]);
-        $totals=['sales'=>0,'cost'=>0,'commission'=>0,'profit'=>0];
-        foreach ($rows as &$row) {
-            foreach (['sales','cost','commission'] as $k) {$row[$k]=(int)$row[$k];$totals[$k]+=$row[$k];}
-            $row['profit']=$row['sales']-$row['cost']+$row['commission'];$totals['profit']+=$row['profit'];
-            $row['id']=(int)$row['id'];
+            GROUP BY d.id ORDER BY d.day,d.id",[$this->branch,$to,$account]);
+        $settlement=new ProfitSettlement($this->db,$this->branch);
+        $all=[];$families=[];$rows=[];$pending=[];$earlier=0;$earliest=null;$alreadyAllocated=0;
+        foreach($candidates as $row) {
+            $id=(int)$row['id'];$row['id']=$id;
+            foreach(['sales','cost','commission'] as $k)$row[$k]=(int)$row[$k];
+            $row['allocated_close']=(int)$row['allocated_close'];
+            $row['settlement']=$settlement->inspect($row,$to);
+            if(str_starts_with($row['kind'],'legacy_')){$row['settlement']['valid']=false;$row['settlement']['settled']=false;}
+            $row['fx']=$row['settlement']['fx'];$row['profit']=$row['sales']-$row['cost']+$row['commission']+$row['fx'];
+            $row['family']=$settlement->root($row);
+            $all[$id]=$row;
+            if($row['family']&&($row['allocated_close']===0||$row['allocated_close']===$currentId))$families[$row['family']][]=$id;
         }
-        unset($row);
-        return compact('party','account','month','from','to','rows','totals','basis')+['distributable'=>$totals[$basis]];
+        // Do not distribute a settled original if a known, unallocated refund/reissue on that ticket is still open.
+        // A supplier-facing close cannot silently omit an unallocated related operation with a different supplier;
+        // that complete ticket family is available from the customer's account instead.
+        $outside=[];
+        if(str_starts_with($account,'supplier:'))foreach($families as $root=>$ids) {
+            $family=$this->rows("WITH RECURSIVE chain(id) AS (
+                SELECT ? UNION SELECT d.id FROM documents d JOIN chain c ON d.related_id=c.id
+                WHERE d.branch_id=? AND d.kind IN ('reissue','refund') AND d.day<=?
+            ) SELECT d.id FROM chain c JOIN documents d ON d.id=c.id WHERE d.day<=? AND d.reversal_of IS NULL
+                AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id)
+                AND NOT EXISTS(SELECT 1 FROM profit_share_sources s WHERE s.document_id=d.id AND s.close_id<>? AND NOT EXISTS(SELECT 1 FROM profit_share_cancellations x WHERE x.close_id=s.close_id))",[$root,$this->branch,$to,$to,$currentId]);
+            foreach($family as $f)if(!isset($all[(int)$f['id']])){$outside[$root]=true;break;}
+        }
+        $visited=[];
+        foreach($all as $id=>$row) {
+            if(isset($visited[$id]))continue;
+            $stack=[$id];$group=[];$valid=true;$settled=true;$allocated=false;$on='';$net=0;$containsCurrent=false;
+            while($stack) {
+                $next=array_pop($stack);
+                if(isset($visited[$next]))continue;
+                $visited[$next]=true;
+                if(!isset($all[$next])){$valid=false;continue;}
+                $r=$all[$next];$group[$next]=$r;$valid=$valid&&$r['settlement']['valid']&&!isset($outside[$r['family']]);$settled=$settled&&$r['settlement']['settled'];
+                $allocated=$allocated||($r['allocated_close']!==0&&$r['allocated_close']!==$currentId);
+                $containsCurrent=$containsCurrent||($currentId!==0&&$r['allocated_close']===$currentId);
+                $on=max($on,$r['settlement']['on']);$net+=$r['profit'];
+                foreach($r['settlement']['connected'] as $other){if(!isset($all[$other])||($all[$other]['allocated_close']!==0&&$all[$other]['allocated_close']!==$currentId))$valid=false;$stack[]=$other;}
+                if($r['allocated_close']===0||$r['allocated_close']===$currentId)foreach($families[$r['family']]??[] as $other)$stack[]=$other;
+            }
+            if($allocated){$alreadyAllocated+=count($group);continue;}
+            if(!$valid||!$settled) {
+                foreach($group as $r){$r['settlement']['valid']=$valid&&$r['settlement']['valid'];$pending[]=$r;}
+                continue;
+            }
+            // Settlement date controls inclusion, including old sales paid during this period.
+            // Previously unallocated loss/negative adjustments continue to offset later gains.
+            if($on<$from&&!$containsCurrent&&$net>=0){$earlier+=count($group);$earliest=$earliest===null?$on:min($earliest,$on);continue;}
+            foreach($group as $r){$r['settled_on']=$on;$r['carry_forward']=$on<$from||$r['day']<$from;unset($r['allocated_close']);$rows[]=$r;}
+        }
+        usort($rows,static fn($a,$b)=>[$a['settled_on'],$a['id']]<=>[$b['settled_on'],$b['id']]);
+        $totals=['sales'=>0,'cost'=>0,'commission'=>0,'fx'=>0,'profit'=>0];
+        foreach($rows as $row)foreach(array_keys($totals) as $k)$totals[$k]+=$row[$k];
+        // Commission-only distributions must never exceed the actual realized trading profit.
+        $distributable=$basis==='commission'?min($totals['commission'],$totals['profit']):$totals['profit'];
+        return compact('party','account','month','from','to','rows','totals','basis','distributable','pending','earlier','earliest','alreadyAllocated');
     }
     /** Deterministic minor-unit rounding. Company receives the undistributed fraction and any tie-breaking remainder. */
     public function split(int $profit,array $percentages): array
@@ -168,7 +222,8 @@ final class MonthlyProfit
             if ($already) throw new DomainException('This account and month are already closed.');
             $calc=$this->calculate($account,$month,$basis);
             if ($calc['to']>=date('Y-m-d')) throw new DomainException('The closing date must be before today.');
-            if (!$calc['rows']) throw new DomainException('No posted profit activity in this month.');
+            if (!$calc['rows']) throw new DomainException('No fully settled transactions in this period.');
+            if ($calc['distributable']<=0) throw new DomainException('No positive settled profit to distribute. Losses remain available to offset future profits.');
             $allocation=$this->allocationPreview($calc,$percentages,$actor);
             if (!hash_equals($this->signature($calc,$allocation),$signature)) throw new DomainException('The figures changed. Review the calculated shares again.');
             // Never distribute the same posted sale twice via a customer close and a supplier close.
@@ -178,11 +233,15 @@ final class MonthlyProfit
             $closed=$this->rows('SELECT closed_through FROM periods WHERE branch_id=?',[$this->branch])[0]['closed_through']??'';
             if ($calc['to']<=$closed) throw new DomainException('The fiscal period is already closed. Record an authorized adjustment instead.');
             $t=$calc['totals'];$base=$calc['party']['base'];
-            $this->db->prepare('INSERT INTO profit_share_closes(branch_id,account,account_name,month,currency,sales_minor,cost_minor,commission_minor,profit_minor,basis,distributable_minor,retained_minor,snapshot,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-                ->execute([$this->branch,$account,$calc['party']['name'],$month,$base,$t['sales'],$t['cost'],$t['commission'],$t['profit'],$basis,$calc['distributable'],$allocation['retained'],json_encode($calc['rows'],JSON_THROW_ON_ERROR),$actor]);
+            $this->db->prepare('INSERT INTO profit_share_closes(branch_id,account,account_name,month,currency,sales_minor,cost_minor,commission_minor,profit_minor,basis,distributable_minor,retained_minor,snapshot,created_by,policy,fx_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+                ->execute([$this->branch,$account,$calc['party']['name'],$month,$base,$t['sales'],$t['cost'],$t['commission'],$t['profit'],$basis,$calc['distributable'],$allocation['retained'],json_encode($calc['rows'],JSON_THROW_ON_ERROR),$actor,'settled',$t['fx']]);
             $id=(int)$this->db->lastInsertId();
             $source=$this->db->prepare('INSERT INTO profit_share_sources VALUES(?,?)');
-            foreach ($calc['rows'] as $row) {$source->execute([$id,$row['id']]);}
+            $dependencies=$this->db->prepare('INSERT OR IGNORE INTO profit_share_dependencies VALUES(?,?)');
+            foreach ($calc['rows'] as $row) {
+                $source->execute([$id,$row['id']]);
+                foreach($row['settlement']['deps'] as $dependency)$dependencies->execute([$id,$dependency]);
+            }
             $book=new Books($this->db,$this->branch,$actor);
             $insert=$this->db->prepare('INSERT INTO profit_share_allocations(close_id,recipient,recipient_name,basis_points,base_minor,native_minor,currency,obligation_id) VALUES (?,?,?,?,?,?,?,?)');
             foreach ($allocation['shares'] as $share) {

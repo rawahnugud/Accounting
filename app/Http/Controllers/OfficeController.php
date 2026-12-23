@@ -794,16 +794,29 @@ final class OfficeController extends AbstractController
         $month=(string)$r->query->get('month',date('Y-m',strtotime('first day of last month')));
         $basis=(string)$r->query->get('basis','profit');
         $profit=new \App\Accounting\MonthlyProfit($this->db,$branch);
+        $settlement=new \App\Accounting\ProfitSettlement($this->db,$branch);
         if ($r->isMethod('GET')&&($r->query->has('from')||$r->query->has('to'))) {
             try {$month=$profit->periodKey((string)$r->query->get('from',''),(string)$r->query->get('to',''));}
             catch(DomainException $e) {$this->addFlash('error',$e->getMessage());$account='';}
         }
-        $calc=null;$allocation=null;$close=null;$signature='';$percentages=[];$stale=false;
+        $calc=null;$allocation=null;$close=null;$signature='';$percentages=[];$stale=false;$reconcile=null;
         if ($r->isMethod('POST')) {
             $this->csrf($r);
             $account=(string)$r->request->get('account','');$month=(string)$r->request->get('month','');$basis=(string)$r->request->get('basis','profit');
             $action=(string)$r->request->get('action','');
             try {
+                if ($action==='match_settlement') {
+                    $calc=$profit->calculate($account,$month,$basis);
+                    if ($profit->existing($account,$month)) throw new DomainException('Reopen the related profit distribution before changing its settlements.');
+                    $doc=$r->request->getInt('source_doc');$side=(string)$r->request->get('side','');$day=(string)$r->request->get('match_day','');
+                    $candidate=current(array_filter($calc['pending'],fn($v)=>$v['id']===$doc));
+                    $partySide=$candidate?current(array_filter($candidate['settlement']['sides'],fn($v)=>$v['account']===$side&&$v['remaining']!==0)):null;
+                    if (!$partySide||$day>$calc['to']) throw new DomainException('Choose an available settlement and an amount within its outstanding balance.');
+                    $minor=Amounts::parse((string)$r->request->get('match_amount',''),$partySide['precision']);
+                    $settlement->match($doc,$r->request->getInt('payment_doc'),$side,$minor,$day,(int)$u['id'],(string)$r->request->get('match_key',''));
+                    $this->addFlash('message','Settlement matched. Profit recalculated.');
+                    return $this->redirectToRoute('profit_share',['branch'=>$link,'account'=>$account,'month'=>$month,'basis'=>$basis]);
+                }
                 if ($action==='reopen') {
                     $profit->reopen($account,$month,(string)$r->request->get('reason',''),(int)$u['id']);
                     $this->addFlash('message','Profit sharing month reopened.');
@@ -842,7 +855,12 @@ final class OfficeController extends AbstractController
             try {
                 $calc=$profit->calculate($account,$month,$basis);
                 $close=$profit->existing($account,$month);
-                if ($close) {$basis=$close['basis'];$calc=$profit->calculate($account,$month,$basis);$stale=json_decode($close['snapshot'],true)!==$calc['rows'];$allocation=null;}
+                if ($close) {
+                    $basis=$close['basis'];$calc=$profit->calculate($account,$month,$basis);
+                    $snapshot=json_decode($close['snapshot'],true)?:[];
+                    $stale=$close['policy']==='settled'&&$snapshot!==$calc['rows'];
+                    $calc['rows']=$snapshot;$calc['distributable']=(int)$close['distributable_minor'];$allocation=null;
+                }
             } catch (DomainException $e) {$this->addFlash('error',$e->getMessage());$calc=null;}
         }
         $accounts=$this->rows("SELECT kind||':'||id AS key,name,kind,currency FROM parties WHERE branch_id=? AND kind IN ('customer','supplier') ORDER BY kind,name",[$branch]);
@@ -855,24 +873,37 @@ final class OfficeController extends AbstractController
                 }
             }
         }
+        if ($calc&&!$close) {
+            $doc=$r->query->getInt('reconcile_doc');$side=(string)$r->query->get('reconcile_account','');
+            foreach($calc['pending'] as &$pending) {
+                foreach($pending['settlement']['sides'] as &$pSide) {
+                    $pSide['remaining_display']=Amounts::display(abs($pSide['remaining']),$pSide['precision']);
+                    if ($doc===$pending['id']&&$side===$pSide['account']&&$pSide['remaining']!==0) {
+                        $options=$settlement->options($doc,$side,$calc['to']);
+                        foreach($options as &$option) {$option['display']=Amounts::display(abs((int)$option['outstanding_minor']),$pSide['precision']);$option['max_form']=Amounts::format($option['max'],$pSide['precision']);}unset($option);
+                        $reconcile=['doc'=>$doc,'side'=>$pSide,'label'=>$pending['label']?:'D-'.$doc,'options'=>$options,'key'=>(string)Uuid::v4()];
+                    }
+                }unset($pSide);
+            }unset($pending);
+        }
         $currencies=$this->rows('SELECT code,decimals FROM currencies ORDER BY code');
         $precision=(int)($this->rows('SELECT decimals FROM currencies WHERE code=?',[$info['base']])[0]['decimals']??2);
         $format=static fn(int $v)=>Amounts::display($v,$precision);
-        if ($calc) {foreach ($calc['totals'] as $k=>$v) {$calc['display'][$k]=$format($v);} $calc['distributable_display']=$format($calc['distributable']); foreach ($calc['rows'] as &$row){foreach (['sales','cost','commission','profit'] as $k){$row['display'][$k]=$format($row[$k]);}}unset($row);}
+        if ($calc) {foreach ($calc['totals'] as $k=>$v) {$calc['display'][$k]=$format($v);} $calc['distributable_display']=$format($calc['distributable']); foreach ($calc['rows'] as &$row){foreach (['sales','cost','commission','fx','profit'] as $k){$row['display'][$k]=$format($row[$k]??0);}}unset($row);}
         if ($allocation) {foreach ($allocation['shares'] as &$share){$share['display']=$format($share['amount']);$share['native_display']=Amounts::display($share['native'],$share['precision']);}unset($share);}
         if ($close) {
-            foreach (['sales_minor','cost_minor','commission_minor','profit_minor','distributable_minor','retained_minor'] as $k) {$close['display'][$k]=$format((int)$close[$k]);}
+            foreach (['sales_minor','cost_minor','commission_minor','fx_minor','profit_minor','distributable_minor','retained_minor'] as $k) {$close['display'][$k]=$format((int)$close[$k]);}
             foreach ($close['allocations'] as &$a) {
                 $p=(int)$this->rows('SELECT decimals FROM currencies WHERE code=?',[$a['currency']])[0]['decimals'];
                 $a['display']=$format((int)$a['base_minor']);$a['native_display']=Amounts::display((int)$a['native_minor'],$p);$a['outstanding_display']=Amounts::display((int)$a['outstanding_minor'],$p);
             }unset($a);
         }
-        $history=$this->rows('SELECT c.id,c.account,c.account_name,c.month,c.currency,c.profit_minor,x.close_id AS cancelled FROM profit_share_closes c LEFT JOIN profit_share_cancellations x ON x.close_id=c.id WHERE c.branch_id=? ORDER BY c.month DESC,c.id DESC LIMIT 50',[$branch]);
+        $history=$this->rows('SELECT c.id,c.account,c.account_name,c.month,c.currency,c.profit_minor,c.policy,x.close_id AS cancelled FROM profit_share_closes c LEFT JOIN profit_share_cancellations x ON x.close_id=c.id WHERE c.branch_id=? ORDER BY c.month DESC,c.id DESC LIMIT 50',[$branch]);
         foreach ($history as &$h) {$h['display']=$format((int)$h['profit_minor']);}unset($h);
         $today=date('Y-m-d');
         try {[$dateFrom,$dateTo]=$profit->month($month);} catch(DomainException $e) {[$dateFrom,$dateTo]=$profit->month(date('Y-m',strtotime('first day of last month')));}
         foreach ($history as &$h) {[$h['from'],$h['to']]=$profit->month($h['month']);}unset($h);
-        return $this->render('profit_sharing.html.twig',['branch'=>$link]+compact('info','account','month','basis','accounts','beneficiaries','currencies','calc','allocation','close','stale','signature','percentages','history','today','access','dateFrom','dateTo'));
+        return $this->render('profit_sharing.html.twig',['branch'=>$link]+compact('info','account','month','basis','accounts','beneficiaries','currencies','calc','allocation','close','stale','signature','percentages','history','today','access','dateFrom','dateTo','reconcile'));
     }
 
     public function dailyReview(Request $r): Response
@@ -1617,7 +1648,7 @@ final class OfficeController extends AbstractController
         }
         if ($doc) { $doc['details']=json_decode($doc['details'],true); }
         if ($doc) {
-            $doc['profit_share_locked']=(bool)$this->rows('SELECT close_id FROM profit_share_allocations WHERE obligation_id=?',[$doc['id']]);
+            $doc['profit_share_locked']=(bool)$this->rows('SELECT close_id FROM profit_share_allocations WHERE obligation_id=? UNION SELECT close_id FROM profit_share_dependencies s WHERE s.document_id=? AND NOT EXISTS(SELECT 1 FROM profit_share_cancellations c WHERE c.close_id=s.close_id)',[$doc['id'],$doc['id']]);
             $doc['account_movements']=[];
             foreach ($this->rows('SELECT account,currency,SUM(native_minor) AS native FROM entries WHERE document_id=? GROUP BY account,currency',[$doc['id']]) as $entry) {
                 $role=explode(':',$entry['account'])[0];

@@ -71,3 +71,12 @@
 .staff main .profit-history>summary{font-weight:650;cursor:pointer;border:0;background:transparent;box-shadow:none;padding:0;min-height:0}
 .staff main .profit-history[open]>summary{margin-bottom:.6rem}
 @media(max-width:500px){.profit-picker>summary small{display:none}}
+.profit-share-page .profit-metrics{grid-template-columns:repeat(5,minmax(0,1fr))}
+.staff main .profit-pending>summary{padding:.3rem 0;border:0;box-shadow:none;background:transparent;font-weight:650;cursor:pointer}
+.profit-pending .scroll{max-height:24rem;overflow:auto}
+.profit-reconcile header{display:flex;justify-content:space-between;align-items:center;gap:1rem}
+.profit-reconcile header h2{font-size:1.1rem;margin:0}
+.profit-match-form{display:grid;grid-template-columns:minmax(12rem,1.5fr) minmax(7rem,1fr) minmax(8rem,1fr) auto;gap:.65rem;align-items:end}
+.profit-match-form label{display:grid;gap:.25rem;font-size:.86rem;font-weight:650}
+.profit-match-form :is(select,input){width:100%;min-height:42px}
+@media(max-width:800px){.profit-share-page .profit-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.profit-match-form{grid-template-columns:repeat(2,minmax(0,1fr))}.profit-match-form label:first-of-type{grid-column:1/-1}.profit-match-form button{grid-column:1/-1}}
