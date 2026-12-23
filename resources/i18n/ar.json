@@ -11,6 +11,8 @@
   "Transaction summary": "ملخص العملية",
   "Draft entry": "مسودة",
   "Enter an amount to see the summary.": "أدخل المبلغ لعرض ملخص العملية.",
+  "All transactions": "جميع الحركات",
+  "Transaction filter": "تصفية الحركات",
   "Recent transactions": "أحدث الحركات",
   "Latest recorded documents": "آخر المستندات المسجلة",
   "No transactions recorded yet.": "لا توجد حركات مسجلة حتى الآن.",

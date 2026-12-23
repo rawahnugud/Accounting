@@ -56,6 +56,11 @@ with tempfile.TemporaryDirectory() as temp:
         with response:
             assert response.status == status, (path, response.status, status, (Path(temp)/"http.log").read_text()[-3500:])
             return response.read().decode()
+    def register(page):
+        assert page.count('<section class="executive-register"') == 1
+        panel=page.split('<section class="executive-register"',1)[1].split("</section>",1)[0]
+        assert panel.count("<table>")==1 and 'data-key="salesOpen"' not in page
+        return panel
     def field(page, name):
         return re.search(r'name="'+name+r'"[^>]*value="([^"]+)"',page)[1]
     try:
@@ -78,7 +83,7 @@ with tempfile.TemporaryDirectory() as temp:
                 if path != "/new?task=profit_share_credit" or role != "viewer":
                     call(path, {"_token":field(home,"_token"),"kind":"profit_share_credit"}, status=404)
             assert "/profit-sharing" not in home and "/profit-share-credit" not in home
-            assert "Recent sales" in home and 'data-key="boardOpen"' in home
+            assert "Recent transactions" in home and "recent=sales" in register(home) and 'data-key="boardOpen"' in home
             assert 'id="daily-work-title">Daily operations' in home and '/banks?action=statement' in home
 
             assert home.count('aria-label="Main navigation"') == 1
@@ -245,7 +250,16 @@ with tempfile.TemporaryDirectory() as temp:
         for category, label in [("Company and accounting settings","Who saved, edited, deleted"),("Staff and permissions","Leave register")]:
             assert label in call("/settings?"+parse.urlencode({"category":category}))
         dashboard = call("/")
-        assert "Recent sales" in dashboard and "Recent transactions" in dashboard and "Journal entries" not in dashboard and "board-more" in dashboard
+        assert "Recent transactions" in dashboard and "All transactions" in register(dashboard) and "Journal entries" not in dashboard and "board-more" in dashboard
+        all_panel=register(dashboard)
+        assert all_panel.count("General ledger")==1 and "No transactions recorded yet." in all_panel and "Gross profit" not in all_panel
+        empty_sales=register(call("/dashboard?recent=sales"))
+        assert empty_sales.count("General ledger")==1 and "Saved sales will appear here." in empty_sales and "Gross profit" in empty_sales
+        assert "No transactions recorded yet." not in empty_sales and "recent=sales" in empty_sales
+        assert "No transactions recorded yet." in register(call("/dashboard?recent=unknown"))
+        ar_sales=register(call("/dashboard?recent=sales&lang=ar"))
+        assert all(label in ar_sales for label in ("أحدث الحركات","جميع الحركات","المبيعات","مجمل الربح"))
+        call("/dashboard?lang=en")
         assert "executive-register" in dashboard and "studio-hero" in dashboard and "list=cash" in dashboard
         assert 'class="studio-brand"' in dashboard and "Account movement" in dashboard
         assert "Currency basis" in dashboard and "Book total in" in dashboard
@@ -335,7 +349,12 @@ with tempfile.TemporaryDirectory() as temp:
         assert "Service sale D-1" in call("/new",data)
         call("/new",data)
         assert conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]==1
-        assert "15.25" in call("/dashboard")
+        assert "15.25" in register(call("/dashboard"))
+        sales=register(call("/dashboard?recent=sales"))
+        assert "Test sale" in sales and "15.25 USD" in sales
+        assert '<strong class="signature-profit"><bdi>15.25</bdi></strong>' in sales
+        assert 'aria-label="Edit D-1"' in sales and 'aria-label="Delete D-1"' in sales
+        assert "Test sale" not in register(call("/dashboard?branch=2&recent=sales"))
         call("/overview")
         call("/workbook")
         def entry(kind, **values):
@@ -344,6 +363,10 @@ with tempfile.TemporaryDirectory() as temp:
                            reference="Office test",mode="confirm",kind=kind)
             call("/new",dict(payload,**values))
         entry("receipt",cash="1",customer="1",amount="5")
+        all_panel=register(call("/dashboard"))
+        sales=register(call("/dashboard?recent=sales"))
+        assert "Test sale" in all_panel and "Office test" in all_panel
+        assert "Test sale" in sales and "Office test" not in sales
         bank_in=call("/ledger?history=bank-in")
         assert re.search(r'href="/d/2\?back=',bank_in) and 'value="bank-in" selected' in bank_in
         assert "Client A" in bank_in.split('<table class="journal">',1)[1]  # Both sides of the entry are retained.
@@ -488,7 +511,9 @@ with tempfile.TemporaryDirectory() as temp:
         assert "Password changed" in call("/reset-password/"+raw,dict(_token=field(reset,"_token"),password="new-password-123",confirm="new-password-123"))
         assert "invalid or has expired" in call("/reset-password/"+raw)
         login=call("/login")
-        assert "Recent sales" in call("/login",{"email":"viewer@example.test","password":"new-password-123","_token":field(login,"_token")})
+        assert "Recent transactions" in call("/login",{"email":"viewer@example.test","password":"new-password-123","_token":field(login,"_token")})
+        viewer_sales=register(call("/dashboard?recent=sales"))
+        assert "Gross profit" in viewer_sales and 'class="row-actions"' not in viewer_sales
         # Exhaust the current IP allowance without exposing account existence.
         client=request.build_opener(request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         conn.execute("DELETE FROM password_reset_tokens")
