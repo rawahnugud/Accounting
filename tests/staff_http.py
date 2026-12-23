@@ -79,6 +79,7 @@ with tempfile.TemporaryDirectory() as temp:
             creds["password"] = password
             assert "Staff sign in" not in call("/login",creds)
             home = call("/")
+            assert 'data-theme="light"' in home and 'class="theme-toggle" aria-pressed="true"' in home
             # Retired feature cannot be opened or posted to by any member of staff.
             for path in ("/profit-sharing", "/profit-sharing/access", "/profit-share-credit", "/new?task=profit_share_credit"):
                 call(path, status=404)
