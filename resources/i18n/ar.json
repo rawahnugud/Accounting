@@ -1257,4 +1257,13 @@
   "treasury transfers": "تحويلات الخزينة",
   "periods": "الفترات",
   "financial audit events": "أحداث التدقيق المالي"
+,
+  "CSV or PDF files": "ملفات CSV أو PDF",
+  "CSV templates or text-based account statements from the old system (CSV and PDF). Load accounts before transactions.": "قوالب CSV أو كشوف الحساب النصية من النظام القديم بصيغة CSV أو PDF. حمّل الحسابات قبل الحركات.",
+  "Upload at most 20 CSV or PDF files and 20 MB total.": "ارفع 20 ملف CSV أو PDF كحد أقصى وبحجم إجمالي لا يتجاوز 20 ميغابايت.",
+  "Upload CSV or PDF files of up to 10 MB each.": "ارفع ملفات CSV أو PDF بحجم 10 ميغابايت كحد أقصى لكل ملف.",
+  "Choose one or more CSV or PDF files.": "اختر ملف CSV أو PDF واحداً أو أكثر.",
+  "Unsupported or unreadable legacy PDF statement. Export a CSV or check the original PDF.": "كشف PDF قديم غير مدعوم أو غير قابل للقراءة. صدّر ملف CSV أو تحقق من الكشف الأصلي.",
+  "PDF import requires pdftotext on this hosting account.": "يتطلب استيراد PDF توفر أداة pdftotext على حساب الاستضافة.",
+  "An old entry with this account, date and receipt already exists. Review it before importing another format.": "توجد حركة قديمة بنفس الحساب والتاريخ ورقم الإيصال. راجعها قبل الاستيراد بصيغة أخرى."
 }
