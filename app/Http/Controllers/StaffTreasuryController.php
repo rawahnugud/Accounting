@@ -12,7 +12,6 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\RateLimiter\RequestRateLimiterInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\Security\Core\Exception\TooManyLoginAttemptsAuthenticationException;
 use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
@@ -33,8 +32,7 @@ final class StaffTreasuryController extends AbstractController
     }
 
     /** Emails a one-hour reset link through the host's PHP mail(); the reply never reveals whether the email exists. */
-    public function forgotPassword(Request $request,
-        #[Autowire(service: 'limiter.password_reset')] RateLimiterFactory $limiter): Response
+    public function forgotPassword(Request $request): Response
     {
         $sent = false;
         if ($request->isMethod('POST')) {
@@ -44,7 +42,7 @@ final class StaffTreasuryController extends AbstractController
             }
             $email = trim((string)$request->request->get('email'));
             // Throttle both known and unknown addresses without disclosing account existence.
-            $allowed=$limiter->create($request->getClientIp() ?? 'unknown')->consume()->isAccepted();
+            $allowed=$this->allowPasswordReset($request->getClientIp() ?? 'unknown');
             $origin=$this->resetOrigin($request);
             if ($allowed && $origin!==null && strlen($email)<=254 && filter_var($email,FILTER_VALIDATE_EMAIL)) {
                 $token=bin2hex(random_bytes(32));
@@ -65,6 +63,17 @@ final class StaffTreasuryController extends AbstractController
             $sent = true;
         }
         return $this->render('forgot_password.html.twig', ['sent' => $sent]);
+    }
+
+    /** SQLite atomically admits at most ten attempts per IP and five-minute window. */
+    private function allowPasswordReset(string $ip): bool
+    {
+        $window=intdiv(time(),300);
+        $this->db->prepare('DELETE FROM password_reset_attempts WHERE window_id<?')->execute([$window-1]);
+        $q=$this->db->prepare('INSERT INTO password_reset_attempts(ip_hash,window_id,attempts) VALUES (?,?,1)
+            ON CONFLICT(ip_hash,window_id) DO UPDATE SET attempts=attempts+1 WHERE attempts<10');
+        $q->execute([hash('sha256',$ip),$window]);
+        return $q->rowCount()===1;
     }
 
     /** Production reset URLs never inherit an untrusted request scheme, host or port. */

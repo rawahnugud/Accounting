@@ -40,7 +40,6 @@ final class Kernel extends BaseKernel
             'http_method_override' => false,
             'router' => ['utf8' => true],
             'csrf_protection' => true,
-            'rate_limiter' => ['password_reset' => ['policy' => 'fixed_window', 'limit' => 10, 'interval' => '5 minutes']],
             'session' => [
                 'name' => 'mt_accounting_session',
                 'handler_id' => 'session.handler.native_file',
