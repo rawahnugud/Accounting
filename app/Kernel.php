@@ -73,6 +73,7 @@ final class Kernel extends BaseKernel
         $services->set(\PDO::class, \PDO::class)->factory([Database::class, 'open']);
         $services->set(Language::class);
         $services->set(Icons::class);
+        $services->set(ProfitShareAccess::class);
         $services->set(FormExpired::class);
         $services->set(SecurityHeaders::class);
         $services->set(StaffProvider::class);
@@ -84,6 +85,8 @@ final class Kernel extends BaseKernel
     {
         // Short single-branch paths; ?branch=N only appears for a branch other than the user's main one.
         $routes->add('workspace_search','/workspace/search')->controller([OfficeController::class,'workspaceSearch'])->methods(['POST']);
+        $routes->add('profit_share','/profit-sharing')->controller([OfficeController::class,'profitSharing'])->methods(['GET','POST']);
+        $routes->add('profit_share_access','/profit-sharing/access')->controller([OfficeController::class,'profitShareAccess'])->methods(['GET','POST']);
         $routes->add('daily_review','/daily-review')->controller([OfficeController::class,'dailyReview'])->methods(['GET']);
         $routes->add('overview','/overview')->controller([OfficeController::class,'overview'])->methods(['GET']);
         $routes->add('migration','/settings/import')->controller([OfficeController::class,'migration'])->methods(['GET','POST']);

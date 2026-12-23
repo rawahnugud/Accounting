@@ -757,6 +757,118 @@ final class OfficeController extends AbstractController
         return new JsonResponse(['items'=>$items],200,['Cache-Control'=>'private, no-store']);
     }
 
+    public function profitShareAccess(Request $r): Response
+    {
+        $u=$this->identity();
+        $access=(new \App\ProfitShareAccess($this->db))->forEmail($this->getUser()->getUserIdentifier());
+        if (!$access['setup']) throw $this->createAccessDeniedException();
+        if ($r->isMethod('POST')) {
+            $this->csrf($r);$delegate=$r->request->getInt('delegate')?:null;
+            $this->db->exec('BEGIN IMMEDIATE');
+            try {
+                $a=$this->rows('SELECT * FROM profit_share_access WHERE singleton=1')[0]??null;
+                if (!$a||(int)$a['owner_id']!==(int)$u['id']) throw new DomainException('Only the selected owner can manage this access.');
+                if ($delegate!==null&&($delegate===(int)$u['id']||!$this->rows("SELECT id FROM users WHERE id=? AND (is_admin=1 OR EXISTS(SELECT 1 FROM branch_staff WHERE user_id=users.id AND role='cashier'))",[$delegate]))) throw new DomainException('Choose an active posting login.');
+                $this->db->prepare('INSERT INTO profit_share_access VALUES(1,?,?) ON CONFLICT(singleton) DO UPDATE SET delegate_id=excluded.delegate_id')->execute([$u['id'],$delegate]);
+                $this->db->prepare('INSERT INTO audit_events(user_id,action,detail) VALUES (?,?,?)')->execute([$u['id'],'Profit sharing access','Owner '.$u['id'].'; delegate '.($delegate??'none')]);
+                $this->db->exec('COMMIT');$this->addFlash('message','Saved.');
+                return $this->redirectToRoute('profit_share');
+            } catch(\Throwable $e) {$this->db->exec('ROLLBACK');if (!$e instanceof DomainException) throw $e;$this->addFlash('error',$e->getMessage());}
+        }
+        $users=$this->rows("SELECT id,name,email FROM users WHERE id<>? AND (is_admin=1 OR EXISTS(SELECT 1 FROM branch_staff WHERE user_id=users.id AND role='cashier')) ORDER BY name",[$u['id']]);
+        $configured=$this->rows('SELECT * FROM profit_share_access WHERE singleton=1')[0]??null;
+        return $this->render('profit_share_access.html.twig',compact('users','configured'));
+    }
+
+    public function profitSharing(Request $r):Response
+    {
+        $u=$this->identity();
+        $access=(new \App\ProfitShareAccess($this->db))->forEmail($this->getUser()->getUserIdentifier());
+        if (!$access['allowed']) {
+            if ($access['setup'] && !$r->isMethod('POST')) return $this->redirectToRoute('profit_share_access');
+            throw $this->createAccessDeniedException();
+        }
+        [$branch,$link,$info]=$this->permittedWorkspace($r);
+        if ($info['role']==='viewer') throw $this->createAccessDeniedException();
+        $account=(string)$r->query->get('account','');
+        $month=(string)$r->query->get('month',date('Y-m',strtotime('first day of last month')));
+        $basis=(string)$r->query->get('basis','profit');
+        $profit=new \App\Accounting\MonthlyProfit($this->db,$branch);
+        $calc=null;$allocation=null;$close=null;$signature='';$percentages=[];$stale=false;
+        if ($r->isMethod('POST')) {
+            $this->csrf($r);
+            $account=(string)$r->request->get('account','');$month=(string)$r->request->get('month','');$basis=(string)$r->request->get('basis','profit');
+            $action=(string)$r->request->get('action','');
+            try {
+                if ($action==='reopen') {
+                    $profit->reopen($account,$month,(string)$r->request->get('reason',''),(int)$u['id']);
+                    $this->addFlash('message','Profit sharing month reopened.');
+                    return $this->redirectToRoute('profit_share',['branch'=>$link,'account'=>$account,'month'=>$month,'basis'=>$basis]);
+                }
+                if ($action==='add_beneficiary') {
+                    $this->db->exec('BEGIN IMMEDIATE');
+                    try {
+                        $detail=$this->setup(['action'=>'party','branch'=>$branch,'kind'=>'creditor','name'=>$r->request->get('name'),'currency'=>$r->request->get('currency'),'detail'=>'Commission payable'],(int)$u['id']);
+                        $this->db->prepare('INSERT INTO audit_events(user_id,action,detail) VALUES (?,?,?)')->execute([$u['id'],'Add commission payable account',$detail]);
+                        $this->db->exec('COMMIT');
+                    } catch(\Throwable $e) {$this->db->exec('ROLLBACK');throw $e;}
+                    $this->addFlash('message','Saved.');
+                    return $this->redirectToRoute('profit_share',['branch'=>$link,'account'=>$account,'month'=>$month,'basis'=>$basis]);
+                }
+                if (!in_array($action,['preview','close','edit'],true)) throw new DomainException('Choose an operation.');
+                $recipients=$r->request->all('recipient');$values=$r->request->all('percent');
+                foreach ($recipients as $i=>$recipient) {
+                    $percent=$values[$i]??'';
+                    if ($recipient===''&&$percent==='') continue;
+                    if (!is_string($recipient)||!is_string($percent)||$recipient===''||$percent===''||isset($percentages[$recipient])) throw new DomainException('Choose each recipient once and enter a percentage.');
+                    $percentages[$recipient]=$percent;
+                }
+                $calc=$profit->calculate($account,$month,$basis);
+                $allocation=$profit->allocationPreview($calc,$percentages,(int)$u['id']);
+                $signature=$profit->signature($calc,$allocation);
+                if ($action==='edit') {$allocation=null;$signature='';}
+                if ($action==='close') {
+                    $profit->close($account,$month,$percentages,(string)$r->request->get('signature',''),(int)$u['id'],$basis);
+                    $this->addFlash('message','Profit sharing month closed.');
+                    return $this->redirectToRoute('profit_share',['branch'=>$link,'account'=>$account,'month'=>$month,'basis'=>$basis]);
+                }
+            } catch (DomainException|\PDOException $e) {$this->addFlash('error',$e instanceof DomainException?$e->getMessage():'Check the selected records and duplicate values.');$allocation=null;$signature='';}
+        }
+        if ($account!=='') {
+            try {
+                $calc=$profit->calculate($account,$month,$basis);
+                $close=$profit->existing($account,$month);
+                if ($close) {$basis=$close['basis'];$stale=json_decode($close['snapshot'],true)!==$calc['rows'];$allocation=null;}
+            } catch (DomainException $e) {$this->addFlash('error',$e->getMessage());$calc=null;}
+        }
+        $accounts=$this->rows("SELECT kind||':'||id AS key,name,kind,currency FROM parties WHERE branch_id=? AND kind IN ('customer','supplier') ORDER BY kind,name",[$branch]);
+        $beneficiaries=$this->rows("SELECT 'creditor:'||id AS key,name,currency FROM parties WHERE branch_id=? AND kind='creditor' ORDER BY name",[$branch]);
+        if ($r->isMethod('GET')&&$calc&&!$close&&$calc['distributable']>0) {
+            $previous=$this->rows('SELECT id FROM profit_share_closes WHERE branch_id=? AND account=? AND month<? AND NOT EXISTS(SELECT 1 FROM profit_share_cancellations x WHERE x.close_id=profit_share_closes.id) ORDER BY month DESC LIMIT 1',[$branch,$account,$month])[0]??null;
+            if ($previous) {
+                foreach($this->rows('SELECT recipient,basis_points FROM profit_share_allocations WHERE close_id=? ORDER BY recipient',[$previous['id']]) as $share) {
+                    if ($share['recipient']==='midnight'||in_array($share['recipient'],array_column($beneficiaries,'key'),true)) $percentages[$share['recipient']]=Amounts::format((int)$share['basis_points'],2);
+                }
+            }
+        }
+        $currencies=$this->rows('SELECT code,decimals FROM currencies ORDER BY code');
+        $precision=(int)($this->rows('SELECT decimals FROM currencies WHERE code=?',[$info['base']])[0]['decimals']??2);
+        $format=static fn(int $v)=>Amounts::display($v,$precision);
+        if ($calc) {foreach ($calc['totals'] as $k=>$v) {$calc['display'][$k]=$format($v);} $calc['distributable_display']=$format($calc['distributable']); foreach ($calc['rows'] as &$row){foreach (['sales','cost','commission','profit'] as $k){$row['display'][$k]=$format($row[$k]);}}unset($row);}
+        if ($allocation) {foreach ($allocation['shares'] as &$share){$share['display']=$format($share['amount']);$share['native_display']=Amounts::display($share['native'],$share['precision']);}unset($share);}
+        if ($close) {
+            foreach (['sales_minor','cost_minor','commission_minor','profit_minor','distributable_minor','retained_minor'] as $k) {$close['display'][$k]=$format((int)$close[$k]);}
+            foreach ($close['allocations'] as &$a) {
+                $p=(int)$this->rows('SELECT decimals FROM currencies WHERE code=?',[$a['currency']])[0]['decimals'];
+                $a['display']=$format((int)$a['base_minor']);$a['native_display']=Amounts::display((int)$a['native_minor'],$p);$a['outstanding_display']=Amounts::display((int)$a['outstanding_minor'],$p);
+            }unset($a);
+        }
+        $history=$this->rows('SELECT c.id,c.account,c.account_name,c.month,c.currency,c.profit_minor,x.close_id AS cancelled FROM profit_share_closes c LEFT JOIN profit_share_cancellations x ON x.close_id=c.id WHERE c.branch_id=? ORDER BY c.month DESC,c.id DESC LIMIT 50',[$branch]);
+        foreach ($history as &$h) {$h['display']=$format((int)$h['profit_minor']);}unset($h);
+        $today=date('Y-m-d');
+        return $this->render('profit_sharing.html.twig',['branch'=>$link]+compact('info','account','month','basis','accounts','beneficiaries','currencies','calc','allocation','close','stale','signature','percentages','history','today','access'));
+    }
+
     public function dailyReview(Request $r): Response
     {
         [$branch,$link,$info]=$this->permittedWorkspace($r);

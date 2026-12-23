@@ -32,6 +32,7 @@ $cli->register('migrate')->setDescription('Apply pending Accounting schema migra
             '2026_12_21_000013_emd_service' => '013_emd_service.sql',
             '2026_12_21_000014_supplier_fees' => '014_supplier_fees.sql',
             '2026_12_22_000015_account_classification' => '015_account_classification.sql',
+            '2026_12_23_000016_profit_sharing' => '016_profit_sharing.sql',
         ];
         $db->exec('BEGIN IMMEDIATE');
         try {
@@ -51,6 +52,27 @@ $cli->register('migrate')->setDescription('Apply pending Accounting schema migra
         }
         $output->writeln('Accounting schema is current.');
         return 0;
+    });
+
+// Only the server operator can choose the initial owner. No administrator can claim this private feature through the web.
+$cli->register('profit-sharing:owner')->setDescription('Initialize private profit sharing for one existing administrator login')
+    ->addArgument('email', InputArgument::OPTIONAL)
+    ->setCode(function ($input,$output):int {
+        $io=new SymfonyStyle($input,$output);
+        $email=trim((string)($input->getArgument('email') ?: $io->ask('Your existing Accounting administrator email')));
+        if (!filter_var($email,FILTER_VALIDATE_EMAIL)) { $io->error('Enter an existing Accounting administrator email.'); return 1; }
+        $db=Database::open();$db->exec('BEGIN IMMEDIATE');
+        try {
+            $q=$db->prepare('SELECT id FROM users WHERE email=? AND is_admin=1');$q->execute([$email]);$id=$q->fetchColumn();
+            if (!$id) throw new InvalidArgumentException('That login is not an Accounting administrator.');
+            $prior=$db->query('SELECT owner_id FROM profit_share_access WHERE singleton=1')->fetchColumn();
+            if ($prior!==false && (int)$prior!==(int)$id) throw new InvalidArgumentException('The initial profit sharing owner is already configured.');
+            if ($prior===false) {
+                $db->prepare('INSERT INTO profit_share_access(singleton,owner_id,delegate_id) VALUES(1,?,NULL)')->execute([$id]);
+                $db->prepare('INSERT INTO audit_events(user_id,action,detail) VALUES(?,?,?)')->execute([$id,'Profit sharing access','Owner initialized by server operator']);
+            }
+            $db->exec('COMMIT');$io->success('Owner access configured. Sign in and choose the second login under Profit sharing access.');return 0;
+        } catch (Throwable $e) {$db->exec('ROLLBACK');$io->error($e->getMessage());return 1;}
     });
 
 $cli->register('staff:assign')->setDescription('Assign a staff member to a branch')
