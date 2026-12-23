@@ -1387,6 +1387,7 @@ final class OfficeController extends AbstractController
         $doc=$query->getInt('doc') ? ($this->rows('SELECT d.*,EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id) AS voided,u.name AS staff,n.label,cp.address,cp.contact,cp.registration FROM documents d JOIN users u ON u.id=d.user_id LEFT JOIN document_numbers n ON n.document_id=d.id JOIN branches b ON b.id=d.branch_id LEFT JOIN company_profiles cp ON cp.company_id=b.company_id WHERE d.branch_id=? AND d.id=?',[$branch,$query->getInt('doc')])[0] ?? null) : null;
         // Open items are costly to work out, so only the dashboard and operation forms read them.
         $board=$section==='dashboard';
+        $recentFilter=($query->all()['recent'] ?? '')==='sales' ? 'sales' : 'all';
         $aging=[];
         if ($board) {
             $aging=$this->rows('SELECT * FROM open_items WHERE branch_id=? AND outstanding_minor<>0 ORDER BY due,id',[$branch]);
@@ -1471,15 +1472,16 @@ final class OfficeController extends AbstractController
             if ($planned[$item['document_id']]<=($paid[$item['document_id']] ?? 0)) { unset($schedule[$i]); continue; }
             $item['amount']=Amounts::display($item['amount_minor'],$prec[$item['currency']]);
         } unset($item);
-        $recentSales=$section==='dashboard' ? $this->rows("SELECT d.id,d.kind,d.day,d.reference,
+        $recentSales=$board && $recentFilter==='sales' ? $this->rows("SELECT d.id,d.kind,d.day,d.reference,n.label,
             MAX(p.name) AS customer,MAX(CASE WHEN p.id IS NOT NULL THEN e.currency END) AS customer_currency,
             SUM(CASE WHEN p.id IS NOT NULL THEN e.native_minor ELSE 0 END) AS customer_native,d.details,
             -SUM(CASE WHEN e.account='sales' THEN e.base_minor ELSE 0 END) AS revenue,
             SUM(CASE WHEN e.account IN ('service_cost','commission') THEN e.base_minor ELSE 0 END) AS cost
             FROM documents d JOIN entries e ON e.document_id=d.id
+            LEFT JOIN document_numbers n ON n.document_id=d.id
             LEFT JOIN parties p ON p.id=CAST(substr(e.account,10) AS INTEGER) AND p.branch_id=d.branch_id AND e.account='customer:'||p.id
             WHERE d.id IN (SELECT s.id FROM documents s WHERE s.branch_id=? AND s.kind IN ('sale','reissue','refund')
-            AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=s.id) ORDER BY s.id DESC LIMIT 6)
+            AND s.reversal_of IS NULL AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=s.id) ORDER BY s.id DESC LIMIT 8)
             GROUP BY d.id ORDER BY d.id DESC",[$branch]) : [];
         // Revenue and cost convert per booked currency, so a sale already in the total currency keeps its booked amount.
         $saleIds=array_map('intval',array_column($recentSales,'id'));
@@ -1496,7 +1498,7 @@ final class OfficeController extends AbstractController
         } unset($sale);
         // A compact branch-scoped register of active, recently recorded documents.
         // Use the printed document number; voids and reversals remain in the general ledger.
-        $recentTransactions=$board ? $this->rows("SELECT d.id,d.day,d.kind,d.reference,n.label,u.name AS staff
+        $recentTransactions=$board && $recentFilter==='all' ? $this->rows("SELECT d.id,d.day,d.kind,d.reference,n.label,u.name AS staff
             FROM documents d JOIN users u ON u.id=d.user_id LEFT JOIN document_numbers n ON n.document_id=d.id
             WHERE d.branch_id=? AND d.reversal_of IS NULL
             AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id AND x.branch_id=d.branch_id)
@@ -1602,7 +1604,7 @@ final class OfficeController extends AbstractController
             $preview[$i]['base']=Amounts::display($e['base'],$prec[$info['base']]);
         }
         return $this->render('office.html.twig',['branch'=>$link]+compact('history','historyViews','sale','payment','section','info','metrics','dual','banks','parties','cash','fixedAssets','names','doc','lines','totals','prec','preview','previewImpact','f','aging','schedule','services','pending','back','duplicate')+['profile'=>$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [],
-            'rateContext'=>$rateContext,'recentSales'=>$recentSales,'recentTransactions'=>$recentTransactions,'pulse'=>$pulse,'trend'=>$trend,'owe'=>$owe,'buckets'=>$buckets,'adminTypes'=>Books::ADMIN_TYPES,'truncated'=>$truncated,'page'=>$page,'paging'=>$paging,'expenseCategories'=>Books::EXPENSE_CATEGORIES,
+            'rateContext'=>$rateContext,'recentFilter'=>$recentFilter,'recentSales'=>$recentSales,'recentTransactions'=>$recentTransactions,'pulse'=>$pulse,'trend'=>$trend,'owe'=>$owe,'buckets'=>$buckets,'adminTypes'=>Books::ADMIN_TYPES,'truncated'=>$truncated,'page'=>$page,'paging'=>$paging,'expenseCategories'=>Books::EXPENSE_CATEGORIES,
             // Reissues and refunds pick from ticket sales, tagged with their customer so the list narrows to the chosen one.
             'recentDocs'=>$section==='post' ? $this->rows('SELECT id,reference,day,json_extract(details,\'$.passenger\') AS passenger,json_extract(details,\'$.ticket\') AS ticket,(SELECT substr(e.account,10) FROM entries e WHERE e.document_id=d.id AND e.account LIKE \'customer:%\' LIMIT 1) AS customer
                 FROM documents d WHERE branch_id=? AND reversal_of IS NULL AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id)'
