@@ -491,13 +491,14 @@ final class OfficeController extends AbstractController
                     }
                     if (!$files) { throw new DomainException('Choose one or more CSV or PDF files.'); }
                     $kind=(string)$r->request->get('kind','customer'); $what=(string)$r->request->get('what','history');
-                    $result=$m->load($files,false,$kind,$what);
+                    $target=$r->request->getInt('target');
+                    $result=$m->load($files,false,$kind,$what,$target);
                     $token='';
                     if ($result['ok']) {
-                        $token=$stage->save($files,$branch,(int)$u['id'],$kind,$what);
+                        $token=$stage->save($files,$branch,(int)$u['id'],$kind,$what,$target);
                     }
                 } elseif ($mode==='import') {
-                    $result=$stage->consume($token,$branch,(int)$u['id'],static fn($saved)=>$m->load($saved['files'],true,$saved['kind'],$saved['what']));
+                    $result=$stage->consume($token,$branch,(int)$u['id'],static fn($saved)=>$m->load($saved['files'],true,$saved['kind'],$saved['what'],$saved['target'] ?? 0));
                     if ($result['ok']) {
                         $this->addFlash('message','Import saved.');
                         return $this->redirectToRoute('migration',['branch'=>$branch]);
@@ -511,6 +512,7 @@ final class OfficeController extends AbstractController
             }
         }
         return $this->render('migration.html.twig',['branches'=>$branches,'branch'=>$branch,'result'=>$result,'token'=>$token,
+            'cashAccounts'=>$this->rows('SELECT id,name,kind,currency FROM cash_accounts WHERE branch_id=? ORDER BY kind,name',[$branch]),
             'imports'=>$this->rows('SELECT i.*,u.name AS user,json_array_length(i.documents) AS count FROM imports i JOIN users u ON u.id=i.user_id WHERE i.branch_id=? ORDER BY i.id DESC LIMIT 50',[$branch])]);
     }
     /** Why a sales staff save must wait for an administrator: Edit, Delete, Overdraws bank or safe, or Above limit. Empty when it can save now or will fail its own checks. */
