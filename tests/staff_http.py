@@ -72,6 +72,8 @@ with tempfile.TemporaryDirectory() as temp:
             client = request.build_opener(request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
             login = call("/branches/1")
             assert "Staff sign in" in login and "/favicon.ico" in login
+            assert 'class="guest login-page"' in login and 'class="login-form"' in login and 'class="login-recovery"' in login
+            assert 'autocomplete="username"' in login and 'autocomplete="current-password"' in login
             creds = {"email":role+"@example.test","password":"wrong","_token":field(login,"_token")}
             assert "Unable to sign in" in call("/login",creds)
             creds["password"] = password
@@ -250,6 +252,7 @@ with tempfile.TemporaryDirectory() as temp:
         for category, label in [("Company and accounting settings","Who saved, edited, deleted"),("Staff and permissions","Leave register")]:
             assert label in call("/settings?"+parse.urlencode({"category":category}))
         dashboard = call("/")
+        assert 'class="register-filters no-print"' in register(dashboard) and 'class="register-empty"' in register(dashboard)
         assert "Recent transactions" in dashboard and "All transactions" in register(dashboard) and "Journal entries" not in dashboard and "board-more" in dashboard
         all_panel=register(dashboard)
         assert all_panel.count("General ledger")==1 and "No transactions recorded yet." in all_panel and "Gross profit" not in all_panel
