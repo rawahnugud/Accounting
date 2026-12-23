@@ -124,8 +124,8 @@ final class MonthlyProfit
         if (trim($reason)===''||mb_strlen($reason)>500) throw new DomainException('Enter a correction reason (maximum 500 bytes).');
         $this->db->exec('BEGIN IMMEDIATE');
         try {
-            $a=$this->rows('SELECT a.owner_id,a.delegate_id,u.is_admin,s.role FROM profit_share_access a JOIN users u ON u.id=? LEFT JOIN branch_staff s ON s.user_id=u.id AND s.branch_id=? WHERE a.singleton=1',[$actor,$this->branch])[0]??null;
-            if (!$a||(int)$a['owner_id']!==$actor||!$a['is_admin']) throw new DomainException('Only the selected owner can reopen a profit close.');
+            $a=$this->rows('SELECT a.delegate_id,u.is_admin,s.role FROM users u LEFT JOIN profit_share_access a ON a.singleton=1 LEFT JOIN branch_staff s ON s.user_id=u.id AND s.branch_id=? WHERE u.id=?',[$this->branch,$actor])[0]??null;
+            if (!$a||!$a['is_admin']) throw new DomainException('Only an administrator can reopen a profit close.');
             $c=$this->existing($account,$month)??throw new DomainException('Choose a closed month.');
             [, $to]=$this->month($month);
             $closed=$this->rows('SELECT closed_through FROM periods WHERE branch_id=?',[$this->branch])[0]['closed_through']??'';
@@ -146,8 +146,8 @@ final class MonthlyProfit
     {
         $this->db->exec('BEGIN IMMEDIATE');
         try {
-            $access=$this->rows('SELECT a.owner_id,a.delegate_id,u.is_admin,s.role FROM profit_share_access a JOIN users u ON u.id=? LEFT JOIN branch_staff s ON s.user_id=u.id AND s.branch_id=? WHERE a.singleton=1',[$actor,$this->branch])[0]??null;
-            if (!$access||!in_array($actor,[(int)$access['owner_id'],(int)$access['delegate_id']],true)||(!$access['is_admin']&&$access['role']!=='cashier')) throw new DomainException('Profit sharing access required.');
+            $access=$this->rows('SELECT a.delegate_id,u.is_admin,s.role FROM users u LEFT JOIN profit_share_access a ON a.singleton=1 LEFT JOIN branch_staff s ON s.user_id=u.id AND s.branch_id=? WHERE u.id=?',[$this->branch,$actor])[0]??null;
+            if (!$access||(!$access['is_admin']&&((int)$access['delegate_id']!==$actor||$access['role']!=='cashier'))) throw new DomainException('Profit sharing access required.');
             $already=$this->existing($account,$month);
             if ($already) throw new DomainException('This account and month are already closed.');
             $calc=$this->calculate($account,$month,$basis);

@@ -17,8 +17,9 @@ final class ProfitShareAccess extends AbstractExtension
         if (!$u) return ['allowed'=>false,'setup'=>false];
         if (!$this->db->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='profit_share_access'")->fetchColumn()) return ['allowed'=>false,'setup'=>false];
         $a=$this->db->query('SELECT * FROM profit_share_access WHERE singleton=1')->fetch(PDO::FETCH_ASSOC);
-        if (!$a) return ['allowed'=>false,'setup'=>false];
-        $owner=(int)$a['owner_id']===(int)$u['id'];
-        return ['allowed'=>$owner||($a['delegate_id']!==null&&(int)$a['delegate_id']===(int)$u['id']),'setup'=>$owner&&(bool)$u['is_admin']];
+        if ((bool)$u['is_admin']) return ['allowed'=>true,'setup'=>true];
+        $delegated=$a&&$a['delegate_id']!==null&&(int)$a['delegate_id']===(int)$u['id'];
+        $q=$this->db->prepare("SELECT 1 FROM branch_staff WHERE user_id=? AND role='cashier' LIMIT 1");$q->execute([$u['id']]);
+        return ['allowed'=>(bool)($delegated&&$q->fetchColumn()),'setup'=>false];
     }
 }

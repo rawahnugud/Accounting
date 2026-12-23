@@ -1262,5 +1262,10 @@
   "Trading profit": "ربح العمليات",
   "Airline commission only": "عمولة شركة الطيران فقط",
   "Distributable amount": "المبلغ القابل للتوزيع",
-  "Choose a distribution basis.": "اختر أساس التوزيع."
+  "Choose a distribution basis.": "اختر أساس التوزيع.",
+  "Administrators can use Profit Sharing automatically. Optionally allow one additional posting staff login, such as Mayssa, without granting administrator privileges.": "يمكن للمسؤولين استخدام توزيع الأرباح تلقائيًا. يمكن منح الصلاحية لحساب موظف إضافي واحد، مثل ميساء، دون منحه صلاحيات المسؤول.",
+  "Additional staff login (Mayssa)": "حساب موظف إضافي (ميساء)",
+  "Administrators only": "المسؤولون فقط",
+  "Only an administrator can manage this access.": "يمكن للمسؤول فقط إدارة هذه الصلاحية.",
+  "Only an administrator can reopen a profit close.": "يمكن للمسؤول فقط إعادة فتح إغلاق الأرباح."
 }
