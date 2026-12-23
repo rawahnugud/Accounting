@@ -79,9 +79,9 @@ final class Migration
 
     /**
      * Checks, or with $save loads, uploaded files as one batch: [[file name, text], ...].
-     * $kind (customer, supplier or creditor) and $mode (history or balance) only apply to old-system statements.
+     * $kind (customer, supplier, creditor, bank or safe), $target (existing cash account) and $mode (history or balance) only apply to old-system statements.
      */
-    public function load(array $files,bool $save,string $kind='customer',string $mode='history'): array
+    public function load(array $files,bool $save,string $kind='customer',string $mode='history',int $target=0): array
     {
         $jobs=[]; $this->seen=[];
         foreach ($files as [$name,$text]) {
@@ -89,7 +89,7 @@ final class Migration
             $header=array_map('strtolower',$rows[0] ?? []);
             $layout=!array_diff(['type','name'],$header) && !in_array('date',$header,true) ? 'accounts'
                 : (!array_diff(['type','date','amount'],$header) ? 'transactions' : 'statement');
-            if ($layout==='statement') { array_push($jobs,...$this->statement($name,$rows,$kind,$mode)); continue; }
+            if ($layout==='statement') { array_push($jobs,...$this->statement($name,$rows,$kind,$mode,$target,count($files))); continue; }
             foreach (array_slice($rows,1) as $i=>$r) {
                 $r=array_combine($header,array_pad(array_slice($r,0,count($header)),count($header),''))+array_fill_keys([...self::ACCOUNTS,...self::TRANSACTIONS],'');
                 if (!array_filter($r,'strlen')) { continue; }
@@ -281,9 +281,9 @@ final class Migration
      * Jobs for one old-system account statement: the account, then either its opening balance and every line
      * (history) or one balance on the statement's last date (balance). Positive balances are debits, as in the old books.
      */
-    private function statement(string $file,array $rows,string $kind,string $mode): array
+    private function statement(string $file,array $rows,string $kind,string $mode,int $target,int $fileCount): array
     {
-        if (!in_array($kind,['customer','supplier','creditor'],true) || !in_array($mode,['history','balance'],true)) { throw new DomainException('Choose the account type and what to import.'); }
+        if (!in_array($kind,['customer','supplier','creditor','bank','safe'],true) || !in_array($mode,['history','balance'],true)) { throw new DomainException('Choose the account type and what to import.'); }
         $at=function(string $label) use ($rows,$file):array {
             foreach ($rows as $y=>$r) { foreach ($r as $x=>$v) { if (self::plain($v)===self::plain($label)) { return [$y,$x]; } } }
             throw new DomainException("$file is not an accounts or transactions template or an account statement from the old system.");
@@ -302,6 +302,15 @@ final class Migration
         $currency=preg_match('/^[A-Z]{3}$/',$label) ? $label : '';
         foreach (self::CURRENCIES as $word=>$code) { if ($currency==='' && self::plain($word)===self::plain($label)) { $currency=$code; } }
         $places=$this->books->rows('SELECT decimals FROM currencies WHERE code=?',[$currency])[0]['decimals'] ?? throw new DomainException("Add the currency \"$label\" in the control panel first.");
+        $cash=in_array($kind,['bank','safe'],true);
+        if ($cash && ($target<=0 || $fileCount!==1)) { throw new DomainException('Choose an existing bank or cash safe and upload one statement at a time.'); }
+        if (!$cash && $target!==0) { throw new DomainException('Choose Bank or Cash safe for the selected destination account.'); }
+        $sourceName=$name;
+        $destination=$cash ? ($this->books->rows('SELECT id,name FROM cash_accounts WHERE branch_id=? AND kind=? AND id=? AND currency=?',[$this->branch,$kind,$target,$currency])[0]
+            ?? throw new DomainException('The selected bank or cash safe must match the statement currency and account type.')) : null;
+        if ($cash) { $name=$destination['name']; }
+        $holder=$cash?'cash':$kind;
+        $posting=$cash?'opening':'opening_party';
         $opening=self::money($value('الرصيد الافتتاحي'),(int)$places);
         $closing=self::money($value('الرصيد الختامي'),(int)$places);
         [$hy]=$at('التاريخ');
@@ -314,24 +323,27 @@ final class Migration
             if ($date==='') { continue; }
             $debit=self::money($r[$col['مدين']] ?? '',(int)$places);
             $credit=self::money($r[$col['دائن']] ?? '',(int)$places);
+            if ($cash && ($debit<0 || $credit<0 || ($debit && $credit))) { throw new DomainException('A bank or cash safe statement line must have one positive debit or credit.'); }
             $running+=$debit-$credit;
             $lines[]=['line'=>$y+1,'date'=>$date,'net'=>$debit-$credit,'balance'=>self::money($r[$col['الرصيد']] ?? '',(int)$places),'running'=>$running,
                 'receipt'=>$r[$col['الايصال']] ?? '','text'=>$r[$col['البيان']] ?? $r[0]];
         }
         if (!$lines && $mode==='history') { throw new DomainException("$file has no dated lines."); }
         $shown=fn(int $minor)=>Amounts::display($minor,(int)$places)." $currency";
-        $current=function() use ($kind,$name):int {
+        $current=function() use ($kind,$name,$cash,$target):int {
+            if ($cash) { return (int)$this->books->rows('SELECT COALESCE(SUM(native_minor),0) AS b FROM ledger WHERE branch_id=? AND account=?',[$this->branch,'cash:'.$target])[0]['b']; }
             return (int)$this->books->rows("SELECT COALESCE(SUM(l.native_minor),0) AS b FROM ledger l JOIN parties p ON l.account=p.kind||':'||p.id
                 WHERE p.branch_id=? AND p.kind=? AND p.name=?",[$this->branch,$kind,$name])[0]['b'];
         };
-        $entry=function(string $day,int $net,string $reference,string $note,array $extra=[]) use ($kind,$name,$currency,$places):array {
-            $f=['kind'=>'opening_party','day'=>$day,'reference'=>mb_substr($reference,0,160),'side'=>$net>0?'debit':'credit','amount'=>Amounts::format(abs($net),(int)$places),
-                'currency'=>$currency,'note'=>mb_substr($note,0,500),$kind=>(string)$this->books->rows('SELECT id FROM parties WHERE branch_id=? AND kind=? AND name=?',[$this->branch,$kind,$name])[0]['id']]+$extra;
+        $entry=function(string $day,int $net,string $reference,string $note,array $extra=[]) use ($kind,$name,$currency,$places,$cash,$target,$holder,$posting):array {
+            $f=['kind'=>$posting,'day'=>$day,'reference'=>mb_substr($reference,0,160),'side'=>$net>0?'debit':'credit','amount'=>Amounts::format(abs($net),(int)$places),
+                'currency'=>$currency,'note'=>mb_substr($note,0,500),$holder=>(string)($cash?$target:$this->books->rows('SELECT id FROM parties WHERE branch_id=? AND kind=? AND name=?',[$this->branch,$kind,$name])[0]['id'])]+$extra;
             $f['request_key']=(string)Uuid::v5(Uuid::fromString(self::NAMESPACE),json_encode([$this->branch,$f],JSON_THROW_ON_ERROR));
             return $f;
         };
         $where="$file · ";
-        $jobs=[[$where.'account',"$kind · $name · $currency",fn()=>$this->account(['type'=>$kind,'name'=>$name,'currency'=>$currency,'details'=>''])]];
+        $jobs=[[$where.'account',$cash ? "$sourceName → $name · $currency" : "$kind · $name · $currency",
+            fn()=>$cash ? ['Existing account',null] : $this->account(['type'=>$kind,'name'=>$name,'currency'=>$currency,'details'=>''])]];
         $last=end($lines)['running'] ?? $opening;
         if ($last!==$closing) {
             $jobs[]=[$where.'total',"Closing balance $name",fn()=>throw new DomainException('The lines add up to '.$shown($last).' but the statement closes at '.$shown($closing).'.')];
@@ -343,8 +355,11 @@ final class Migration
                 }
             }
             $day=$period[0] ?? end($lines)['date'] ?? throw new DomainException("$file has no statement date.");
-            $jobs[]=[$where.'balance',"Balance $name · $day · ".$shown($closing),function() use ($entry,$day,$closing,$current) {
-                if (!$closing) { return ['Zero balance, nothing to post',null]; }
+            $jobs[]=[$where.'balance',"Balance $name · $day · ".$shown($closing),function() use ($entry,$day,$closing,$current,$cash) {
+                if (!$closing) {
+                    if ($cash && $current()!==0) { throw new DomainException('This account already has a balance in this system.'); }
+                    return ['Zero balance, nothing to post',null];
+                }
                 $f=$entry($day,$closing,'Opening balance','Balance from the old system');
                 if (!$this->books->rows('SELECT id FROM documents WHERE branch_id=? AND request_key=?',[$this->branch,$f['request_key']]) && $current()!==0) {
                     throw new DomainException('This account already has a balance in this system.');
@@ -367,7 +382,7 @@ final class Migration
         }
         $posted=[]; $occurrences=[];
         foreach ($lines as $l) {
-            $jobs[]=[$where.$l['line'],"{$l['date']} · ".$shown($l['net'])." · ".(mb_strlen($l['text'])>60 ? mb_substr($l['text'],0,59).'…' : $l['text']),function() use ($l,$entry,$shown,$kind,&$posted,&$occurrences) {
+            $jobs[]=[$where.$l['line'],"{$l['date']} · ".$shown($l['net'])." · ".(mb_strlen($l['text'])>60 ? mb_substr($l['text'],0,59).'…' : $l['text']),function() use ($l,$entry,$shown,$cash,$current,$holder,$posting,&$posted,&$occurrences) {
                 if ($l['balance']!==$l['running']) { throw new DomainException('The file shows a balance of '.$shown($l['balance']).' but the lines add up to '.$shown($l['running']).'.'); }
                 if (!$l['net']) { return ['Zero amount, skipped',null]; }
                 $f=$entry($l['date'],$l['net'],$l['receipt']!=='' ? 'Old #'.$l['receipt'] : 'Old system',$l['text'],self::ticket($l['text']));
@@ -378,15 +393,21 @@ final class Migration
                 if ($n>1) { $f['request_key']=(string)Uuid::v5(Uuid::fromString(self::NAMESPACE),$original.'|statement-repeat|'.$n); }
                 if ($this->books->rows('SELECT id FROM documents WHERE branch_id=? AND request_key=?',[$this->branch,$f['request_key']])) { return $this->post($f); }
                 if ($l['receipt']!=='') {
-                    $overlap=$this->books->rows("SELECT d.id FROM documents d JOIN entries e ON e.document_id=d.id WHERE d.branch_id=? AND d.day=? AND d.reference=? AND e.account=? AND d.kind='opening_party'",[$this->branch,$f['day'],$f['reference'],$kind.':'.$f[$kind]]);
+                    $overlap=$this->books->rows("SELECT d.id FROM documents d JOIN entries e ON e.document_id=d.id WHERE d.branch_id=? AND d.day=? AND d.reference=? AND e.account=? AND d.kind=?",[$this->branch,$f['day'],$f['reference'],$holder.':'.$f[$holder],$posting]);
                     foreach ($overlap as $old) {
                         if (!isset($posted[(int)$old['id']])) { throw new DomainException('An old entry with this account, date and receipt already exists. Review it before importing another format.'); }
                     }
+                }
+                if ($cash && $current()!==$l['running']-$l['net']) {
+                    throw new DomainException('The bank or cash safe balance does not match the previous statement line. Review earlier imports or existing entries.');
                 }
                 $result=$this->post($f);
                 if ($result[1]!==null) { $posted[(int)$result[1]]=true; }
                 return $result;
             }];
+        }
+        if ($cash && $last===$closing) {
+            $jobs[]=[$where.'closing',"$name · ".$shown($closing),fn()=>['Statement closing balance verified',null]];
         }
         return $jobs;
     }

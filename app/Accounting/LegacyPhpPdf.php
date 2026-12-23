@@ -63,6 +63,24 @@ final class LegacyPhpPdf
         return $candidates[0]['text'];
     }
 
+    /** DevExpress wraps large amounts inside one cell, including the closing parenthesis. */
+    private static function joinCell(array $parts,float $center,bool $wrap): string
+    {
+        if (!$parts) { return ''; }
+        if (count($parts)===1) {
+            if (abs($parts[0]['y']-$center)>2.5) { throw new DomainException(self::BAD); }
+            return $parts[0]['text'];
+        }
+        if (!$wrap || count($parts)!==2 || abs($parts[0]['y']-$center)>12 || abs($parts[1]['y']-$center)>12 ||
+            $parts[0]['y']-$parts[1]['y']<8 || $parts[0]['y']-$parts[1]['y']>14 ||
+            !preg_match('/^(?:\(\s*)?[\d,]+(?:\.\d{0,2})?$/D',$parts[0]['text']) ||
+            !preg_match('/^(?:\d{1,2}\s*\)?|\))$/D',$parts[1]['text']) ||
+            (preg_match(self::MONEY,$parts[0]['text']) && !preg_match('/\.\d$/D',$parts[0]['text']))) {
+            throw new DomainException(self::BAD);
+        }
+        return $parts[0]['text'].$parts[1]['text'];
+    }
+
     /** Convert positioned text to the existing CSV statement schema. All amounts are reconciled in integer minor units. */
     public static function rows(array $pages): array
     {
@@ -123,21 +141,23 @@ final class LegacyPhpPdf
                 return 6;
             };
             $bottom=$labels['الاجمالي']['y'] ?? -INF;
-            $table=array_values(array_filter($cells,fn($c)=>$c['y']<$y-2 && $c['y']>$bottom+2 && $c['i']>$start && !preg_match('~^\d+/\d+$~D',$c['text'])));
+            $table=array_values(array_filter($cells,fn($c)=>$c['y']<$y-2 && $c['i']<($labels['الاجمالي']['i'] ?? PHP_INT_MAX) && $c['i']>$start && !preg_match('~^\d+/\d+$~D',$c['text'])));
             $dates=array_values(array_filter($table,fn($c)=>$column($c['x'])===6 && preg_match(self::DATE,$c['text'])));
             if (!$dates) { throw new DomainException(self::BAD); }
             $used=[]; $previous=$start; $lastY=$y;
             foreach ($dates as $date) {
                 if ($date['y']>=$lastY) { throw new DomainException(self::BAD); }
                 $lastY=$date['y']; $values=array_fill(0,7,''); $desc=[];
+                $parts=array_fill(0,7,[]);
                 foreach ($table as $cell) {
+                    if ($cell['i']<=$previous || $cell['i']>$date['i']) { continue; }
                     $col=$column($cell['x']);
-                    if ($col===0 && $cell['i']>$previous && $cell['i']<$date['i']) {
-                        $desc[]=$cell['text']; $used[$cell['i']]=true;
-                    } elseif ($col!==0 && abs($cell['y']-$date['y'])<=1.5) {
-                        if ($values[$col]!=='' || isset($used[$cell['i']])) { throw new DomainException(self::BAD); }
-                        $values[$col]=$cell['text']; $used[$cell['i']]=true;
-                    }
+                    if ($col===0) { $desc[]=$cell['text']; }
+                    else { $parts[$col][]=$cell; }
+                    $used[$cell['i']]=true;
+                }
+                for ($col=1;$col<7;$col++) {
+                    $values[$col]=self::joinCell($parts[$col],$date['y'],in_array($col,[3,4,5],true));
                 }
                 $previous=$date['i'];
                 if (!$desc || !$money($values[1]) || !preg_match('/^\d+$/D',$values[2]) || !$money($values[3]) ||
@@ -154,13 +174,15 @@ final class LegacyPhpPdf
             // Unassigned text or a transaction not associated with a date must never disappear silently.
             if (count($used)!==count($table)) { throw new DomainException(self::BAD); }
             if (isset($labels['الاجمالي'])) {
-                $total=['',''];
+                $parts=[4=>[],5=>[]];
                 foreach ($cells as $cell) {
-                    if (abs($cell['y']-$bottom)>1.5 || $cell['plain']==='الاجمالي') { continue; }
+                    if ($cell['i']<=$labels['الاجمالي']['i'] || abs($cell['y']-$bottom)>12) { continue; }
                     $col=$column($cell['x']);
-                    if (!in_array($col,[4,5],true) || !$money($cell['text']) || $total[5-$col]!=='') { throw new DomainException(self::BAD); }
-                    $total[5-$col]=$cell['text'];
+                    if (!isset($parts[$col])) { throw new DomainException(self::BAD); }
+                    $parts[$col][]=$cell;
                 }
+                $total=[self::joinCell($parts[5],$bottom,true),self::joinCell($parts[4],$bottom,true)];
+                if (!$money($total[0]) || !$money($total[1])) { throw new DomainException(self::BAD); }
             }
         }
         if (!$name || !$currency || !$period || $opening===null || $closing===null || $total===null || !$money($opening) || !$money($closing) || !$records) { throw new DomainException(self::BAD); }
