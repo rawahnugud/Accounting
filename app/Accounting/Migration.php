@@ -167,7 +167,7 @@ final class Migration
     }
 
     /** Rows of a CSV upload, accepting Excel's byte order mark and semicolon-separated lists. */
-    private static function read(string $text): array
+    public static function csvEncoding(string $text): string
     {
         if (!mb_check_encoding($text,'UTF-8')) {
             // The old Arabic Windows export uses code page 1256, not UTF-8.
@@ -177,6 +177,12 @@ final class Migration
             }
             $text=$converted;
         }
+        return $text;
+    }
+
+    private static function read(string $text): array
+    {
+        $text=self::csvEncoding($text);
         $text=preg_replace('/^\x{FEFF}/u','',$text);
         $first=strtok($text,"\n") ?: '';
         $in=fopen('php://temp','r+');
