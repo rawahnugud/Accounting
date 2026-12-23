@@ -828,6 +828,8 @@
   "payments applied to the oldest first": "تُخصم الدفعات من الأقدم أولًا",
   "Enter how many units of the chosen currency one {base} buys. Every rate is set against {base}: a sale in one currency paid in another converts through {base}, as the table of current rates shows.": "أدخل عدد وحدات العملة المختارة التي يساويها 1 {base}. كل الأسعار محددة مقابل {base}: البيع بعملة والدفع بعملة أخرى يُحوَّل عبر {base}، كما يوضح جدول الأسعار الحالية.",
   "Current rates": "الأسعار الحالية",
+  "Saved exchange rates": "أسعار الصرف المحفوظة",
+  "Calculated cross rates": "أسعار الصرف المتقاطعة المحسوبة",
   "One unit of": "وحدة واحدة من",
   "since": "منذ",
   "No exchange rates yet.": "لا توجد أسعار صرف بعد.",
