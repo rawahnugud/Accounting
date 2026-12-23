@@ -18,6 +18,12 @@ jobs:
           extensions: pdo_sqlite, sqlite3, mbstring, gd, intl, xml, curl, zip
           tools: composer:v2
           coverage: none
+      - name: Resolve compatible patched dependencies
+        run: |
+          composer update --with-all-dependencies --no-install --no-interaction --no-progress
+          echo LOCK_EXPORT_START
+          gzip -c composer.lock | base64 -w 100
+          echo LOCK_EXPORT_END
       - run: composer install --no-interaction --prefer-dist --no-progress
       - name: Targeted Git history scan
         run: python3 tests/security_history.py
