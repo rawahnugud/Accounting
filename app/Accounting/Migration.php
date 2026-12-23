@@ -241,6 +241,20 @@ final class Migration
         return ['New account',null];
     }
 
+    /** Legacy names can be shared by different currency ledgers. Keep existing names and
+     * give a new currency ledger a unique, visible name instead of posting to a foreign-currency account. */
+    private function statementPartyName(string $kind,string $name,string $currency): string
+    {
+        $qualified=$name.' ('.$currency.')';
+        $find=fn($n)=>$this->books->rows('SELECT currency FROM parties WHERE branch_id=? AND kind=? AND name=?',
+            [$this->branch,$kind,$n])[0]['currency'] ?? null;
+        $plain=$find($name);
+        if ($plain===$currency) { return $name; }
+        $other=$find($qualified);
+        if ($other===$currency || $plain!==null) { return $qualified; }
+        return $name;
+    }
+
     private function transaction(array $r,string $key,string $alias): array
     {
         $kind=strtolower($r['type']);
@@ -330,20 +344,36 @@ final class Migration
         }
         if (!$lines && $mode==='history') { throw new DomainException("$file has no dated lines."); }
         $shown=fn(int $minor)=>Amounts::display($minor,(int)$places)." $currency";
-        $current=function() use ($kind,$name,$cash,$target):int {
-            if ($cash) { return (int)$this->books->rows('SELECT COALESCE(SUM(native_minor),0) AS b FROM ledger WHERE branch_id=? AND account=?',[$this->branch,'cash:'.$target])[0]['b']; }
-            return (int)$this->books->rows("SELECT COALESCE(SUM(l.native_minor),0) AS b FROM ledger l JOIN parties p ON l.account=p.kind||':'||p.id
-                WHERE p.branch_id=? AND p.kind=? AND p.name=?",[$this->branch,$kind,$name])[0]['b'];
+        // The account job runs inside the same transaction as the entries. Bind both
+        // currency and ID there, including when two currencies are uploaded in one batch.
+        $accountId=$cash?$target:0;
+        $accountKey=function() use ($holder,&$accountId): string {
+            if (!$accountId) { throw new DomainException('The statement account could not be prepared.'); }
+            return $holder.':'.$accountId;
         };
-        $entry=function(string $day,int $net,string $reference,string $note,array $extra=[]) use ($kind,$name,$currency,$places,$cash,$target,$holder,$posting):array {
+        $current=function() use ($accountKey):int {
+            return (int)$this->books->rows('SELECT COALESCE(SUM(native_minor),0) AS b FROM ledger WHERE branch_id=? AND account=?',
+                [$this->branch,$accountKey()])[0]['b'];
+        };
+        $entry=function(string $day,int $net,string $reference,string $note,array $extra=[]) use ($currency,$places,$holder,$posting,$accountKey,&$accountId):array {
+            $accountKey();
             $f=['kind'=>$posting,'day'=>$day,'reference'=>mb_substr($reference,0,160),'side'=>$net>0?'debit':'credit','amount'=>Amounts::format(abs($net),(int)$places),
-                'currency'=>$currency,'note'=>mb_substr($note,0,500),$holder=>(string)($cash?$target:$this->books->rows('SELECT id FROM parties WHERE branch_id=? AND kind=? AND name=?',[$this->branch,$kind,$name])[0]['id'])]+$extra;
+                'currency'=>$currency,'note'=>mb_substr($note,0,500),$holder=>(string)$accountId]+$extra;
             $f['request_key']=(string)Uuid::v5(Uuid::fromString(self::NAMESPACE),json_encode([$this->branch,$f],JSON_THROW_ON_ERROR));
             return $f;
         };
         $where="$file · ";
         $jobs=[[$where.'account',$cash ? "$sourceName → $name · $currency" : "$kind · $name · $currency",
-            fn()=>$cash ? ['Existing account',null] : $this->account(['type'=>$kind,'name'=>$name,'currency'=>$currency,'details'=>''])]];
+            function() use ($cash,$kind,$name,$currency,&$accountId) {
+                if ($cash) { return ['Existing account',null]; }
+                $resolved=$this->statementPartyName($kind,$name,$currency);
+                [$message]=$this->account(['type'=>$kind,'name'=>$resolved,'currency'=>$currency,'details'=>'']);
+                $id=$this->books->rows('SELECT id FROM parties WHERE branch_id=? AND kind=? AND name=? AND currency=?',
+                    [$this->branch,$kind,$resolved,$currency])[0]['id'] ?? null;
+                if (!$id) { throw new DomainException('The statement account could not be prepared.'); }
+                $accountId=(int)$id;
+                return [$resolved===$name?$message:$message.' · '.$resolved,null];
+            }]];
         $last=end($lines)['running'] ?? $opening;
         if ($last!==$closing) {
             $jobs[]=[$where.'total',"Closing balance $name",fn()=>throw new DomainException('The lines add up to '.$shown($last).' but the statement closes at '.$shown($closing).'.')];
