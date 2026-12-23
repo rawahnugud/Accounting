@@ -28,6 +28,8 @@ jobs:
       - name: Accounting and settlement regression
         run: |
           for test in tests/*.php; do php "$test" || exit 1; done
+      - name: Legacy PDF without external commands
+        run: php -d disable_functions=proc_open,mb_strimwidth tests/migration.php
       - name: HTTP and migration regression
         run: |
           python3 tests/staff_http.py

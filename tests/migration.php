@@ -148,3 +148,41 @@ $legacyWindows=iconv('UTF-8','CP1256',"كشف حساب\n".$statement);
 same(Migration::csvEncoding($legacyWindows),"كشف حساب\n".$statement);
 same($m->load([['legacy.csv',$legacyWindows]],false,'customer','balance')['ok'],true);
 pass('Arabic legacy Windows CSV is normalized before staging');
+
+// A generated, non-customer PDF with the visual Arabic layout exercises the PHP decoder.
+// This path does not run a system command, even when pdftotext is installed.
+$sample=tempnam(sys_get_temp_dir(),'legacy-test-');
+try {
+    $pdf=base64_decode(file_get_contents(__DIR__.'/fixtures/legacy-php-demo.pdf.b64'),true);
+    if ($pdf===false) { throw new RuntimeException('Invalid generated PDF fixture'); }
+    file_put_contents($sample,$pdf);
+    $native=App\Accounting\LegacyPhpPdf::read($sample);
+    same($native[0][2],'DEMO-PDF');
+    same($native[3][0],'100.00');
+    same(array_slice($native[5],0,5),['17-May-2026','125.00','','125.00','32']);
+    same(array_slice($native[6],0,5),['12-Jun-2026','','25.00','100.00','43']);
+    $nativeCsv=App\Accounting\LegacyStatementPdf::convert($sample);
+    $before=$count();
+    same($m->load([['native.pdf',$nativeCsv]],false)['ok'],true);
+    same($count(),$before);
+    $import=$m->load([['native.pdf',$nativeCsv]],true);
+    same($import['documents'],2);
+    $id=(int)$db->query("SELECT id FROM parties WHERE name='DEMO-PDF'")->fetchColumn();
+    same($balance("customer:$id"),10000);
+    $details=json_decode($db->query("SELECT d.details FROM documents d JOIN entries e ON e.document_id=d.id WHERE d.reference='Old #32' AND e.account='customer:$id'")->fetchColumn(),true);
+    same([$details['pnr'],$details['route'],$details['passenger']],['XYZ789','CAI-AMS-CAI','TEST/PASSENGER MR']);
+    same($m->load([['native.pdf',$nativeCsv]],true)['documents'],0);
+    same($m->undo($import['batch']),2);
+    same($balance("customer:$id"),0);
+
+    $config=new Smalot\PdfParser\Config();
+    $cells=(new Smalot\PdfParser\Parser([],$config))->parseFile($sample)->getPages()[0]->getDataTm();
+    foreach ($cells as &$cell) {
+        if ($cell[1]==='25.00' && (float)$cell[0][5]>480) { $cell[1]='26.00'; break; }
+    }
+    unset($cell);
+    try { App\Accounting\LegacyPhpPdf::rows([$cells]); throw new RuntimeException('Expected rejection'); } catch (DomainException) {}
+    file_put_contents($sample,'%PDF-1.4 invalid');
+    try { App\Accounting\LegacyStatementPdf::convert($sample); throw new RuntimeException('Expected rejection'); } catch (DomainException) {}
+    pass('native PHP PDF import verifies bilingual text, exact balances, preview, repeat, reversal and malformed PDF rejection');
+} finally { unlink($sample); }
