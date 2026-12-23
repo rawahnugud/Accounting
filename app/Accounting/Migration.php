@@ -366,7 +366,7 @@ final class Migration
             }];
         }
         foreach ($lines as $l) {
-            $jobs[]=[$where.$l['line'],"{$l['date']} · ".$shown($l['net'])." · ".mb_strimwidth($l['text'],0,60,'…'),function() use ($l,$entry,$shown,$kind) {
+            $jobs[]=[$where.$l['line'],"{$l['date']} · ".$shown($l['net'])." · ".(mb_strlen($l['text'])>60 ? mb_substr($l['text'],0,59).'…' : $l['text']),function() use ($l,$entry,$shown,$kind) {
                 if ($l['balance']!==$l['running']) { throw new DomainException('The file shows a balance of '.$shown($l['balance']).' but the lines add up to '.$shown($l['running']).'.'); }
                 if (!$l['net']) { return ['Zero amount, skipped',null]; }
                 $f=$entry($l['date'],$l['net'],$l['receipt']!=='' ? 'Old #'.$l['receipt'] : 'Old system',$l['text'],self::ticket($l['text']));
