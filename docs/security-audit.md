@@ -1,6 +1,6 @@
 # Accounting security review
 
-Scope: source review of compat/php81, synthetic regression data, and CI; not a production penetration test or certification. No hosting change, new service, or added dependency. Existing accounting and Arabic/English UI remain intact.
+Scope: source review of compat/php81, synthetic regression data, and CI; not a production penetration test or certification. No hosting change, new service, or added dependency. Composer resolution updated 20 existing packages without adding or removing package identities. The initial lockfile audit identified 37 advisories across 11 packages; the updated versions returned zero known advisories in CI. Existing accounting and Arabic/English UI remain intact.
 
 | Check | Review and action |
 | --- | --- |
@@ -31,7 +31,7 @@ Additional safeguards: commit approval state, posting, and approval audit togeth
 
 - PHP 8.1 upstream security maintenance ended in December 2025. Verify extended host support or plan a tested migration to a supported runtime; this change deliberately retains existing PHP compatibility.
 - Confirm the actual web root is public/, HTTPS is enforced, SQLite and backups remain outside it, server logs containing password-reset URLs are restricted, and session cookie Secure/HttpOnly/SameSite settings are correct.
-- Review Composer advisory output; the advisory step reports rather than blocks on pre-existing dependency issues or advisory-service outages. The targeted history scan is a separate required check.
+- The Composer advisory check now blocks regressions when known vulnerable packages are locked. The targeted history scan is a separate required check. A clean scan covers only known advisories at the time of testing.
 - Keep cPanel/GitHub MFA enabled; application MFA is not introduced here. A full browser penetration test and live access-control review remain separate.
 - Existing encrypted off-site backup option is preserved; verify restore and permissions. If using AES-CBC backup encryption, independently authenticate backups or migrate to authenticated encryption in a separate tested change.
-- Before deployment, take and verify a restorable backup; run the normal migration, which adds the password-reset revocation trigger without changing financial rows.
+- Before deployment, take and verify a restorable backup; run the normal migration, which adds the password-reset revocation trigger and throttle table without changing financial rows.
