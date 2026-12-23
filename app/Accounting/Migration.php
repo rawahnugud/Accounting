@@ -171,8 +171,8 @@ final class Migration
     {
         if (!mb_check_encoding($text,'UTF-8')) {
             // The old Arabic Windows export uses code page 1256, not UTF-8.
-            $converted=mb_convert_encoding($text,'UTF-8','Windows-1256');
-            if (!str_contains(self::plain($converted),'كشفحساب') || !str_contains(self::plain($converted),'الرصيدالختامي')) {
+            $converted=function_exists('iconv') ? @iconv('CP1256','UTF-8',$text) : false;
+            if ($converted===false || !str_contains(self::plain($converted),'كشفحساب') || !str_contains(self::plain($converted),'الرصيدالختامي')) {
                 throw new DomainException('Save the file as CSV UTF-8 and upload it again.');
             }
             $text=$converted;
