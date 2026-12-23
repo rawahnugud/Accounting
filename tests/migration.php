@@ -186,3 +186,31 @@ try {
     try { App\Accounting\LegacyStatementPdf::convert($sample); throw new RuntimeException('Expected rejection'); } catch (DomainException) {}
     pass('native PHP PDF import verifies bilingual text, exact balances, preview, repeat, reversal and malformed PDF rejection');
 } finally { unlink($sample); }
+
+// The old export continues without a heading and groups multiple movements under one receipt.
+$sample=tempnam(sys_get_temp_dir(),'legacy-multipage-');
+try {
+    file_put_contents($sample,base64_decode(file_get_contents(__DIR__.'/fixtures/legacy-multipage-demo.pdf.b64'),true));
+    $native=App\Accounting\LegacyPhpPdf::read($sample);
+    same(count($native),10); same($native[3][0],'190.00');
+    $csv=App\Accounting\LegacyStatementPdf::convert($sample);
+    $before=$count();
+    $result=$m->load([['multi.pdf',$csv]],false);
+    same($result['ok'],true); same($result['documents'],5); same($count(),$before);
+    $result=$m->load([['multi.pdf',$csv]],true);
+    same($result['ok'],true); same($result['documents'],5);
+    $id=(int)$db->query("SELECT id FROM parties WHERE name='DEMO-MULTI'")->fetchColumn();
+    same($balance("customer:$id"),19000);
+    same((int)$db->query("SELECT count(*) FROM documents d JOIN entries e ON e.document_id=d.id WHERE d.reference='Old #42' AND e.account='customer:$id'")->fetchColumn(),3);
+    $repeat=$m->load([['multi.pdf',$csv]],true);
+    same($repeat['ok'],true); same($repeat['documents'],0);
+    same($m->load([['another.csv',str_replace('Demo other row','Other description',$csv)]],true)['ok'],false);
+    same($balance("customer:$id"),19000);
+    $decoded=(new Smalot\PdfParser\Parser())->parseFile($sample)->getPages();
+    $cells=array_map(fn($p)=>$p->getDataTm(),$decoded);
+    try { App\Accounting\LegacyPhpPdf::rows([$cells[1]]); throw new RuntimeException('Expected missing-heading rejection'); } catch (DomainException) {}
+    try { App\Accounting\LegacyPhpPdf::rows([$cells[0]]); throw new RuntimeException('Expected missing-page rejection'); } catch (DomainException) {}
+    same($m->undo($result['batch']),5);
+    same($balance("customer:$id"),0);
+    pass('headerless continuation pages, repeated receipt numbers, identical rows and exact re-import/cancellation');
+} finally { unlink($sample); }
