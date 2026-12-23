@@ -76,6 +76,8 @@ final class Language extends AbstractExtension implements EventSubscriberInterfa
         }
         // Import check messages name a file, an account or an amount.
         foreach ([
+            '/^New account · (.+)$/u' => 'حساب جديد · $1',
+            '/^Already exists · (.+)$/u' => 'موجود مسبقاً · $1',
             '/^The lines add up to (.+) but the statement closes at (.+)\.$/u' => 'مجموع الأسطر $1 لكن الكشف يُغلق عند $2.',
             '/^The file shows a balance of (.+) but the lines add up to (.+)\.$/u' => 'يُظهر الملف رصيدًا قدره $1 لكن مجموع الأسطر $2.',
             '/^Type must be one of: (.+)\.$/u' => 'يجب أن يكون النوع أحد القيم: $1.',
