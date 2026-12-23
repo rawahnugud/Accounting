@@ -8,6 +8,7 @@ use App\Accounting\WorkspaceReadModel;
 use App\Accounting\Corrections;
 use App\Accounting\AccountStatement;
 use App\Language;
+use App\Security\ImportStage;
 use App\Accounting\Books;
 use App\Accounting\Migration;
 use App\Accounting\Reports;
@@ -445,7 +446,7 @@ final class OfficeController extends AbstractController
                 ['Content-Type'=>'text/csv; charset=utf-8','Content-Disposition'=>'attachment; filename="'.$sheet.($template?'-template':'').'.csv"']);
         }
         // A checked upload waits here until Import or Cancel, so the same bytes that were checked are the ones saved.
-        $dir=$this->getParameter('kernel.project_dir').'/storage/app/private/imports';
+        $stage=new ImportStage($this->getParameter('kernel.project_dir').'/storage/app/private/imports');
         $result=null; $token='';
         if ($r->isMethod('POST')) {
             $this->csrf($r);
@@ -459,32 +460,32 @@ final class OfficeController extends AbstractController
                     return $this->redirectToRoute('migration',['branch'=>$branch]);
                 }
                 if ($mode==='cancel') {
-                    if ($token!=='' && is_file("$dir/$token.json")) { unlink("$dir/$token.json"); }
+                    if ($token!=='') { $stage->consume($token,$branch,(int)$u['id'],static fn()=>['ok'=>true]); }
                     $this->addFlash('message','Import cancelled. Nothing was saved.');
                     return $this->redirectToRoute('migration',['branch'=>$branch]);
                 }
                 if ($mode==='check') {
-                    $files=[];
-                    foreach ($r->files->all('files') as $file) {
-                        if (!$file || !$file->isValid() || $file->getSize()>10000000) { throw new DomainException('Upload CSV files of up to 10 MB each.'); }
-                        $files[]=[$file->getClientOriginalName(),(string)file_get_contents($file->getPathname())];
+                    $files=[]; $total=0;
+                    $uploads=$r->files->all('files');
+                    if (count($uploads)>20) { throw new DomainException('Upload at most 20 CSV files and 20 MB total.'); }
+                    foreach ($uploads as $file) {
+                        if (!$file instanceof \Symfony\Component\HttpFoundation\File\UploadedFile || !$file->isValid() || $file->getSize()>10000000) { throw new DomainException('Upload CSV files of up to 10 MB each.'); }
+                        $total+=$file->getSize();
+                        if ($total>20000000) { throw new DomainException('Upload at most 20 CSV files and 20 MB total.'); }
+                        $content=file_get_contents($file->getPathname());
+                        if ($content===false) { throw new DomainException('The checked files could not be saved. Try again.'); }
+                        $files[]=[$file->getClientOriginalName(),$content];
                     }
                     if (!$files) { throw new DomainException('Choose one or more CSV files.'); }
                     $kind=(string)$r->request->get('kind','customer'); $what=(string)$r->request->get('what','history');
                     $result=$m->load($files,false,$kind,$what);
                     $token='';
                     if ($result['ok']) {
-                        $token=bin2hex(random_bytes(16));
-                        if (!is_dir($dir)) { mkdir($dir,0700,true); }
-                        file_put_contents("$dir/$token.json",json_encode(compact('files','branch','kind','what'),JSON_THROW_ON_ERROR));
+                        $token=$stage->save($files,$branch,(int)$u['id'],$kind,$what);
                     }
                 } elseif ($mode==='import') {
-                    $saved=json_decode(is_file("$dir/$token.json") ? (string)file_get_contents("$dir/$token.json") : '',true)
-                        ?: throw new DomainException('The checked files are no longer available. Upload them again.');
-                    if ((int)$saved['branch']!==$branch) { throw new HttpException(422,'Invalid upload.'); }
-                    $result=$m->load($saved['files'],true,$saved['kind'],$saved['what']);
+                    $result=$stage->consume($token,$branch,(int)$u['id'],static fn($saved)=>$m->load($saved['files'],true,$saved['kind'],$saved['what']));
                     if ($result['ok']) {
-                        unlink("$dir/$token.json");
                         $this->addFlash('message','Import saved.');
                         return $this->redirectToRoute('migration',['branch'=>$branch]);
                     }
@@ -515,20 +516,24 @@ final class OfficeController extends AbstractController
     /** Saves a waiting request as the staff member who entered it, and records the administrator who approved it. */
     private function approve(int $branch,int $id,int $admin): void
     {
-        $req=$this->rows("SELECT * FROM requests WHERE branch_id=? AND id=? AND state='pending'",[$branch,$id])[0] ?? throw $this->createNotFoundException();
-        $p=json_decode($req['payload'],true,512,JSON_THROW_ON_ERROR);
-        $by=(int)$req['requested_by'];
+        $this->db->exec('BEGIN IMMEDIATE');
         try {
+            $req=$this->rows("SELECT * FROM requests WHERE branch_id=? AND id=? AND state='pending'",[$branch,$id])[0] ?? throw $this->createNotFoundException();
+            $p=json_decode($req['payload'],true,512,JSON_THROW_ON_ERROR);
+            $by=(int)$req['requested_by'];
             if (isset($p['amend'])) {
-                $doc=(new Corrections($this->db,$branch,$by))->save((int)$p['amend'],$p,($p['mode'] ?? '')==='void');
+                $doc=(new Corrections($this->db,$branch,$by))->saveWithinTransaction((int)$p['amend'],$p,($p['mode'] ?? '')==='void');
             } else {
                 unset($p['mode'],$p['why']);
-                $doc=(new Books($this->db,$branch,$by))->transact($p)['id'];
+                $doc=(new Books($this->db,$branch,$by))->transactWithinTransaction($p)['id'];
             }
             $this->db->prepare("UPDATE requests SET state='posted',decision_by=?,document_id=? WHERE id=?")->execute([$admin,$doc,$id]);
             $this->db->prepare("INSERT INTO audit_events(user_id,action,detail) VALUES (?,'approve',?)")->execute([$admin,"Request $id · D-$doc"]);
+            $this->db->exec('COMMIT');
             $this->addFlash('message','Approved and saved.');
-        } catch (DomainException $e) {
+        } catch (\Throwable $e) {
+            $this->db->exec('ROLLBACK');
+            if (!$e instanceof DomainException) { throw $e; }
             $this->addFlash('error',$e->getMessage());
         }
     }
@@ -671,7 +676,7 @@ final class OfficeController extends AbstractController
         case 'user':
             $email=$this->field($f,'email');
             $password=$f['password'] ?? '';
-            if (!filter_var($email,FILTER_VALIDATE_EMAIL) || strlen($password)<12 || strlen($password)>72) { throw new DomainException('Check the email and enter a 12 to 72 byte password.'); }
+            if (!filter_var($email,FILTER_VALIDATE_EMAIL) || strlen($password)<12 || strlen($password)>72 || str_contains($password,"\0")) { throw new DomainException('Check the email and enter a 12 to 72 byte password.'); }
             $run('INSERT INTO users(name,email,password,created_at,updated_at) VALUES (?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)',
                 [$this->field($f,'name'),$email,password_hash($password,PASSWORD_BCRYPT)]);
             $f['user']=$this->db->lastInsertId();
@@ -704,7 +709,7 @@ final class OfficeController extends AbstractController
             break;
         case 'staff password':
             $password=$f['password'] ?? '';
-            if (strlen($password)<12 || strlen($password)>72) { throw new DomainException('Enter a 12 to 72 byte password.'); }
+            if (strlen($password)<12 || strlen($password)>72 || str_contains($password,"\0")) { throw new DomainException('Enter a 12 to 72 byte password.'); }
             $run('UPDATE users SET password=?,updated_at=CURRENT_TIMESTAMP WHERE id=?',[password_hash($password,PASSWORD_BCRYPT),(int)($f['user'] ?? 0)]);
             break;
         case 'leave':

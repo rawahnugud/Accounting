@@ -41,24 +41,54 @@ final class StaffTreasuryController extends AbstractController
                 return $this->redirectToRoute('forgot_password');
             }
             $email = trim((string)$request->request->get('email'));
-            $user = $this->db->prepare('SELECT email FROM users WHERE email = ?');
-            $user->execute([$email]);
-            $recent = $this->db->prepare("SELECT 1 FROM password_reset_tokens WHERE email = ? AND created_at > datetime('now','-2 minutes')");
-            $recent->execute([$email]);
-            // The link is built from the Host header, so only send it for this site's own host names; a forged host would leak the token.
-            $hosts = array_filter([parse_url((string)($_SERVER['APP_URL'] ?? ''), PHP_URL_HOST), 'accounts.midnighttravel.net', 'localhost', '127.0.0.1']);
-            if (in_array(strtolower($request->getHost()), $hosts, true) && $user->fetchColumn() && !$recent->fetchColumn()) {
-                $token = bin2hex(random_bytes(32));
-                $this->db->prepare("INSERT INTO password_reset_tokens(email, token, created_at) VALUES (?, ?, datetime('now'))
-                    ON CONFLICT(email) DO UPDATE SET token = excluded.token, created_at = excluded.created_at")->execute([$email, hash('sha256', $token)]);
-                $link = $this->generateUrl('reset_password', ['token' => $token], \Symfony\Component\Routing\Generator\UrlGeneratorInterface::ABSOLUTE_URL);
-                @mail($email, 'Reset your Midnight Travel accounting password',
-                    "Open this link within one hour to choose a new password:\n\n$link\n\nIf you did not ask for this, ignore this email.",
-                    'From: Midnight Travel Accounting <no-reply@'.$request->getHost().'>');
+            // Throttle both known and unknown addresses without disclosing account existence.
+            $allowed=$this->allowPasswordReset($request->getClientIp() ?? 'unknown');
+            $origin=$this->resetOrigin($request);
+            if ($allowed && $origin!==null && strlen($email)<=254 && filter_var($email,FILTER_VALIDATE_EMAIL)) {
+                $token=bin2hex(random_bytes(32));
+                // The cooldown and user lookup are part of the same atomic statement.
+                $save=$this->db->prepare("INSERT INTO password_reset_tokens(email,token,created_at)
+                    SELECT email,?,datetime('now') FROM users WHERE email=?
+                    ON CONFLICT(email) DO UPDATE SET token=excluded.token,created_at=excluded.created_at
+                    WHERE password_reset_tokens.created_at<=datetime('now','-2 minutes')");
+                $save->execute([hash('sha256',$token),$email]);
+                if ($save->rowCount()) {
+                    $path=$this->generateUrl('reset_password',['token'=>$token]);
+                    $link=$origin.$path;
+                    @mail($email,'Reset your Midnight Travel accounting password',
+                        "Open this link within one hour to choose a new password:\n\n$link\n\nIf you did not ask for this, ignore this email.",
+                        'From: Midnight Travel Accounting <no-reply@'.parse_url($origin,PHP_URL_HOST).'>');
+                }
             }
             $sent = true;
         }
         return $this->render('forgot_password.html.twig', ['sent' => $sent]);
+    }
+
+    /** SQLite atomically admits at most ten attempts per IP and five-minute window. */
+    private function allowPasswordReset(string $ip): bool
+    {
+        $window=intdiv(time(),300);
+        $this->db->prepare('DELETE FROM password_reset_attempts WHERE window_id<?')->execute([$window-1]);
+        $q=$this->db->prepare('INSERT INTO password_reset_attempts(ip_hash,window_id,attempts) VALUES (?,?,1)
+            ON CONFLICT(ip_hash,window_id) DO UPDATE SET attempts=attempts+1 WHERE attempts<10');
+        $q->execute([hash('sha256',$ip),$window]);
+        return $q->rowCount()===1;
+    }
+
+    /** Production reset URLs never inherit an untrusted request scheme, host or port. */
+    private function resetOrigin(Request $request): ?string
+    {
+        $host=strtolower($request->getHost());
+        if ($host==='accounts.midnighttravel.net') { return 'https://accounts.midnighttravel.net'; }
+        $configured=parse_url((string)($_SERVER['APP_URL'] ?? ''));
+        if (($configured['scheme'] ?? '')==='https' && strtolower($configured['host'] ?? '')===$host
+            && !isset($configured['user']) && !isset($configured['pass'])) {
+            return 'https://'.$host.(isset($configured['port'])?':'.$configured['port']:'');
+        }
+        if (PHP_SAPI==='cli-server' && in_array($_SERVER['APP_ENV'] ?? '',['local','test'],true)
+            && in_array($request->getClientIp(),['127.0.0.1','::1'],true) && in_array($host,['localhost','127.0.0.1'],true)) { return $request->getSchemeAndHttpHost(); }
+        return null;
     }
 
     public function resetPassword(string $token, Request $request,
@@ -67,18 +97,36 @@ final class StaffTreasuryController extends AbstractController
         $find = $this->db->prepare("SELECT email FROM password_reset_tokens WHERE token = ? AND created_at > datetime('now','-60 minutes')");
         $find->execute([hash('sha256', $token)]);
         $email = $find->fetchColumn();
+        $find->closeCursor();
         $error = $email ? null : 'This reset link is invalid or has expired. Ask for a new one.';
         if ($email && $request->isMethod('POST')) {
             $password = (string)$request->request->get('password');
             if (!$this->isCsrfTokenValid('staff', $request->request->get('_token'))) {
                 $error = 'This form expired. Check the details and submit again.';
-            } elseif (strlen($password) < 12 || strlen($password) > 72) {
+            } elseif (strlen($password) < 12 || strlen($password) > 72 || str_contains($password, "\0")) {
                 $error = 'Enter a 12 to 72 byte password.';
             } elseif ($password !== (string)$request->request->get('confirm')) {
                 $error = 'The two passwords do not match.';
             } else {
-                $this->db->prepare('UPDATE users SET password = ?, updated_at = CURRENT_TIMESTAMP WHERE email = ?')->execute([password_hash($password, PASSWORD_BCRYPT), $email]);
-                $this->db->prepare('DELETE FROM password_reset_tokens WHERE email = ?')->execute([$email]);
+                $hash=password_hash($password,PASSWORD_BCRYPT);
+                $this->db->exec('BEGIN IMMEDIATE');
+                try {
+                    // Recheck token inside the write lock: concurrent requests or a staff reset cannot reuse it.
+                    $find->execute([hash('sha256',$token)]);
+                    $current=$find->fetchColumn();
+                    $find->closeCursor();
+                    if (!$current || $current!==$email) {
+                        $this->db->exec('ROLLBACK');
+                        return $this->render('reset_password.html.twig',['error'=>'This reset link is invalid or has expired. Ask for a new one.','valid'=>false]);
+                    }
+                    $this->db->prepare('UPDATE users SET password=?,updated_at=CURRENT_TIMESTAMP WHERE email=?')->execute([$hash,$email]);
+                    $this->db->prepare('DELETE FROM password_reset_tokens WHERE email=?')->execute([$email]);
+                    $this->db->prepare("INSERT INTO audit_events(user_id,action,detail) SELECT id,'Password reset','Self-service password reset' FROM users WHERE email=?")->execute([$email]);
+                    $this->db->exec('COMMIT');
+                } catch (\Throwable $e) {
+                    $this->db->exec('ROLLBACK');
+                    throw $e;
+                }
                 // Lift the sign-in lockout for this email on this device, so the new password works straight away.
                 $request->attributes->set(SecurityRequestAttributes::LAST_USERNAME, $email);
                 $logins->reset($request);

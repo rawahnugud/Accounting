@@ -53,6 +53,11 @@ final class Corrections
         return $this->run($id,$f,$void,false)['id'];
     }
 
+    public function saveWithinTransaction(int $id,array $f,bool $void): int
+    {
+        return $this->run($id,$f,$void,false,false)['id'];
+    }
+
     /** Simulate the exact reversal-and-replacement in one rolled-back transaction.
      *  The existing ticket is reversed in the simulation, so it cannot match itself.
      *  A different active duplicate, linked payment, closed period or permission
@@ -63,11 +68,11 @@ final class Corrections
         return $this->run($id,$f,false,true);
     }
 
-    private function run(int $id,array $f,bool $void,bool $preview): array
+    private function run(int $id,array $f,bool $void,bool $preview,bool $ownsTransaction=true): array
     {
         $reason=trim($f['reason'] ?? '');
         if ($reason==='' || strlen($reason)>500) { throw new DomainException('Enter a correction reason (maximum 500 bytes).'); }
-        $this->db->exec('BEGIN IMMEDIATE');
+        if ($ownsTransaction) { $this->db->exec('BEGIN IMMEDIATE'); }
         try {
             $doc=$this->original($id);
             // A document in a closed period is reversed today, leaving the closed books unchanged.
@@ -97,10 +102,10 @@ final class Corrections
             }
             $this->db->prepare('INSERT INTO audit_events(user_id,action,detail) VALUES(?,?,?)')
                 ->execute([$this->actor,$void?'Delete document':'Amend document',$detail.' · '.$reason]);
-            $this->db->exec($preview?'ROLLBACK':'COMMIT');
+            if ($ownsTransaction) { $this->db->exec($preview?'ROLLBACK':'COMMIT'); }
             return ['id'=>$preview?null:$result,'lines'=>$replacementLines];
         } catch (\Throwable $e) {
-            $this->db->exec('ROLLBACK');
+            if ($ownsTransaction) { $this->db->exec('ROLLBACK'); }
             throw $e;
         }
     }

@@ -160,7 +160,7 @@ final class Migration
         fputcsv($out,$header,',','"','');
         foreach ($rows as $row) {
             // A cell starting with = + @ or a non-numeric - would run as a formula in Excel.
-            fputcsv($out,array_map(fn($h)=>preg_match('/^[=+@\t\r]|^-(?![\d.])/',$v=(string)($row[$h] ?? ''))?"'".$v:$v,$header),',','"','');
+            fputcsv($out,array_map(fn($h)=>(preg_match('/^[\s]*[=+@-]|^[\t\r\n]/',$v=(string)($row[$h] ?? '')) && !preg_match('/^-\d+(?:\.\d+)?$/D',$v))?"'".$v:$v,$header),',','"','');
         }
         rewind($out);
         return "\u{FEFF}".stream_get_contents($out);

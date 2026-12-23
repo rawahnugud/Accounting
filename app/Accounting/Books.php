@@ -117,19 +117,25 @@ final class Books
     {
         $this->db->exec('BEGIN IMMEDIATE');
         try {
-            $result=$this->build($f,$preview,$guard);
-            // A booking with several passengers saves one sale per passenger, all under the first one's reference, so each ticket can be refunded on its own.
-            foreach ($this->morePassengers($f) as $more) {
-                $next=$this->build($more,$preview,$guard);
-                $result['lines']=[...$result['lines'],...$next['lines']];
-                $result['ids'][]=$next['id'];
-            }
+            $result=$this->transactWithinTransaction($f,$preview,$guard);
             $this->db->exec($preview ? 'ROLLBACK' : 'COMMIT');
             return $result;
         } catch (\Throwable $e) {
             $this->db->exec('ROLLBACK');
             throw $e;
         }
+    }
+    /** Caller owns the write transaction, including approval state and audit. */
+    public function transactWithinTransaction(array $f,bool $preview=false,bool $guard=false): array
+    {
+        $result=$this->build($f,$preview,$guard);
+        // A booking with several passengers saves one sale per passenger, all under the first one's reference, so each ticket can be refunded on its own.
+        foreach ($this->morePassengers($f) as $more) {
+            $next=$this->build($more,$preview,$guard);
+            $result['lines']=[...$result['lines'],...$next['lines']];
+            $result['ids'][]=$next['id'];
+        }
+        return $result;
     }
     /** The sale form's extra passenger rows (passenger2, ticket2, amount2, cost2, ...) as one sale form each; a blank price or cost repeats the first passenger's. */
     private function morePassengers(array $f): array
@@ -626,6 +632,10 @@ final class Books
         }
         if (!$lines || array_sum(array_column($lines,'base'))!==0) { throw new DomainException('Unbalanced document.'); }
         if ($preview) { return ['id'=>null,'lines'=>$lines]; }
+        if ($guard) {
+            $limit=(int)($this->rows('SELECT l.limit_minor FROM approval_limits l JOIN branches b ON b.company_id=l.company_id WHERE b.id=?',[$this->branch])[0]['limit_minor'] ?? 0);
+            if ($limit && max(array_map(fn($l)=>abs((int)$l['base']),$lines))>$limit) { throw new DomainException('This is now above the approval limit. Save it again to send it for approval.'); }
+        }
         if ($guard && $this->overdraws($lines,$day)) { throw new DomainException('This now leaves the bank or safe below zero. Save it again to send it for approval.'); }
         $this->db->prepare('INSERT INTO documents(branch_id,user_id,kind,day,due,reference,details,related_id,reversal_of,request_key,fingerprint) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
             ->execute([$this->branch,$this->actor,$kind,$day,$due,$ref,json_encode($meta,JSON_THROW_ON_ERROR),$related?:null,$kind==='reverse'?$related:null,$key,$fingerprint]);
