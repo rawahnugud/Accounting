@@ -10,6 +10,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.1'
@@ -17,6 +19,8 @@ jobs:
           tools: composer:v2
           coverage: none
       - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Targeted Git history scan
+        run: python3 tests/security_history.py
       - name: PHP syntax
         run: |
           find app bootstrap public tests scripts -name '*.php' -print0 | xargs -0 -n1 php -l
@@ -29,5 +33,8 @@ jobs:
           python3 tests/staff_http.py
           python3 tests/classification_http.py
           python3 tests/upgrade.py
+      - name: Dependency advisory review
+        run: composer audit --locked --no-dev
+        continue-on-error: true
       - name: SQLite performance regression
         run: python3 tests/read_performance.py

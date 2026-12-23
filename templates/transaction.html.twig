@@ -191,8 +191,8 @@ document.querySelectorAll('.task-form select[name=customer],.task-form select[na
     {% if saleEntry %}
     // The supplier's quote currency is the sensible default on a NEW blank sale.
     // Staff can explicitly quote SDG (or any currency); never swap the unit underneath a typed number.
-    if({{ (f.currency is defined)|json_encode|raw }})el.currency.dataset.explicit='1';
-    if({{ (f.cost_currency is defined)|json_encode|raw }})el.cost_currency.dataset.explicit='1';
+    if({{ (f.currency is defined)|json_encode(15)|raw }})el.currency.dataset.explicit='1';
+    if({{ (f.cost_currency is defined)|json_encode(15)|raw }})el.cost_currency.dataset.explicit='1';
     el.currency.addEventListener('change',()=>el.currency.dataset.explicit='1');
     el.cost_currency.addEventListener('change',()=>el.cost_currency.dataset.explicit='1');
     const syncQuote=()=>{
@@ -247,7 +247,7 @@ document.querySelectorAll('.task-form select[name=customer],.task-form select[na
         refresh();
     }); }
     // Live summary beside the form: amount, supplier cost and, in one currency, the gross profit.
-    const prec={{ prec|json_encode|raw }};
+    const prec={{ prec|json_encode(15)|raw }};
     // Same clean-up as Amounts::clean on save: Arabic digits and separators, commas and spaces.
     const number=v=>{ v=(v||'').trim().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g,'.').replace(/[٬,\s]/g,''); return /^\d+(\.\d+)?$/.test(v) ? Number(v) : null; };
     const money=(v,c)=>v.toLocaleString('en-US',{minimumFractionDigits:prec[c] ?? 2,maximumFractionDigits:prec[c] ?? 2})+(c ? ' '+c : '');
@@ -282,11 +282,11 @@ document.querySelectorAll('.task-form select[name=customer],.task-form select[na
         sum('cost',cost===null ? '—' : '− '+money(cost,costCurrency));
         if (amount===null) { sum('profit','—'); }
         else if (cost===null || costCurrency===currency) { const profit=({{ kind=='refund' ? -1 : 1 }})*(amount-(cost || 0)); sum('profit',money(profit,currency),profit<0); }
-        else { sum('profit',{{ 'Converted when saved'|ui|json_encode|raw }}); }
+        else { sum('profit',{{ 'Converted when saved'|ui|json_encode(15)|raw }}); }
         const fx=form.querySelector('[data-fx-review]');
         if(fx){
             const relevant=[currency,currencyOf('customer'),cost!==null ? costCurrency : '',cost!==null ? currencyOf('supplier') : ''].filter(Boolean);
-            const review=new Set(relevant).size>1 || relevant.some(c=>c!=={{ info.base|json_encode|raw }});
+            const review=new Set(relevant).size>1 || relevant.some(c=>c!=={{ info.base|json_encode(15)|raw }});
             const direct=form.querySelector('button[value=save]');
             fx.hidden=!review;
             direct.hidden=review; direct.disabled=review;
@@ -296,7 +296,7 @@ document.querySelectorAll('.task-form select[name=customer],.task-form select[na
         if(totals)totals.hidden=![...totals.children].some(row=>!row.hidden);
     }
     // The chosen service decides which booking details show; hidden ones are disabled so they are not saved.
-    {% if travel %}const groups={{ serviceGroups|json_encode|raw }};
+    {% if travel %}const groups={{ serviceGroups|json_encode(15)|raw }};
     function showService() {
         const svc=el.service.value, group=groups.includes(svc) ? svc : (svc ? 'Other' : 'Ticket');
         form.querySelectorAll('[data-services]').forEach(function(label) { label.hidden=!label.dataset.services.split(' ').includes(group); label.querySelector('input').disabled=label.hidden; });

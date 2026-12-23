@@ -50,7 +50,7 @@
 <script>
 (()=>{
  const input=document.getElementById('account-directory-search'),currency=document.getElementById('account-directory-currency'),tabs=[...document.querySelectorAll('[data-directory-kind]')],rows=[...document.querySelectorAll('[data-directory-row]')];
- let kind={{ filterKind|json_encode|raw }};
+ let kind={{ filterKind|json_encode(15)|raw }};
  // Account name, contact and imported reference are searchable without loading a new page.
  const normalize=s=>s.normalize('NFKC').toLocaleLowerCase().trim();
  const sync=()=>{

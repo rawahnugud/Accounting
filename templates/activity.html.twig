@@ -18,7 +18,7 @@
 <script>(()=>{
 // Times are stored in UTC: show them in this computer's time, under a heading for each day.
 const locale=document.documentElement.lang==='ar'?'ar-u-nu-latn':'en-GB', day=d=>d.toLocaleDateString(locale,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-const today=day(new Date()), yesterday=day(new Date(Date.now()-864e5)), names={[today]:{{ 'Today'|ui|json_encode|raw }},[yesterday]:{{ 'Yesterday'|ui|json_encode|raw }}};
+const today=day(new Date()), yesterday=day(new Date(Date.now()-864e5)), names={[today]:{{ 'Today'|ui|json_encode(15)|raw }},[yesterday]:{{ 'Yesterday'|ui|json_encode(15)|raw }}};
 let last='';
 document.querySelectorAll('table.activity time[data-utc]').forEach(t=>{const when=new Date(t.getAttribute('datetime')); if(isNaN(when))return;
   t.textContent=when.toLocaleTimeString(locale,{hour:'numeric',minute:'2-digit'}); const key=day(when), row=t.closest('tr');

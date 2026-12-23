@@ -20,6 +20,11 @@ final class SecurityHeaders implements EventSubscriberInterface
         $headers = $event->getResponse()->headers;
         $headers->set('X-Frame-Options', 'SAMEORIGIN');
         $headers->set('X-Content-Type-Options', 'nosniff');
-        $headers->set('Referrer-Policy', 'same-origin');
+        $headers->set('Referrer-Policy', str_starts_with($event->getRequest()->getPathInfo(),'/reset-password/') ? 'no-referrer' : 'same-origin');
+        // Dynamic accounting pages, statements, exports and credentials must never be cached.
+        $headers->set('Cache-Control','private, no-store, max-age=0');
+        $headers->set('Pragma','no-cache');
+        $headers->set('Content-Security-Policy',"frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'");
+        if ($event->getRequest()->isSecure()) { $headers->set('Strict-Transport-Security','max-age=31536000'); }
     }
 }

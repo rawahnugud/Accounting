@@ -35,6 +35,7 @@ $cli->register('migrate')->setDescription('Apply pending Accounting schema migra
             '2026_12_23_000016_profit_sharing' => '016_profit_sharing.sql',
             '2026_12_23_000017_settled_profit_sharing' => '017_settled_profit_sharing.sql',
             '2026_12_23_000018_read_performance' => '018_read_performance.sql',
+            '2026_12_23_000019_reset_revocation' => '019_reset_revocation.sql',
         ];
         $db->exec('BEGIN IMMEDIATE');
         try {
@@ -78,7 +79,7 @@ $cli->register('staff:assign')->setDescription('Assign a staff member to a branc
         if (!$id) {
             $name = trim((string)$io->ask('Staff name'));
             $password = (string)$io->askHidden('Password (12 to 72 bytes)');
-            if ($name === '' || strlen($password) < 12 || strlen($password) > 72) {
+            if ($name === '' || strlen($password) < 12 || strlen($password) > 72 || str_contains($password,"\0")) {
                 throw new InvalidArgumentException('A name and a password of 12 to 72 bytes are required.');
             }
             $hash = password_hash($password, PASSWORD_BCRYPT);
@@ -108,7 +109,7 @@ $cli->register('staff:promote')->setDescription('Promote an existing user from t
     ->setCode(function ($input, $output): int {
         $keepPassword = $input->getOption('keep-password');
         $password = $keepPassword ? null : stream_get_contents(STDIN);
-        if (!$keepPassword && (strlen($password) < 12 || strlen($password) > 72 || str_contains($password, "\n"))) {
+        if (!$keepPassword && (strlen($password) < 12 || strlen($password) > 72 || str_contains($password, "\n") || str_contains($password, "\0"))) {
             throw new InvalidArgumentException('Supply a 12 to 72 byte password using the promotion script.');
         }
         $db = Database::open();

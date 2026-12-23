@@ -5,6 +5,11 @@
 
     RewriteEngine On
 
+    # Fail closed if a private deployment file is accidentally copied into public/.
+    RewriteRule "(^|/)(\.(?!well-known(?:/|$))[^/]+)(/|$)" - [F,L,NC]
+    RewriteRule "\.(sqlite3?|db)(-(wal|shm|journal))?$|\.(bak|sql|env|pem|key|log|enc)$" - [F,L,NC]
+    RewriteRule "(^|/)(composer\.(json|lock)|auth\.json)$" - [F,L,NC]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

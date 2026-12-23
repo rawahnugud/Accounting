@@ -1,4 +1,12 @@
 .env
+.env.*
+!.env.example
+auth.json
+*.pem
+*.key
+*.sqlite3*
+*.sql.gz
+*.sqlite.gz.enc
 *.sqlite*
 /vendor/
 /bootstrap/cache/*.php

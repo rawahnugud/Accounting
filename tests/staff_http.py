@@ -479,13 +479,19 @@ with tempfile.TemporaryDirectory() as temp:
         assert 'type="password"' in login and "'Show'" in login
         for _ in range(7): locked=call("/login",{"email":"viewer@example.test","password":"wrong-password-1","_token":field(login,"_token")})
         assert "Too many sign-in attempts" in locked
-        reset=call("/reset-password/"+raw)
+        with client.open(origin+"/reset-password/"+raw) as response:
+            assert "no-store" in response.headers["Cache-Control"]
+            assert response.headers["Referrer-Policy"] == "no-referrer"
+            assert "frame-ancestors" in response.headers["Content-Security-Policy"]
+            reset=response.read().decode()
         assert "do not match" in call("/reset-password/"+raw,dict(_token=field(reset,"_token"),password="new-password-123",confirm="other-password-1"))
         assert "Password changed" in call("/reset-password/"+raw,dict(_token=field(reset,"_token"),password="new-password-123",confirm="new-password-123"))
         assert "invalid or has expired" in call("/reset-password/"+raw)
         login=call("/login")
         assert "Recent sales" in call("/login",{"email":"viewer@example.test","password":"new-password-123","_token":field(login,"_token")})
         client=signed_in
+        with client.open(origin+"/ledger") as response:
+            assert "no-store" in response.headers["Cache-Control"]
         assert "doc-back" not in call("/d/1?back=//evil.example") and "doc-back back-link" in call("/d/1?back=/dashboard")
         assert "Delete this entry?" in call("/d/1") and 'aria-label="Edit D-' in call("/ledger")
         assert "Accounting details" in call("/d/1") and "Net debit" not in call("/d/1") and "Journal entries" not in call("/d/1")

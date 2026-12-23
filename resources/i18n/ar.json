@@ -1,4 +1,7 @@
 {
+    "This is now above the approval limit. Save it again to send it for approval.": "تتجاوز العملية الآن حد الموافقة. احفظها مرة أخرى لإرسالها للموافقة.",
+  "Upload at most 20 CSV files and 20 MB total.": "ارفع 20 ملف CSV كحد أقصى وبحجم إجمالي لا يتجاوز 20 ميغابايت.",
+  "The checked files could not be saved. Try again.": "تعذر حفظ الملفات التي تم التحقق منها. حاول مرة أخرى.",
   "Financial workspace": "مساحة العمل المالية",
   "Daily operations and accounts in one place.": "العمليات اليومية والحسابات في مكان واحد.",
   "Cash available": "النقدية المتاحة",

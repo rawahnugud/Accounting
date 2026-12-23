@@ -7,6 +7,9 @@ umask 077
 prefix=${1:-daily}
 backup_dir=${ACCOUNTING_BACKUPS:-"$HOME/accounting-backups"}
 mkdir -p "$backup_dir"
+backup_dir=$(cd "$backup_dir" && pwd -P)
+public_dir=$(cd public && pwd -P)
+case "$backup_dir/" in "$public_dir/"*) echo 'Backups must stay outside public/.' >&2; exit 1;; esac
 backup=$(mktemp "$backup_dir/$prefix-$(date -u +%Y%m%d-%H%M%S)-XXXXXXXX.sqlite")
 php -r '
 require "bootstrap/runtime.php";
