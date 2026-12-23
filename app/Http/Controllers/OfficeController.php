@@ -1243,6 +1243,7 @@ final class OfficeController extends AbstractController
             return $this->render('statements.html.twig',compact('cards','report','profile','info','from','to','names','netProfit','currencies','allCurrencies','sections','shown','filter','focus')+['branch'=>$link]);
         }
         $where=['branch_id=?']; $args=[$branch];
+        if ($section==='dashboard') { $where[]='day<=?'; $args[]=$asOf; }
         foreach (['from'=>'day>=?','to'=>'day<=?','account'=>'account=?','user'=>'user_id=?','doc'=>"number='D-'||?",'number'=>'number=?'] as $key=>$clause) {
             if (($value=$query->get($key,''))!=='') { $where[]=$clause; $args[]=$value; }
         }
@@ -1336,8 +1337,30 @@ final class OfficeController extends AbstractController
             return new Response(stream_get_contents($file),200,['Content-Type'=>'text/csv; charset=utf-8','Content-Disposition'=>'attachment; filename="ledger.csv"']);
         }
         $metrics=array_fill_keys(['Cash','Receivables','Supplier payables','Other obligations','Sales','Supplier costs','Gross profit','Net profit','Cash after obligations'],0);
+        $board=$section==='dashboard';
+        $missingRates=[]; $balanceGroups=[];
+        $bookView=static fn(int $base):int=>$view===$info['base'] ? $base : $books->fromBase($base,$view,$asOf);
+        $balanceView=static function(string $currency,int $native) use ($books,$view,$asOf,&$missingRates):?int {
+            try { return $books->currentEquivalent($native,$currency,$view,$asOf); }
+            catch (DomainException) { $missingRates[$currency]=true; return null; }
+        };
+        $addBalance=static function(string $label,string $currency,int $native) use (&$balanceGroups):void {
+            $balanceGroups[$label][$currency]=($balanceGroups[$label][$currency] ?? 0)+$native;
+        };
         foreach ($totals as &$t) {
-            $code=explode(':',$t['account'])[0]; $v=$inView($t['currency'],(int)$t['native'],(int)$t['base']);
+            $code=explode(':',$t['account'])[0]; $n=(int)$t['native']; $c=$t['currency'];
+            $isBalance=in_array($code,['cash','customer','supplier','creditor','employee'],true);
+            $equivalent=$board ? ($isBalance?$balanceView($c,$n):($code==='equity'?0:$bookView((int)$t['base']))) : $inView($c,$n,(int)$t['base']);
+            $v=$equivalent ?? 0;
+            if ($board) {
+                match($code) {
+                    'cash'=>$addBalance('Cash',$c,$n),
+                    'customer'=>[$addBalance('Receivables',$c,max(0,$n)),$addBalance('Other obligations',$c,max(0,-$n))],
+                    'supplier'=>$addBalance('Supplier payables',$c,max(0,-$n)),
+                    'creditor','employee'=>$addBalance('Other obligations',$c,max(0,-$n)),
+                    default=>null
+                };
+            }
             switch ($code) {
             case 'cash': $metrics['Cash']+=$v; break;
             case 'customer':
@@ -1350,25 +1373,33 @@ final class OfficeController extends AbstractController
             }
             if (in_array($code,['sales','service_cost','commission','salary_expense','expense','depreciation_expense','fx'],true)) { $metrics['Net profit']-=$v; }
             $t['amount']=Amounts::display($t['native'],$prec[$t['currency']]);
-            $t['report']=Amounts::display($v,$prec[$view]);
+            $t['report']=$equivalent===null?'—':Amounts::display($v,$prec[$view]);
         } unset($t);
+        if ($board) {
+            // Round each native-currency subtotal once, not each individual transaction or account.
+            foreach ($balanceGroups as $label=>$group) {
+                $metrics[$label]=array_sum(array_map(fn($currency,$native)=>$balanceView($currency,$native) ?? 0,array_keys($group),$group));
+            }
+        }
         $metrics['Gross profit']=$metrics['Sales']-$metrics['Supplier costs'];
         $metrics['Cash after obligations']=$metrics['Cash']-$metrics['Supplier payables']-$metrics['Other obligations'];
-        $dual=[]; $banks=[]; $pulse=[]; $rateContext=null;
+        $dual=[]; $banks=[]; $pulse=[]; $rateContext=[]; $bookCash=null;
         if ($section==='dashboard') {
-            if ($view!==$info['base']) {
-                // Same selection order as Books::rate(), including its later-dated fallback.
-                $rateContext=$this->rows('SELECT r.rate,r.effective FROM rates r JOIN branches b ON b.id=r.branch_id JOIN branches me ON me.id=? AND me.company_id=b.company_id WHERE r.currency=? ORDER BY r.effective>?, r.branch_id<>me.id, CASE WHEN r.effective<=? THEN r.effective END DESC, r.effective LIMIT 1',[$branch,$view,$asOf,$asOf])[0] ?? null;
+            $bookCash=Amounts::display(array_sum(array_column(array_filter($totals,fn($r)=>str_starts_with($r['account'],'cash:')),'base')),$prec[$info['base']]);
+            // Show the exact saved units per base currency, including the actual effective date.
+            foreach (array_unique([$view,...array_column($totals,'currency')]) as $currency) {
+                if ($currency===$info['base']) { continue; }
+                try { $rateContext[$currency]=$books->displayRate($currency,$asOf); } catch (DomainException) { /* Native amounts remain visible. */ }
             }
             $month=$this->rows("SELECT account,currency,SUM(native_minor) AS native,SUM(base_minor) AS base FROM ledger WHERE branch_id=? AND day BETWEEN ? AND ?
                 AND account IN ('sales','service_cost','commission') GROUP BY account,currency",[$branch,date('Y-m-01'),date('Y-m-d')]);
-            foreach ($month as &$m) { $m['base']=$inView($m['currency'],(int)$m['native'],(int)$m['base']); } unset($m);
+            foreach ($month as &$m) { $m['base']=$bookView((int)$m['base']); } unset($m);
             $metrics['Sales this month']=-array_sum(array_column(array_filter($month,fn($r)=>$r['account']==='sales'),'base'));
             $metrics['Gross profit this month']=$metrics['Sales this month']-array_sum(array_column(array_filter($month,fn($r)=>$r['account']!=='sales'),'base'));
             // Dashboard cards: change against the same days of last month, sales count and margin.
             $lastStart=date('Y-m-01',strtotime('first day of last month'));
             $lastEnd=min(date('Y-m-t',strtotime($lastStart)),substr($lastStart,0,8).date('d'));
-            $prior=-array_sum(array_map(fn($r)=>$inView($r['currency'],(int)$r['native'],(int)$r['base']),$this->rows("SELECT currency,SUM(native_minor) AS native,SUM(base_minor) AS base
+            $prior=-array_sum(array_map(fn($r)=>$bookView((int)$r['base']),$this->rows("SELECT currency,SUM(native_minor) AS native,SUM(base_minor) AS base
                 FROM ledger WHERE branch_id=? AND day BETWEEN ? AND ? AND account='sales' GROUP BY currency",[$branch,$lastStart,$lastEnd])));
             $pulse=['change'=>$prior>0 ? (int)round(($metrics['Sales this month']-$prior)*100/$prior) : null,
                 'margin'=>$metrics['Sales this month']>0 ? round($metrics['Gross profit this month']*100/$metrics['Sales this month'],1) : null,
@@ -1397,7 +1428,9 @@ final class OfficeController extends AbstractController
                 $banks[]=$a+['balance'=>$t['amount'] ?? Amounts::display(0,$prec[$a['currency']]),'report'=>$t['report'] ?? Amounts::display(0,$prec[$view])];
             }
         }
-        foreach ($metrics as &$v) { $v=Amounts::display($v,$prec[$view]); } unset($v);
+        foreach ($metrics as $label=>&$v) {
+            $v=$board && $missingRates && in_array($label,['Cash','Receivables','Supplier payables','Other obligations','Cash after obligations'],true)?'—':Amounts::display($v,$prec[$view]);
+        } unset($v);
         $doc=$query->getInt('doc') ? ($this->rows('SELECT d.*,EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id) AS voided,u.name AS staff,n.label,cp.address,cp.contact,cp.registration FROM documents d JOIN users u ON u.id=d.user_id LEFT JOIN document_numbers n ON n.document_id=d.id JOIN branches b ON b.id=d.branch_id LEFT JOIN company_profiles cp ON cp.company_id=b.company_id WHERE d.branch_id=? AND d.id=?',[$branch,$query->getInt('doc')])[0] ?? null) : null;
         // Open items are costly to work out, so only the dashboard and operation forms read them.
         $board=$section==='dashboard';
@@ -1437,7 +1470,7 @@ final class OfficeController extends AbstractController
             for ($i=5;$i>=0;$i--) { $trend[date('Y-m',strtotime("first day of -$i month"))]=['sales'=>0,'profit'=>0]; }
             foreach ($this->rows("SELECT substr(day,1,7) AS m,account,currency,SUM(native_minor) AS native,SUM(base_minor) AS base FROM ledger
                 WHERE branch_id=? AND day BETWEEN ? AND ? AND account IN ('sales','service_cost','commission') GROUP BY 1,2,3",[$branch,array_key_first($trend).'-01',date('Y-m-d')]) as $r) {
-                $v=$inView($r['currency'],(int)$r['native'],(int)$r['base']);
+                $v=$bookView((int)$r['base']);
                 if ($r['account']==='sales') { $trend[$r['m']]['sales']-=$v; }
                 $trend[$r['m']]['profit']-=$v;
             }
@@ -1453,12 +1486,12 @@ final class OfficeController extends AbstractController
             // Who owes the most and whom we owe the most, with the oldest unpaid due date.
             $partyNames=[]; foreach ($parties as $p) { $partyNames[$p['kind'].':'.$p['id']]=$p['name']; }
             $oldest=[]; foreach ($aging as $o) { $oldest[$o['account']] ??= $o['due']; }
-            $rate=[]; $owe=['customer'=>[],'supplier'=>[]];
+            $owe=['customer'=>[],'supplier'=>[]];
             foreach ($totals as $t) {
                 $code=explode(':',$t['account'])[0];
                 if (!isset($owe[$code]) || !(int)$t['native']) { continue; }
-                $v=$inView($t['currency'],(int)$t['native'],(int)$t['base']);
-                $rate[$t['account'].'|'.$t['currency']]=$v/(int)$t['native'];
+                $v=$balanceView($t['currency'],(int)$t['native']);
+                if ($v===null) { continue; }
                 $v=$code==='supplier' ? -$v : $v;
                 if ($v<=0) { continue; }
                 $due=$oldest[$t['account']] ?? null;
@@ -1471,7 +1504,7 @@ final class OfficeController extends AbstractController
             foreach (['Not yet due','1–30 days','31–60 days','61–90 days','Over 90 days'] as $label) { $buckets[$label]=['v'=>0]; }
             foreach ((new Reports($this->db))->aging($branch,date('Y-m-d')) as $row) {
                 if (!str_starts_with($row['account'],'customer:') || $row['total']<=0) { continue; }
-                foreach (array_keys($buckets) as $k=>$label) { $buckets[$label]['v']+=(int)round($row['buckets'][$k]*($rate[$row['account'].'|'.$row['currency']] ?? 0)); }
+                foreach (array_keys($buckets) as $k=>$label) { $buckets[$label]['v']+=$balanceView($row['currency'],(int)$row['buckets'][$k]) ?? 0; }
             }
             $sum=max(1,array_sum(array_column($buckets,'v')));
             foreach ($buckets as &$b) { $b+=['share'=>round($b['v']*100/$sum,1),'amount'=>Amounts::display($b['v'],$prec[$view])]; } unset($b);
@@ -1497,12 +1530,12 @@ final class OfficeController extends AbstractController
             WHERE d.id IN (SELECT s.id FROM documents s WHERE s.branch_id=? AND s.kind IN ('sale','reissue','refund')
             AND s.reversal_of IS NULL AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=s.id) ORDER BY s.id DESC LIMIT 8)
             GROUP BY d.id ORDER BY d.id DESC",[$branch]) : [];
-        // Revenue and cost convert per booked currency, so a sale already in the total currency keeps its booked amount.
+        // Historical profit uses the posted reporting value in every display currency.
         $saleIds=array_map('intval',array_column($recentSales,'id'));
         $saleValue=[];
         foreach ($saleIds ? $this->rows("SELECT document_id,account,currency,SUM(native_minor) AS native,SUM(base_minor) AS base FROM entries
             WHERE document_id IN (".implode(',',$saleIds).") AND account IN ('sales','service_cost','commission') GROUP BY 1,2,3") : [] as $e) {
-            $saleValue[$e['document_id']][$e['account']]=($saleValue[$e['document_id']][$e['account']] ?? 0)+$inView($e['currency'],(int)$e['native'],(int)$e['base']);
+            $saleValue[$e['document_id']][$e['account']]=($saleValue[$e['document_id']][$e['account']] ?? 0)+$bookView((int)$e['base']);
         }
         foreach ($recentSales as &$sale) {
             $revenue=-($saleValue[$sale['id']]['sales'] ?? 0); $cost=($saleValue[$sale['id']]['service_cost'] ?? 0)+($saleValue[$sale['id']]['commission'] ?? 0);
@@ -1618,7 +1651,7 @@ final class OfficeController extends AbstractController
             $preview[$i]['base']=Amounts::display($e['base'],$prec[$info['base']]);
         }
         return $this->render('office.html.twig',['branch'=>$link]+compact('history','historyViews','sale','payment','section','info','metrics','dual','banks','parties','cash','fixedAssets','names','doc','lines','totals','prec','preview','previewImpact','f','aging','schedule','services','pending','back','duplicate')+['profile'=>$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [],
-            'rateContext'=>$rateContext,'recentFilter'=>$recentFilter,'recentSales'=>$recentSales,'recentTransactions'=>$recentTransactions,'pulse'=>$pulse,'trend'=>$trend,'owe'=>$owe,'buckets'=>$buckets,'adminTypes'=>Books::ADMIN_TYPES,'truncated'=>$truncated,'page'=>$page,'paging'=>$paging,'expenseCategories'=>Books::EXPENSE_CATEGORIES,
+            'rateContext'=>$rateContext,'bookCash'=>$bookCash,'missingRates'=>array_keys($missingRates),'recentFilter'=>$recentFilter,'recentSales'=>$recentSales,'recentTransactions'=>$recentTransactions,'pulse'=>$pulse,'trend'=>$trend,'owe'=>$owe,'buckets'=>$buckets,'adminTypes'=>Books::ADMIN_TYPES,'truncated'=>$truncated,'page'=>$page,'paging'=>$paging,'expenseCategories'=>Books::EXPENSE_CATEGORIES,
             // Reissues and refunds pick from ticket sales, tagged with their customer so the list narrows to the chosen one.
             'recentDocs'=>$section==='post' ? $this->rows('SELECT id,reference,day,json_extract(details,\'$.passenger\') AS passenger,json_extract(details,\'$.ticket\') AS ticket,(SELECT substr(e.account,10) FROM entries e WHERE e.document_id=d.id AND e.account LIKE \'customer:%\' LIMIT 1) AS customer
                 FROM documents d WHERE branch_id=? AND reversal_of IS NULL AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id)'

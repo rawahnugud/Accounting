@@ -40,17 +40,19 @@ final class Books
     }
     private array $overrides=[];
     private array $viewRates=[];
-    private function rate(string $currency,string $day): array
+    private function rate(string $currency,string $day,bool $forView=false): array
     {
         $row=$this->one('SELECT c.reporting_currency AS base, n.decimals AS places, r.decimals AS base_places
             FROM branches b JOIN companies c ON c.id=b.company_id JOIN currencies r ON r.code=c.reporting_currency
             JOIN currencies n ON n.code=? WHERE b.id=?',[$currency,$this->branch]);
         // Latest rate on or before the day, preferring this branch over the company's other branches; otherwise the first later rate.
-        $rate=$currency===$row['base'] ? '1' : ($this->overrides[$currency] ?? $this->rows('SELECT r.rate FROM rates r JOIN branches b ON b.id=r.branch_id
+        if ($currency===$row['base']) { return $row+['rate'=>'1','effective'=>null]; }
+        if (!$forView && isset($this->overrides[$currency])) { return $row+['rate'=>$this->overrides[$currency],'effective'=>null]; }
+        $rate=$this->rows('SELECT r.rate,r.effective FROM rates r JOIN branches b ON b.id=r.branch_id
             JOIN branches me ON me.id=? AND me.company_id=b.company_id WHERE r.currency=?
             ORDER BY r.effective>?, r.branch_id<>me.id, CASE WHEN r.effective<=? THEN r.effective END DESC, r.effective LIMIT 1',
-            [$this->branch,$currency,$day,$day])[0]['rate'] ?? throw new DomainException("No exchange rate for $currency yet. An administrator can add one in the control panel under Set exchange rate."));
-        return $row+['rate'=>$rate];
+            [$this->branch,$currency,$day,$day])[0] ?? throw new DomainException("No exchange rate for $currency yet. An administrator can add one in the control panel under Set exchange rate.");
+        return $row+$rate;
     }
     private function convert(int $amount,array $rate,bool $toBase): int
     {
@@ -62,9 +64,30 @@ final class Books
     /** A reporting-currency amount shown in another currency at the rate on the day. Read only; nothing is posted. */
     public function fromBase(int $base,string $currency,string $day): int
     {
-        // Screens convert every line at one day's rate, so look each rate up once per request.
-        return $this->convert($base,$this->viewRates[$currency.'|'.$day] ??= $this->rate($currency,$day),false);
+        if (!$base) { return 0; }
+        return ($base<0?-1:1)*$this->convert(abs($base),$this->displayRate($currency,$day),false);
     }
+
+    /** Saved rate used for display, not a transaction-level override. */
+    public function displayRate(string $currency,string $day): array
+    {
+        return $this->viewRates[$currency.'|'.$day] ??= $this->rate($currency,$day,true);
+    }
+
+    /** Current equivalent of a signed native balance, converting directly between
+     * native currencies through the base rate. Round once, in the target minor unit. */
+    public function currentEquivalent(int $native,string $from,string $to,string $day): int
+    {
+        if (!$native || $from===$to) { return $native; }
+        $source=$this->displayRate($from,$day); $target=$this->displayRate($to,$day);
+        if (($source['effective'] ?? $day)>$day || ($target['effective'] ?? $day)>$day) { throw new DomainException('No effective exchange rate for this date.'); }
+        $a=Amounts::parse($source['rate'],6); $b=Amounts::parse($target['rate'],6);
+        if (!$a || !$b || max($a,$b)>1000000000000) { throw new DomainException('Rate must be positive and at most one million.'); }
+        $delta=$target['places']-$source['places'];
+        if ($delta>0) { $b*=10**$delta; } elseif ($delta<0) { $a*=10**(-$delta); }
+        return ($native<0?-1:1)*Amounts::ratio(abs($native),$b,$a);
+    }
+
     /**
      * True when a payment line leaves its bank or safe below zero on the day.
      * $posted says the lines are already in the ledger, so they are not added again.

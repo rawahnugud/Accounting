@@ -817,6 +817,38 @@ with tempfile.TemporaryDirectory() as temp:
 
 
 
+        # A bank and cash safe with legacy USD booked values must still convert
+        # their native balances using the current saved rates in every dashboard view.
+        client=admin
+        conn.executescript("""
+            INSERT INTO companies VALUES (99,'FX test','USD');
+            INSERT INTO branches VALUES (99,99,'FX test');
+            INSERT INTO cash_accounts VALUES (9901,99,99,'FX USD bank','bank','USD'),
+                (9902,99,99,'FX SDG bank','bank','SDG'),(9903,99,99,'FX AED safe','safe','AED');
+            INSERT INTO rates VALUES (99,'SDG','2026-01-01','1'),(99,'SDG','2026-02-01','13000'),
+                (99,'AED','2026-01-01','3.67'),(99,'SAR','2026-01-01','3.75');
+        """)
+        for account,currency,native,base,day in [(9901,"USD",25000,25000,"2026-01-01"),
+                (9902,"SDG",130000000,130000000,"2026-01-01"),
+                (9903,"AED",367000,100000,"2026-01-01"),
+                (9901,"USD",900000,900000,"2099-01-01")]:
+            key=str(uuid.uuid4())
+            doc=conn.execute("""INSERT INTO documents(branch_id,user_id,kind,day,due,reference,details,request_key,fingerprint)
+                VALUES(99,1,'opening',?,?,'FX-VIEW','{}',?,?)""",(day,day,key,key)).lastrowid
+            conn.executemany("INSERT INTO entries(document_id,account,currency,native_minor,base_minor,rate) VALUES(?,?,?,?,?,?)",
+                [(doc,f"cash:{account}",currency,native,base,"1"),(doc,"equity","USD",-base,-base,"1")])
+        conn.commit()
+        before=conn.execute("SELECT * FROM entries ORDER BY id").fetchall()
+        for currency,expected in [("USD","1,350.00"),("SDG","17,550,000.00"),("AED","4,954.50"),("SAR","5,062.50")]:
+            dashboard=call(f"/dashboard?branch=99&in={currency}&lang=en")
+            hero=dashboard.split('class="studio-hero-primary executive-metric"',1)[1].split("</a>",1)[0]
+            assert f"<bdi>{expected} <small>{currency}</small>" in hero,hero
+            assert "1,300,000.00 SDG" in dashboard and "3,670.00 AED" in dashboard
+            assert "1 USD = 13000 SDG" in dashboard and "USD: 1,301,250.00" in dashboard
+        assert conn.execute("SELECT * FROM entries ORDER BY id").fetchall()==before
+        call("/dashboard?branch=1&in=USD")
+        print("PASS dashboard currency switching preserves native and booked amounts, using saved rates and excluding future entries")
+
         client = request.build_opener(request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         page = call("/login")
         for _ in range(8):

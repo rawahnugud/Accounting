@@ -34,14 +34,19 @@
 {% for r in drafts %}<div class="actions"><a href="{{ path('office',{branch:branch,section:'new',draft:r.id}) }}">{{ (types[r.values.kind]|default(r.values.kind))|ui }} · {{ r.values.reference }} · {{ r.values.amount|default('') }} {{ r.values.currency|default('') }} — {{ 'Continue entry'|ui }}</a> <form method="post" action="{{ path('office',{branch:branch,section:'new'}) }}">{{ include('csrf.html.twig') }}<input type="hidden" name="draft" value="{{ r.id }}"><button class="secondary" name="mode" value="discard">{{ icon('close') }}{{ 'Discard'|ui }}</button></form></div>{% endfor %}</section>{% endif %}
 {% if info.role=='admin' and not cash %}<p class="setup-note">{{ 'To record money coming in or going out,'|ui }} <a href="{{ path('control',{setup:'cash',branch:branch}) }}#setup-cash">{{ 'add the first bank or safe'|ui }}</a>.</p>{% endif %}
 <div class="executive-dashboard studio-dashboard"><section class="studio-hero executive-metrics no-print" aria-label="{{ 'Business figures'|ui }}">
-<a class="studio-hero-primary executive-metric" href="{{ path('office',{branch:branch,section:'statement',list:'cash'}) }}"><span>{{ icon('cash') }}{{ 'Cash and bank book balances'|ui }}</span><strong><bdi>{{ metrics['Cash'] }} <small>{{ info.view }}</small></bdi></strong><small class="studio-hero-caption">{{ 'Book total in'|ui }} <bdi>{{ info.view }}</bdi></small></a>
+<a class="studio-hero-primary executive-metric" href="{{ path('office',{branch:branch,section:'statement',list:'cash'}) }}"><span>{{ icon('cash') }}{{ 'Cash and bank balances'|ui }}</span><strong><bdi>{{ metrics['Cash'] }} <small>{{ info.view }}</small></bdi></strong><small class="studio-hero-caption">{{ 'Current equivalent in'|ui }} <bdi>{{ info.view }}</bdi></small></a>
 <div class="studio-hero-breakdown">
 {% for label,target in {'Sales this month':monthly,'Receivables':path('office',{branch:branch,section:'statement',list:'customer'}),'Supplier payables':path('office',{branch:branch,section:'statement',list:'supplier'})} %}
 <a class="executive-metric" href="{{ target }}"><span>{{ label|ui }}</span><strong><bdi>{{ metrics[label] }} <small>{{ info.view }}</small></bdi></strong></a>
 {% endfor %}
 </div><div class="studio-currency-context">
 {% if pulse.currencies|length>1 %}<div class="studio-native-balances"><span>{{ 'Cash in original currencies'|ui }}</span>{% for currency,amount in dual.Cash %}{% if currency in pulse.currencies %}<bdi>{{ amount }} {{ currency }}</bdi>{% endif %}{% endfor %}</div>{% endif %}
-<details class="studio-rate-detail"><summary>{{ icon('info') }} {{ 'Currency basis'|ui }}</summary><p>{% if info.view==info.base %}{{ 'Each currency column shows the real amounts in that currency. The total converts everything at the rates used when each entry was posted.'|ui }}{% else %}{{ 'Amounts in the selected currency stay unchanged. Other balances use their booked reporting value converted at the displayed rate.'|ui }}{% if rateContext %} <bdi>1 {{ info.base }} = {{ rateContext.rate }} {{ info.view }}</bdi> · {{ 'Effective date'|ui }} <bdi>{{ rateContext.effective }}</bdi>{% if rateContext.effective>today %} <strong class="studio-rate-warning">{{ 'Later-dated rate used'|ui }}</strong>{% endif %}{% endif %}{% endif %}</p></details>
+<details class="studio-rate-detail"><summary>{{ icon('info') }} {{ 'Currency basis'|ui }}</summary>
+<p>{{ 'Cash, receivables and payables use native balances converted at the saved exchange rates. Sales and profit use booked reporting values. Changing the display currency does not change any entry.'|ui }}</p>
+<p>{{ 'Book total in'|ui }} <bdi>{{ info.base }}: {{ bookCash }}</bdi></p>
+{% for currency,rate in rateContext %}<p><bdi>1 {{ info.base }} = {{ rate.rate }} {{ currency }}</bdi> · {{ 'Effective date'|ui }} <bdi>{{ rate.effective }}</bdi>{% if rate.effective>today %} <strong class="studio-rate-warning">{{ 'Later-dated rate (not yet effective)'|ui }}</strong>{% endif %}</p>{% endfor %}
+</details>
+{% if missingRates %}<p class="studio-rate-warning" role="alert">{{ 'Balance equivalents unavailable. Check saved exchange rates for:'|ui }} <bdi>{{ missingRates|join(', ') }}</bdi></p>{% endif %}
 </div></section><section class="daily-work no-print" aria-labelledby="daily-work-title">
 <div class="daily-work-head"><h2 id="daily-work-title">{{ 'Daily operations'|ui }}</h2><a class="review-shortcut" href="{{ path('daily_review',{branch:branch}) }}">{{ icon('check') }}{{ 'Daily review'|ui }}</a></div>
 <div class="task-links daily">
@@ -78,7 +83,7 @@
 </table></div>
 </section>
 </div>{% if banks %}<aside class="signature-summary executive-side no-print" aria-label="{{ 'Bank and safe balances'|ui }}"><section class="office-list banks signature-balances"><header><h2>{{ 'Bank and safe balances'|ui }}</h2><a href="{{ path('office',{branch:branch,section:'statement',list:'cash'}) }}">{{ 'Account statement'|ui }}</a></header>
-<div class="tiles">{% for b in banks|slice(0,5) %}<a href="{{ path('office',{branch:branch,section:'statement',account:'cash:'~b.id,list:b.kind}) }}"><span class="bank-name">{{ icon(b.kind=='bank'?'loan':'payroll') }}<span>{{ b.name }}</span></span><strong class="{{ b.balance starts with '-' ? 'negative' }}"><bdi>{{ b.balance }}</bdi> <bdi>{{ b.currency }}</bdi></strong>{% if b.currency!=info.view %}<small>{{ 'Book equivalent'|ui }} · <bdi>{{ b.report }} {{ info.view }}</bdi></small>{% endif %}</a>{% endfor %}</div></section>
+<div class="tiles">{% for b in banks|slice(0,5) %}<a href="{{ path('office',{branch:branch,section:'statement',account:'cash:'~b.id,list:b.kind}) }}"><span class="bank-name">{{ icon(b.kind=='bank'?'loan':'payroll') }}<span>{{ b.name }}</span></span><strong class="{{ b.balance starts with '-' ? 'negative' }}"><bdi>{{ b.balance }}</bdi> <bdi>{{ b.currency }}</bdi></strong>{% if b.currency!=info.view %}<small>{{ 'Current equivalent'|ui }} · <bdi>{{ b.report }} {{ info.view }}</bdi></small>{% endif %}</a>{% endfor %}</div></section>
 </aside>{% endif %}</div></div><div class="dashboard-secondary signature-extra"><details class="board-more" data-key="boardOpen"><summary>{{ icon('chart') }}{{ 'Detailed business figures'|ui }}</summary>
 <div class="kpis">
   <a class="kpi month-sales" href="{{ monthly }}">
@@ -128,19 +133,19 @@
     <b><bdi>{{ t.label }}</bdi></b><span style="height:{{ t.height }}%"><i style="height:{{ t.height ? (t.inner*100/t.height)|round : 0 }}%"></i></span><small>{{ t.month|ui }}</small></a>{% endfor %}</div>
   <p class="legend"><span class="sales">{{ 'Sales'|ui }}</span><span class="gain">{{ 'Gross profit'|ui }}</span></p>
 </section>
-<section class="office-list aging-card">
+{% if not missingRates %}<section class="office-list aging-card">
   <h2>{{ 'Receivables by age'|ui }}</h2>
   <div class="aging-bar">{% for label,b in buckets %}{% if b.v>0 %}<i class="b{{ loop.index }}" style="width:{{ b.share }}%"></i>{% endif %}{% endfor %}</div>
   <ul>{% for label,b in buckets %}<li class="b{{ loop.index }}"><span>{{ label|ui }}</span><bdi>{{ b.amount }}</bdi><small><bdi>{{ b.share }}%</bdi></small></li>{% endfor %}</ul>
-</section>
+</section>{% endif %}
 </div>
-<div class="board-row halves">
+{% if not missingRates %}<div class="board-row halves">
 {% for kind,list in owe %}<section class="office-list owe-list">
   <h2>{{ (kind=='customer' ? 'Customers who owe us most' : 'Suppliers we owe most')|ui }}</h2>
   <ol>{% for p in list %}<li><a href="{{ path('office',{branch:branch,section:'statement',account:p.account,list:kind}) }}"><span class="who">{{ p.name }}{% if p.late %}<small class="{{ p.late>30 ? 'late' }}">{{ 'Oldest due'|ui }} <bdi>{{ p.late }}</bdi> {{ 'days ago'|ui }}</small>{% endif %}</span><span class="sum"><bdi>{{ p.report }}</bdi>{% if p.currency!=info.view %}<small><bdi>{{ p.amount }} {{ p.currency }}</bdi></small>{% endif %}</span></a></li>
   {% else %}<li class="empty">{{ (kind=='customer' ? 'No customer owes us.' : 'We owe no supplier.')|ui }}</li>{% endfor %}</ol>
 </section>{% endfor %}
-</div>
+</div>{% endif %}
 </details>
 </div>
 <script>document.querySelectorAll('details[data-key]').forEach(function(d){var k=d.dataset.key;try{var saved=localStorage.getItem(k);if(saved!==null)d.open=saved==='1'}catch(e){}d.addEventListener('toggle',function(){try{localStorage.setItem(k,d.open?'1':'0')}catch(e){}})})</script>

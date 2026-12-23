@@ -392,3 +392,25 @@ denied(fn()=>$corrections->preview($newId,['ticket'=>'QA-AMEND-2','reason'=>'Gen
 same($snapshot(),$before);
 denied(fn()=>$corrections->preview($oldId,$edit)); // superseded original cannot be edited again
 echo "PASS amendment preview rolls back, keeps the same ticket, posts the corrected native charge, and still rejects another active ticket.\n";
+
+// Dashboard equivalents are based on native balances and saved rates, not old booked USD.
+$db->exec("INSERT INTO companies VALUES(99,'FX view test','USD'); INSERT INTO branches VALUES(99,99,'FX');
+INSERT INTO rates VALUES(99,'SDG','2026-01-01','1'),(99,'SDG','2026-02-01','13000'),(99,'SDG','2026-04-01','15000'),(99,'AED','2026-01-01','3.67'),(99,'SAR','2026-01-01','3.75')");
+$fxView=new Books($db,99,1);
+$native=['USD'=>25000,'SDG'=>130000000,'AED'=>367000];
+$day='2026-03-01';
+foreach (['USD'=>135000,'SDG'=>1755000000,'AED'=>495450,'SAR'=>506250] as $currency=>$expected) {
+    $total=0;
+    foreach ($native as $source=>$amount) { $total+=$fxView->currentEquivalent($amount,$source,$currency,$day); }
+    same($total,$expected);
+}
+same($fxView->currentEquivalent(-130000000,'SDG','USD',$day),-10000);
+same($fxView->currentEquivalent(130000000,'SDG','SDG',$day),130000000);
+same($fxView->currentEquivalent(130000000,'SDG','USD','2026-01-10'),130000000);
+same($fxView->displayRate('SDG',$day)['effective'],'2026-02-01');
+denied(fn()=>$fxView->currentEquivalent(100,'SDG','USD','2025-12-31'));
+same($fxView->fromBase(-10000,'SDG',$day),-130000000);
+$db->exec("INSERT INTO currencies VALUES('JPY',0),('KWD',3); INSERT INTO rates VALUES(99,'JPY','2026-01-01','150'),(99,'KWD','2026-01-01','0.3')");
+same($fxView->currentEquivalent(150,'JPY','KWD',$day),300);
+same($fxView->currentEquivalent(300,'KWD','JPY',$day),150);
+echo "PASS current native balance equivalents across USD, SDG, AED and SAR; dates, signed amounts and different minor units.\n";

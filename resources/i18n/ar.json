@@ -1128,7 +1128,7 @@
   "Cash in original currencies": "النقدية بالعملات الأصلية",
   "Currency basis": "أساس احتساب العملات",
   "Amounts in the selected currency stay unchanged. Other balances use their booked reporting value converted at the displayed rate.": "تبقى مبالغ العملة المختارة كما هي. تُحوّل الأرصدة الأخرى من قيمتها الدفترية بعملة التقارير بالسعر المعروض.",
-  "Later-dated rate used": "تم استخدام سعر بتاريخ لاحق",
+  "Later-dated rate (not yet effective)": "سعر بتاريخ لاحق (لم يدخل حيز التنفيذ بعد)",
   "Book equivalent": "المعادل الدفتري",
   "Choose the source first, then the receiving safe.": "حدد المصدر أولاً، ثم الخزينة المستلمة.",
   "Book balance": "الرصيد الدفتري",
@@ -1278,5 +1278,11 @@
   "Statement closing balance verified": "تم التحقق من الرصيد الختامي للكشف",
   "The PDF closing balance does not match its transaction totals. Correct the source statement before importing.": "الرصيد الختامي في ملف PDF لا يطابق مجموع الحركات. صحح كشف الحساب الأصلي قبل الاستيراد.",
   "The statement account could not be prepared.": "تعذر تجهيز حساب كشف الحساب.",
-  "If the same party has statements in different currencies, each currency uses a separate account; new conflicting names receive a currency suffix.": "إذا كان للطرف نفسه كشوفات بعملات مختلفة، يُستخدم حساب مستقل لكل عملة وتضاف العملة إلى اسم الحساب الجديد عند تطابق الأسماء."
+  "If the same party has statements in different currencies, each currency uses a separate account; new conflicting names receive a currency suffix.": "إذا كان للطرف نفسه كشوفات بعملات مختلفة، يُستخدم حساب مستقل لكل عملة وتضاف العملة إلى اسم الحساب الجديد عند تطابق الأسماء.",
+  "Cash and bank balances": "أرصدة النقد والبنوك",
+  "Current equivalent in": "القيمة الحالية بعملة",
+  "Current equivalent": "القيمة الحالية المكافئة",
+  "Cash, receivables and payables use native balances converted at the saved exchange rates. Sales and profit use booked reporting values. Changing the display currency does not change any entry.": "تُحوّل أرصدة النقد والمستحقات والمدفوعات من عملاتها الأصلية وفق أسعار الصرف المحفوظة. وتُعرض المبيعات والأرباح بالقيم الدفترية المسجلة. تغيير عملة العرض لا يغيّر أي قيد.",
+  "Later-dated rate (not yet effective)": "سعر بتاريخ لاحق (لم يدخل حيز التنفيذ بعد)",
+  "Balance equivalents unavailable. Check saved exchange rates for:": "القيم المكافئة للأرصدة غير متاحة. تحقق من أسعار الصرف المحفوظة للعملات:"
 }
