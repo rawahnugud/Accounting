@@ -9,7 +9,7 @@ final class ImportStage
 {
     public function __construct(private string $dir) {}
 
-    public function save(array $files,int $branch,int $owner,string $kind,string $what): string
+    public function save(array $files,int $branch,int $owner,string $kind,string $what,int $target=0): string
     {
         if (!is_dir($this->dir) && !mkdir($this->dir,0700,true) && !is_dir($this->dir)) {
             throw new DomainException('The checked files could not be saved. Try again.');
@@ -25,7 +25,7 @@ final class ImportStage
         }
         $token=bin2hex(random_bytes(16));
         $path=$this->dir.'/'.$token.'.json';
-        $data=json_encode(compact('files','branch','owner','kind','what'),JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
+        $data=json_encode(compact('files','branch','owner','kind','what','target'),JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
         $mask=umask(0077);
         try { $handle=@fopen($path,'xb'); } finally { umask($mask); }
         if (!$handle) { throw new DomainException('The checked files could not be saved. Try again.'); }
