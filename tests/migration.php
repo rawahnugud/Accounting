@@ -214,3 +214,51 @@ try {
     same($balance("customer:$id"),0);
     pass('headerless continuation pages, repeated receipt numbers, identical rows and exact re-import/cancellation');
 } finally { unlink($sample); }
+
+// Synthetic large-value bank statement; same positioned layout as the old export, no customer data.
+$sample=tempnam(sys_get_temp_dir(),'legacy-wrap-');
+try {
+    file_put_contents($sample,base64_decode(file_get_contents(__DIR__.'/fixtures/legacy-php-demo.pdf.b64'),true));
+    $cells=(new Smalot\PdfParser\Parser())->parseFile($sample)->getPages()[0]->getDataTm();
+    $cells[5][1]='ينادوس هينج';
+    $cells[21][1]='20,000,000.00';
+    $cells[22][1]='20,000,000.0';
+    $cells[27][1]='( 10,000,000.33';
+    $cells[28][1]='30,000,000.3';
+    $cells[31][1]='30,000,000.';
+    $cells[32][1]='20,000,000.';
+    $cells[33][1]='( 10,000,000.33 )';
+    foreach ([32=>'00',31=>'33',28=>'3',27=>')',22=>'0'] as $i=>$tail) {
+        $second=$cells[$i]; $second[1]=$tail;
+        $cells[$i][0][5]=(float)$cells[$i][0][5]+5.75;
+        $second[0][5]=(float)$second[0][5]-5.75;
+        array_splice($cells,$i+1,0,[$second]);
+    }
+    $rows=App\Accounting\LegacyPhpPdf::rows([$cells]);
+    same(array_slice($rows[5],1,3),['20,000,000.00','','20,000,000.00']);
+    same(array_slice($rows[6],1,3),['','30,000,000.33','( 10,000,000.33)']);
+    $csv=implode("\n",array_map(fn($r)=>implode(',',array_map(fn($v)=>'"'.str_replace('"','""',$v).'"',$r)),$rows));
+    $db->exec("INSERT INTO cash_accounts(company_id,branch_id,name,kind,currency) VALUES
+        (1,1,'Existing bank','bank','SDG'),(1,1,'Existing safe','safe','SDG'),(1,1,'Wrong currency bank','bank','USD')");
+    $bank=(int)$db->query("SELECT id FROM cash_accounts WHERE name='Existing bank'")->fetchColumn();
+    $safe=(int)$db->query("SELECT id FROM cash_accounts WHERE name='Existing safe'")->fetchColumn();
+    $wrong=(int)$db->query("SELECT id FROM cash_accounts WHERE name='Wrong currency bank'")->fetchColumn();
+    foreach ([['bank',0],['safe',$bank],['bank',$wrong],['customer',$bank]] as [$kind,$id]) {
+        try { $m->load([['wrapped.pdf',$csv]],false,$kind,'history',$id); throw new RuntimeException('Expected destination rejection'); } catch (DomainException) {}
+    }
+    try { $m->load([['wrapped.pdf',$csv],['second.pdf',$csv]],false,'bank','history',$bank); throw new RuntimeException('Expected multiple-file rejection'); } catch (DomainException) {}
+    $before=$count();
+    same($m->load([['wrapped.pdf',$csv]],false,'bank','history',$bank)['ok'],true);
+    same($count(),$before);
+    $import=$m->load([['wrapped.pdf',$csv]],true,'bank','history',$bank);
+    same($import['documents'],2); same($balance("cash:$bank"),-1000000033);
+    same($m->load([['wrapped.pdf',$csv]],true,'bank','history',$bank)['documents'],0);
+    same($m->load([['wrapped.pdf',$csv]],true,'bank','balance',$bank)['ok'],false);
+    same($m->undo($import['batch']),2); same($balance("cash:$bank"),0);
+    // A separate cash safe receives a balance-only import, not the same history again.
+    $import=$m->load([['safe.csv',str_replace('DEMO-PDF','DEMO-SAFE',$csv)]],true,'safe','balance',$safe);
+    same($import['documents'],1); same($balance("cash:$safe"),-1000000033);
+    same($m->load([['safe.csv',$csv]],true,'safe','history',$safe)['ok'],false);
+    same($m->undo($import['batch']),1); same($balance("cash:$safe"),0);
+    pass('wrapped monetary PDF cells, negative bank history, explicit destinations, cash safe balance, duplicate protection and reversal');
+} finally { unlink($sample); }
