@@ -311,7 +311,7 @@ final class Books
         }
         // An opening balance sits on the side the old books show it: customers default to owing us, suppliers and creditors to being owed.
         $side=$f['side'] ?? '';
-        if ($kind==='opening_party' && !in_array($side,['','debit','credit'],true)) { throw new DomainException('Choose debit or credit.'); }
+        if (in_array($kind,['opening','opening_party'],true) && !in_array($side,['','debit','credit'],true)) { throw new DomainException('Choose debit or credit.'); }
         $costSource=($f['cost_currency'] ?? '') ?: $source;
         $cost=$f['cost'] ?? '';
         $this->overrides=[];
@@ -497,7 +497,8 @@ final class Books
                 'advance'=>[['advance:'.explode(':',$party('employee')[0])[1],$party('employee')[1]],$cash('cash')],
                 'recovery'=>[$party('employee'),['advance:'.explode(':',$party('employee')[0])[1],$party('employee')[1]]],
                 'opening_party'=>($side ?: (($holder[0] ?? '')==='customer'?'debit':'credit'))==='debit' ? [$party($holder[0] ?? 'supplier'),['equity',$base]] : [['equity',$base],$party($holder[0] ?? 'supplier')],
-                'opening','deposit'=>[$cash('cash'),['equity',$base]], 'withdrawal'=>[['equity',$base],$cash('cash')],
+                'opening'=>$side==='credit' ? [['equity',$base],$cash('cash')] : [$cash('cash'),['equity',$base]],
+                'deposit'=>[$cash('cash'),['equity',$base]], 'withdrawal'=>[['equity',$base],$cash('cash')],
                 'asset_opening'=>[$asset(),['equity',$base]], 'asset_purchase'=>[$asset(),$cash('cash')],
                 'asset_depreciation'=>[['depreciation_expense',$base],$asset('asset_depreciation')],
                 'fee'=>[['expense',$base],$cash('cash')], 'transfer'=>[$cash('destination'),$cash('cash')],
@@ -519,7 +520,7 @@ final class Books
             $pair($accounts[0],$accounts[1],$amount,$source);
             $meta['source']=$source;
             $meta['source_rate']=$this->rate($source,$day)['rate'];
-            if ($kind==='opening_party' && $side!=='') { $meta['side']=$side; }
+            if (in_array($kind,['opening','opening_party'],true) && $side!=='') { $meta['side']=$side; }
             if ($kind==='balance_transfer') {
                 $meta+=['from'=>$f['from'],'to'=>$f['to'],'to_amount'=>trim($f['to_amount'] ?? '')];
                 if ($meta['to_amount']!=='') {
