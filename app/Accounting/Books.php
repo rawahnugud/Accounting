@@ -164,7 +164,7 @@ final class Books
         if (!in_array($form['kind']??'', ['liability','profit_share_credit','reverse'],true)) throw new DomainException('Choose an operation.');
         return $this->build($form,false,false,true);
     }
-    private function build(array $f,bool $preview,bool $guard=false,bool $profitClose=false): array
+    private function build(array $f,bool $preview,bool $guard=false,bool $profitClose=false,bool $allowMatchFx=false): array
     {
         $access=$this->one("SELECT u.is_admin, s.role FROM users u LEFT JOIN branch_staff s ON s.user_id=u.id AND s.branch_id=? WHERE u.id=?",[$this->branch,$this->actor]);
         $admin=(bool)$access['is_admin'];
@@ -296,8 +296,10 @@ final class Books
         if ($related && !in_array($kind,['reverse','reissue','refund','receipt','supplier_payment','salary_payment','repayment','customer_refund','supplier_refund'],true)) {
             throw new DomainException('This transaction cannot link an original document.');
         }
+        if ($kind==='reverse' && $original && $this->rows("SELECT 1 FROM sqlite_master WHERE type='table' AND name='profit_share_dependencies'") && $this->rows('SELECT 1 FROM profit_share_dependencies s WHERE s.document_id=? AND NOT EXISTS(SELECT 1 FROM profit_share_cancellations c WHERE c.close_id=s.close_id)',[$related])) throw new DomainException('Reopen the related profit distribution before changing its settlements.');
         if ($kind==='reverse' && $original && !$profitClose && ($original['kind']==='profit_share_credit' || ($this->rows("SELECT 1 FROM sqlite_master WHERE type='table' AND name='profit_share_allocations'") && $this->rows('SELECT close_id FROM profit_share_allocations WHERE obligation_id=?',[$related])))) throw new DomainException('Manage this entry from Profit Sharing.');
         if ($original && in_array($original['kind'],self::ASSET_TYPES,true) && !$admin) { throw new DomainException('Administrator access required.'); }
+        if ($kind==='reverse'&&$original&&$original['kind']==='allocation_fx'&&!$allowMatchFx) throw new DomainException('Reverse the matched payment or ticket instead.');
         if ($original && $original['kind']==='revaluation') { throw new DomainException('A revaluation cannot be linked or reversed. Run a new revaluation instead.'); }
         if ($original && ($day<$original['day'] || $original['reversal_of'] || $this->rows('SELECT id FROM documents WHERE reversal_of=?',[$related]))) {
             throw new DomainException('Choose an active original document dated on or before this operation.');
@@ -477,7 +479,7 @@ final class Books
                 if ($m['fx_doc'] && (int)$m['fx_doc']!==$related) {
                     $fxDay=max($day,$this->one('SELECT day FROM documents WHERE id=?',[$m['fx_doc']])['day']);
                     $this->build(['kind'=>'reverse','day'=>$fxDay,'reference'=>'Cancel allocation '.$m['id'],
-                        'related'=>(string)$m['fx_doc'],'request_key'=>(string)Uuid::v4()],false);
+                        'related'=>(string)$m['fx_doc'],'request_key'=>(string)Uuid::v4()],false,false,false,true);
                 }
             }
             if (!$original || $this->rows('SELECT d.id FROM documents d WHERE d.related_id=? AND NOT EXISTS (SELECT 1 FROM documents x WHERE x.reversal_of=d.id)',[$related])) {
