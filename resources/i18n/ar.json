@@ -1265,5 +1265,15 @@
   "Choose one or more CSV or PDF files.": "اختر ملف CSV أو PDF واحداً أو أكثر.",
   "Unsupported or unreadable legacy PDF statement. Export a CSV or check the original PDF.": "كشف PDF قديم غير مدعوم أو غير قابل للقراءة. صدّر ملف CSV أو تحقق من الكشف الأصلي.",
   "PDF import requires pdftotext on this hosting account.": "يتطلب استيراد PDF توفر أداة pdftotext على حساب الاستضافة.",
-  "An old entry with this account, date and receipt already exists. Review it before importing another format.": "توجد حركة قديمة بنفس الحساب والتاريخ ورقم الإيصال. راجعها قبل الاستيراد بصيغة أخرى."
+  "An old entry with this account, date and receipt already exists. Review it before importing another format.": "توجد حركة قديمة بنفس الحساب والتاريخ ورقم الإيصال. راجعها قبل الاستيراد بصيغة أخرى.",
+  "Cash safe": "خزينة نقدية",
+  "Bank or cash safe destination": "الحساب البنكي أو الخزينة المستهدفة",
+  "For bank and cash safe statements, select the existing account and upload one file at a time. Historical movements use an opening equity offset, not sales or expenses. Do not import the same statement into more than one account.": "لكشوفات البنوك والخزائن، اختر الحساب الموجود وارفع ملفاً واحداً في كل مرة. تُسجّل الحركات التاريخية مقابل حقوق الملكية الافتتاحية وليس كمبيعات أو مصروفات. لا تستورد الكشف نفسه في أكثر من حساب.",
+  "Choose an existing bank or cash safe and upload one statement at a time.": "اختر بنكاً أو خزينة موجودة وارفع كشفاً واحداً في كل مرة.",
+  "Choose Bank or Cash safe for the selected destination account.": "اختر بنكاً أو خزينة لنوع الحساب المستهدف.",
+  "The selected bank or cash safe must match the statement currency and account type.": "يجب أن يطابق البنك أو الخزينة المختارة عملة الكشف ونوع الحساب.",
+  "A bank or cash safe statement line must have one positive debit or credit.": "يجب أن يحتوي سطر كشف البنك أو الخزينة على مبلغ مدين أو دائن موجب واحد.",
+  "The bank or cash safe balance does not match the previous statement line. Review earlier imports or existing entries.": "رصيد البنك أو الخزينة لا يطابق السطر السابق في الكشف. راجع الاستيرادات السابقة أو القيود الحالية.",
+  "Existing account": "حساب موجود",
+  "Statement closing balance verified": "تم التحقق من الرصيد الختامي للكشف"
 }
