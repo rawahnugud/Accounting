@@ -462,7 +462,13 @@ with tempfile.TemporaryDirectory() as temp:
         assert "Saved." in call("/settings",dict(_token=token,action="rate",branch=1,currency="SDG",rate="2500",day="2026-02-01"))
         assert conn.execute("SELECT rate FROM rates WHERE currency='SDG' AND effective='2026-02-01'").fetchall()==[("2500",)]
         rates=call("/settings?setup=rate")
-        assert "one USD buys" in rates and "Current rates" in rates and "<bdi>1 GBP</bdi>" in rates and "= SDG" in rates
+        assert "one USD buys" in rates and "Saved exchange rates" in rates and "Calculated cross rates" in rates and "<bdi>1 GBP</bdi>" in rates and "= SDG" in rates
+        saved_rates=rates.split('<table class="saved-exchange-rates">',1)[1].split("</table>",1)[0]
+        assert "<bdi>1 USD = 2000 GBP</bdi>" in saved_rates and "<bdi>1 USD = 2500 SDG</bdi>" in saved_rates
+        assert "<bdi>2026-02-01</bdi>" in saved_rates and "1 USD = 25 SDG" not in saved_rates
+        ar_rates=call("/settings?setup=rate&lang=ar")
+        assert "أسعار الصرف المحفوظة" in ar_rates and "1 USD = 2500 SDG" in ar_rates
+        call("/dashboard?lang=en")
         assert "<bdi>2,000</bdi>" in rates and "<bdi>1.25</bdi>" in rates and "<bdi>0.8</bdi>" in rates  # 1 USD = 2,000 GBP; 1 GBP = 1.25 SDG; 1 SDG = 0.8 GBP
         report=call("/reports?from=2026-01-01&to=2026-12-31")
         assert "Total assets" in report and "Aging of open balances" in report and "Unbalanced difference" not in report
