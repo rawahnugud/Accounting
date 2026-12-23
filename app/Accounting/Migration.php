@@ -19,7 +19,7 @@ final class Migration
     private const DETAILS=['passenger','ticket','pnr','airline','route','service','note'];
     // Fixed so the same row always gets the same request key and a second import of a file is recognised.
     private const NAMESPACE='6f1c0e3a-8d2b-5b7e-9a41-3c5d2e7f9b10';
-    private const CURRENCIES=['جنيه سوداني'=>'SDG','دولار امريكي'=>'USD','دولار'=>'USD','درهم اماراتي'=>'AED','درهم'=>'AED','ريال سعودي'=>'SAR','جنيه مصري'=>'EGP','يورو'=>'EUR'];
+    private const CURRENCIES=['جنيه سوداني'=>'SDG','دولار امريكي'=>'USD','دولار امبريكي'=>'USD','دوالر امبريكي'=>'USD','دوالر امريكي'=>'USD','دولار'=>'USD','درهم اماراتي'=>'AED','درهم'=>'AED','ريال سعودي'=>'SAR','جنيه مصري'=>'EGP','يورو'=>'EUR'];
     private const SAMPLE_ACCOUNTS=[
         ['type'=>'customer','name'=>'Sample Customer','currency'=>'USD','details'=>'0900 000 000'],
         ['type'=>'supplier','name'=>'Sample Airline Agent','currency'=>'USD'],
@@ -167,9 +167,22 @@ final class Migration
     }
 
     /** Rows of a CSV upload, accepting Excel's byte order mark and semicolon-separated lists. */
+    public static function csvEncoding(string $text): string
+    {
+        if (!mb_check_encoding($text,'UTF-8')) {
+            // The old Arabic Windows export uses code page 1256, not UTF-8.
+            $converted=function_exists('iconv') ? @iconv('CP1256','UTF-8',$text) : false;
+            if ($converted===false || !str_contains(self::plain($converted),'كشفحساب') || !str_contains(self::plain($converted),'الرصيدالختامي')) {
+                throw new DomainException('Save the file as CSV UTF-8 and upload it again.');
+            }
+            $text=$converted;
+        }
+        return $text;
+    }
+
     private static function read(string $text): array
     {
-        if (!mb_check_encoding($text,'UTF-8')) { throw new DomainException('Save the file as CSV UTF-8 and upload it again.'); }
+        $text=self::csvEncoding($text);
         $text=preg_replace('/^\x{FEFF}/u','',$text);
         $first=strtok($text,"\n") ?: '';
         $in=fopen('php://temp','r+');
@@ -324,6 +337,11 @@ final class Migration
             $jobs[]=[$where.'total',"Closing balance $name",fn()=>throw new DomainException('The lines add up to '.$shown($last).' but the statement closes at '.$shown($closing).'.')];
         }
         if ($mode==='balance') {
+            foreach ($lines as $l) {
+                if ($l['balance']!==$l['running']) {
+                    $jobs[]=[$where.$l['line'],"{$l['date']} · ".$shown($l['net']),fn()=>throw new DomainException('The file shows a balance of '.$shown($l['balance']).' but the lines add up to '.$shown($l['running']).'.')];
+                }
+            }
             $day=$period[0] ?? end($lines)['date'] ?? throw new DomainException("$file has no statement date.");
             $jobs[]=[$where.'balance',"Balance $name · $day · ".$shown($closing),function() use ($entry,$day,$closing,$current) {
                 if (!$closing) { return ['Zero balance, nothing to post',null]; }
@@ -348,10 +366,15 @@ final class Migration
             }];
         }
         foreach ($lines as $l) {
-            $jobs[]=[$where.$l['line'],"{$l['date']} · ".$shown($l['net'])." · ".mb_strimwidth($l['text'],0,60,'…'),function() use ($l,$entry,$shown) {
+            $jobs[]=[$where.$l['line'],"{$l['date']} · ".$shown($l['net'])." · ".mb_strimwidth($l['text'],0,60,'…'),function() use ($l,$entry,$shown,$kind) {
                 if ($l['balance']!==$l['running']) { throw new DomainException('The file shows a balance of '.$shown($l['balance']).' but the lines add up to '.$shown($l['running']).'.'); }
                 if (!$l['net']) { return ['Zero amount, skipped',null]; }
-                return $this->post($entry($l['date'],$l['net'],$l['receipt']!=='' ? 'Old #'.$l['receipt'] : 'Old system',$l['text'],self::ticket($l['text'])));
+                $f=$entry($l['date'],$l['net'],$l['receipt']!=='' ? 'Old #'.$l['receipt'] : 'Old system',$l['text'],self::ticket($l['text']));
+                // PDF wording can differ from CSV. Block an overlapping old receipt instead of posting it twice.
+                if ($l['receipt']!=='' && $this->books->rows("SELECT d.id FROM documents d JOIN entries e ON e.document_id=d.id WHERE d.branch_id=? AND d.day=? AND d.reference=? AND e.account=? AND d.request_key<>? AND d.kind='opening_party'",[$this->branch,$f['day'],$f['reference'],$kind.':'.$f[$kind],$f['request_key']])) {
+                    throw new DomainException('An old entry with this account, date and receipt already exists. Review it before importing another format.');
+                }
+                return $this->post($f);
             }];
         }
         return $jobs;

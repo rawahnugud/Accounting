@@ -95,3 +95,56 @@ $balanceOnly=$m->load([['Statement.csv',$statement]],true,'customer','balance');
 same($balanceOnly['documents'],1); same($balance("customer:$ali"),-5000);
 same((string)$db->query("SELECT day FROM documents ORDER BY id DESC LIMIT 1")->fetchColumn(),'2026-11-29');
 pass('balance only posts the closing balance on the statement date');
+
+
+// Synthetic extraction in the old report's layout and raw text order; do not commit customer PDFs.
+$layout=<<<'TEXT'
+      إلـى 23/Dec/2026 :         01-Jan-2026 :         في الفـتـرة مـن                                          DEMO :           الحـســـــاب
+                                   :دوالر امبريكي          الـعــمــلــة
+                                                                                                           0.00        الرصـيـد اإلفـتـتـاحـي :
+                    الـبـيــان                      اإليـصـال سعر الصرف       الرصــيـــد     دائـــن       مــديــن            التـاريـخ
+ مبيعات تذاكـر Demo Air لحساب DEMO
+         حجز/تذكرة رقم XYZ789 إسم المسافر
+                                                    4,200.00           32      1,377.00                    1,377.00          17-May-2026
+                   TEST/PASSENGER MR
+                          الوجهه CAI-AMS-CAI
+     قيد رقم DEMO Refund - - 43                     4,820.00           43        909.00      468.00                           12-Jun-2026
+                                                                                             468.00        1,377.00           اإلجــمــالــي
+                                                                                                          909.00         الرصـيـد الختـامــي :
+                                                                       1/1
+TEXT;
+$raw=<<<'TEXT'
+اإليـصـال
+DEMO لحساب Demo Air تذاكـر مبيعات
+المسافر إسم XYZ789 رقم تذكرة/حجز
+TEST/PASSENGER MR
+CAI-AMS-CAI الوجهه
+4,200.00 32 1,377.00 1,377.00 17-May-2026
+DEMO Refund - - 43 رقم قيد 4,820.00 43 909.00 468.00 12-Jun-2026
+اإلجــمــالــي
+468.00 1,377.00
+909.00 : الختـامــي الرصـيـد
+1/1
+TEXT;
+$pdfRows=App\Accounting\LegacyStatementPdf::rows($layout,$raw);
+same($pdfRows[0][2],'DEMO');
+same($pdfRows[1][0],'USD');
+same(array_slice($pdfRows[5],0,5),['17-May-2026','1,377.00','','1,377.00','32']);
+same(array_slice($pdfRows[6],0,5),['12-Jun-2026','','468.00','909.00','43']);
+$csv=implode("\n",array_map(fn($r)=>implode(',',array_map(fn($v)=>'"'.str_replace('"','""',$v).'"',$r)),$pdfRows));
+$before=$count();
+same($m->load([['demo.pdf',$csv]],false)['ok'],true);
+same($count(),$before);
+same($m->load([['demo.pdf',$csv]],true)['documents'],2);
+$demo=(int)$db->query("SELECT id FROM parties WHERE name='DEMO'")->fetchColumn();
+same($balance("customer:$demo"),90900);
+same($m->load([['demo.pdf',$csv]],true)['documents'],0);
+same($m->load([['same.csv',str_replace('DEMO Refund','Different refund note',$csv)]],true)['ok'],false);
+same($balance("customer:$demo"),90900);
+try { App\Accounting\LegacyStatementPdf::rows(str_replace('1,377.00           اإلج','1,378.00           اإلج',$layout),$raw); throw new RuntimeException('Expected rejection'); } catch (DomainException) {}
+pass('legacy PDF rows preserve sides and wrapped descriptions, reconcile totals, preview without writes, and block duplicate format imports');
+
+$legacyWindows=iconv('UTF-8','CP1256',"كشف حساب\n".$statement);
+same(Migration::csvEncoding($legacyWindows),"كشف حساب\n".$statement);
+same($m->load([['legacy.csv',$legacyWindows]],false,'customer','balance')['ok'],true);
+pass('Arabic legacy Windows CSV is normalized before staging');

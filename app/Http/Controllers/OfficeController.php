@@ -11,6 +11,7 @@ use App\Language;
 use App\Security\ImportStage;
 use App\Accounting\Books;
 use App\Accounting\Migration;
+use App\Accounting\LegacyStatementPdf;
 use App\Accounting\Reports;
 use DomainException;
 use PDO;
@@ -466,18 +467,29 @@ final class OfficeController extends AbstractController
                     return $this->redirectToRoute('migration',['branch'=>$branch]);
                 }
                 if ($mode==='check') {
-                    $files=[]; $total=0;
+                    $files=[]; $total=0; $normalizedTotal=0;
                     $uploads=$r->files->all('files');
-                    if (count($uploads)>20) { throw new DomainException('Upload at most 20 CSV files and 20 MB total.'); }
+                    if (count($uploads)>20) { throw new DomainException('Upload at most 20 CSV or PDF files and 20 MB total.'); }
                     foreach ($uploads as $file) {
-                        if (!$file instanceof \Symfony\Component\HttpFoundation\File\UploadedFile || !$file->isValid() || $file->getSize()>10000000) { throw new DomainException('Upload CSV files of up to 10 MB each.'); }
+                        if (!$file instanceof \Symfony\Component\HttpFoundation\File\UploadedFile || !$file->isValid() || $file->getSize()>10000000) { throw new DomainException('Upload CSV or PDF files of up to 10 MB each.'); }
                         $total+=$file->getSize();
-                        if ($total>20000000) { throw new DomainException('Upload at most 20 CSV files and 20 MB total.'); }
+                        if ($total>20000000) { throw new DomainException('Upload at most 20 CSV or PDF files and 20 MB total.'); }
                         $content=file_get_contents($file->getPathname());
                         if ($content===false) { throw new DomainException('The checked files could not be saved. Try again.'); }
-                        $files[]=[$file->getClientOriginalName(),$content];
+                        $name=$file->getClientOriginalName();
+                        $extension=strtolower(pathinfo($name,PATHINFO_EXTENSION));
+                        if ($extension==='pdf') {
+                            if (!str_starts_with($content,'%PDF-')) { throw new DomainException('Unsupported or unreadable legacy PDF statement. Export a CSV or check the original PDF.'); }
+                            $content=LegacyStatementPdf::convert($file->getPathname());
+                        } elseif ($extension!=='csv' || str_starts_with($content,'%PDF-')) {
+                            throw new DomainException('Choose one or more CSV or PDF files.');
+                        }
+                        $content=Migration::csvEncoding($content);
+                        $normalizedTotal+=strlen($content);
+                        if ($normalizedTotal>20000000) { throw new DomainException('Upload at most 20 CSV or PDF files and 20 MB total.'); }
+                        $files[]=[$name,$content];
                     }
-                    if (!$files) { throw new DomainException('Choose one or more CSV files.'); }
+                    if (!$files) { throw new DomainException('Choose one or more CSV or PDF files.'); }
                     $kind=(string)$r->request->get('kind','customer'); $what=(string)$r->request->get('what','history');
                     $result=$m->load($files,false,$kind,$what);
                     $token='';
