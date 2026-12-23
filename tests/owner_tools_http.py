@@ -99,14 +99,15 @@ def run_case(project, temp, sandbox=False):
         assert "Viewing as" in landing and staff in landing
         assert ("SANDBOX" in landing)==sandbox
         page=call(a,"/sale")
+        sale_form=re.search(r'<form class="card task-form with-summary entry-form"[^>]*>(.*?)</form>',page,re.S)[1]
         if not sandbox:
-            call(a,"/new",{"_token":field(page,"_token"),"kind":"sale"},status=403)
+            call(a,"/new",{"_token":field(sale_form,"_token"),"kind":"sale"},status=403)
             assert count()==1
         else:
-            data={"_token":field(page,"_token"),"kind":"sale","request_key":field(page,"request_key"),"mode":"save",
+            data={"_token":field(sale_form,"_token"),"kind":"sale","request_key":field(page,"request_key"),"mode":"save",
                   "day":"2026-12-23","customer":"1","currency":"USD","amount":"12","passenger":"Test Passenger","reference":"Sandbox test"}
-            call(a,"/new",data)
-            assert count()==2
+            posted=call(a,"/new",data)
+            assert count()==2,(posted[-3000:],logfile.read_text()[-2000:])
         call(a,"/settings/owner-maintenance",status=404)
         call(a,"/settings/staff-view",status=404)
         page=call(a,"/dashboard")
@@ -121,15 +122,28 @@ def run_case(project, temp, sandbox=False):
     finally:
         server.terminate(); server.wait(timeout=10)
 
+def copy_project(dest):
+    dest.mkdir(parents=True)
+    for folder in ("app","bootstrap","database","public","resources","templates","vendor","scripts"):
+        shutil.copytree(root/folder,dest/folder,ignore=shutil.ignore_patterns("*.sqlite*",".env","sessions"))
+    for name in ("artisan","composer.json","composer.lock"): shutil.copy2(root/name,dest/name)
+
 with tempfile.TemporaryDirectory() as tmp:
     base=Path(tmp)
     run_case(root,base)
     # Real separate app root, DB, autoloader and session storage; never copy any private files.
-    sandbox=base/"accounting-sandbox"; sandbox.mkdir()
-    for folder in ("app","bootstrap","database","public","resources","templates","vendor"):
-        shutil.copytree(root/folder,sandbox/folder,ignore=shutil.ignore_patterns("*.sqlite*",".env","sessions"))
-    for name in ("artisan","composer.json","composer.lock"): shutil.copy2(root/name,sandbox/name)
+    sandbox=base/"accounting-sandbox"; copy_project(sandbox)
     run_case(sandbox,base,True)
     with sqlite3.connect(base/"live.sqlite") as db:
         assert db.execute("SELECT COUNT(*) FROM documents").fetchone()==(1,)
-    print("PASS hidden owner reset, password and stale preview protections, other-admin denial, read-only production staff view, sandbox staff posting and isolated live data")
+    # Verify actual cPanel installer on a new checkout and refuse destructive reinstallation.
+    installed=base/"installer"/"accounting-sandbox"; copy_project(installed)
+    setup=subprocess.run(["bash","scripts/prepare-sandbox.sh","accounts-test.example.test"],cwd=installed,capture_output=True,text=True)
+    assert setup.returncode==0,setup.stderr[-3000:]
+    assert "Sandbox administrator: sandbox-admin@example.test" in setup.stdout and "Sandbox staff: sandbox-staff@example.test" in setup.stdout
+    assert "ACCOUNTING_SANDBOX=1" in (installed/".env").read_text()
+    with sqlite3.connect(installed/"database/sandbox.sqlite") as db:
+        assert db.execute("SELECT email,is_admin FROM users ORDER BY id").fetchall()==[("sandbox-admin@example.test",1),("sandbox-staff@example.test",0)]
+        assert db.execute("SELECT COUNT(*) FROM documents").fetchone()==(0,)
+    assert subprocess.run(["bash","scripts/prepare-sandbox.sh","accounts-test.example.test"],cwd=installed,capture_output=True).returncode!=0
+    print("PASS hidden owner reset, password and stale preview protections, other-admin denial, read-only production staff view, sandbox staff posting and isolated live data, sandbox installer")
