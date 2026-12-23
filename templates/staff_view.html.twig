@@ -1,0 +1,15 @@
+{% extends 'layout.html.twig' %}
+{% set title='View as staff' %}
+{% block content %}
+<a class="back-link" href="{{ path('control') }}">{{ 'All settings'|ui }}</a>
+<section class="panel">
+<p>{{ (sandbox?'Sandbox: staff actions affect only test data.':'Production staff view is read-only. You cannot post or change records.')|ui }}</p>
+<p>{{ 'Your administrator identity is logged. You will sign in again when you exit staff view.'|ui }}</p>
+<form method="post" action="{{ path('staff_view') }}" class="settings-entry-form">
+<input type="hidden" name="_token" value="{{ csrf_token('staff-view') }}">
+<label>{{ 'Staff'|ui }}<select name="staff" required>{% for u in staff %}<option value="{{ u.id }}">{{ u.name }} · {{ u.email }}</option>{% endfor %}</select></label>
+<label>{{ 'Current password'|ui }}<input type="password" name="password" autocomplete="current-password" required></label>
+<button>{{ 'View as staff'|ui }}</button>
+</form>
+</section>
+{% endblock %}

@@ -100,3 +100,22 @@ php scripts/reset-trial.php --apply --confirm=RESET-TRIAL-ENTRIES --actor=ADMIN_
 ```
 
 The script locks all database writes, creates and verifies a private full SQLite snapshot (in ACCOUNTING_BACKUPS or ~/accounting-backups), clears recorded transactions, opening balances, pending requests, settlements, legacy profit distributions, reconciliations, import histories, period closures and balance classifications. Original triggers are restored inside the transaction; any failure rolls back. Trial financial audit events are archived in the full backup, while administrative and security audit history is retained and a reset event is recorded. It does not change users, accounts, currencies, rates, credit/salary terms, staff leave, company settings, or existing numbering counters. It refuses unknown/missing tables and active import previews. Retain the snapshot privately and copy it off-site before live trading. A complete restore replaces the entire database; do not restore over subsequently recorded live transactions. After a successful reset, sign in afresh and record verified actual opening balances for every relevant account and currency before posting live business.
+
+## Hidden owner maintenance and staff view
+
+The financial reset remains CLI-only by default. To enable the hidden web option, set `ACCOUNTING_RESET_OWNER_EMAIL` to the exact email of an existing administrator in the private deployed `.env` (never commit that file). In Settings, open Administration; only that configured administrator sees Reset financial data. Other staff and admins receive a 404 at its direct URL. Other administrators cannot change that configured owner's password or access through Settings. Leave the value empty to remove the web option while retaining the CLI. The page requires HTTPS, a current password, a five-minute one-use preview and exact confirmation phrase, and stops if any disposable financial records changed since preview. Stop all staff posting first. Backup and rollback logic is shared with the CLI; no reset runs automatically.
+
+Administrators can open Settings > Administration > View as staff, select a non-admin account, and re-enter their current password. The session is time-limited, identifies the actual staff identity, and **blocks production write requests** (except read-only search and exiting). The actual administrator is logged on start and explicit exit. Exit staff view signs out; re-authenticate as your administrator account. On the isolated sandbox, ordinary staff operations are allowed and accompanied by an additional audit event naming the actual administrator. No impersonation of other administrators is allowed.
+
+## Isolated sandbox on the existing cPanel hosting account
+
+Create a separate HTTPS subdomain such as accounts-test.midnighttravel.net with document root `apps/accounting-sandbox/public`. Do not point the live hostname at it. Use the existing PHP CLI and a separate checkout:
+
+```bash
+export PATH="/opt/alt/php81/usr/bin:$PATH"
+git clone --branch compat/php81 --single-branch https://github.com/rawahnugud/Accounting.git "$HOME/apps/accounting-sandbox"
+cd "$HOME/apps/accounting-sandbox"
+bash scripts/prepare-sandbox.sh accounts-test.midnighttravel.net
+```
+
+The setup refuses any existing environment or database, installs the same locked packages, creates a fresh private SQLite database, separate session storage and application key, synthetic training accounts, and two randomly generated administrator/staff credentials that appear only in the terminal. Save them securely. Never copy the live .env, live database or live credentials into the sandbox. The sandbox uses a test-only banner and separate session cookie, refuses a mismatched database/storage path, and does not send recovery emails or upload backups to production destinations. It has no live financial data. Keep the sandbox running on the same hosting plan only if sufficient storage and subdomains are available. Production and sandbox updates are separate checkouts; update each with its own `scripts/update.sh`. Only the sandbox administrator sees its own reset option; clearing test data cannot modify the live database.

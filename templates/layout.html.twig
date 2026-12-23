@@ -19,6 +19,9 @@
 <script>try{if(localStorage.getItem('studio-sidebar-theme')==='light')document.documentElement.dataset.theme='light'}catch(e){}</script>
 </head>
 <body class="{{ app.user ? 'staff' : 'guest' }}">
+{% if app.request.server.get('ACCOUNTING_SANDBOX')=='1' %}<div role="status" style="background:#ffdf87;color:#342800;padding:8px;text-align:center;font-weight:bold">{{ 'SANDBOX — TEST DATA ONLY'|ui }}</div>{% endif %}
+{% if is_granted('IS_IMPERSONATOR') %}<div role="status" style="background:#ffdf87;color:#342800;padding:8px;text-align:center;font-weight:bold">{{ 'Viewing as'|ui }} {{ app.user.userIdentifier }} · {{ (app.request.server.get('ACCOUNTING_SANDBOX')=='1'?'Sandbox':'Read-only')|ui }}
+<form method="post" action="{{ path('staff_view_exit') }}" style="display:inline"><input type="hidden" name="_token" value="{{ csrf_token('staff-view-exit') }}"><button type="submit">{{ 'Exit staff view'|ui }}</button></form></div>{% endif %}
 <a class="skip" href="#workspace">{{ 'Skip to content'|ui }}</a>
 {% set workspaceControls %}
 {% if app.user %}<button type="button" class="theme-toggle" aria-pressed="false" title="{{ 'Light sidebar'|ui }}" aria-label="{{ 'Light sidebar'|ui }}" onclick="var h=document.documentElement,l=h.dataset.theme!=='light';if(l)h.dataset.theme='light';else delete h.dataset.theme;this.setAttribute('aria-pressed',l);try{localStorage.setItem('studio-sidebar-theme',l?'light':'dark')}catch(e){}"></button>
@@ -44,7 +47,7 @@
 <div class="tabos-masthead">
 <a class="tabos-topbrand" href="{{ path('home') }}"><img src="{{ app.request.basePath }}/assets/midnight-travel.png" width="600" height="176" alt="Midnight Travel"><span>{{ 'Accounting'|ui }}</span><span class="studio-date"><bdi>{{ 'now'|date('Y-m-d') }}</bdi></span></a>
 <div class="tabos-mast-actions">{% if hasWorkspace %}<button type="button" class="command-trigger" aria-label="{{ 'Find anything'|ui }}" aria-haspopup="dialog" data-workspace-command>{{ icon('search') }}<span>{{ 'Find anything'|ui }}</span><kbd>Ctrl K</kbd></button>{% endif %}<div class="workspace-tools">{{ workspaceControls }}</div>
-<form class="logout" action="{{ path('logout') }}" method="post">{{ include('csrf.html.twig') }}<button>{{ 'Sign out'|ui }}</button></form>
+{% if not is_granted('IS_IMPERSONATOR') %}<form class="logout" action="{{ path('logout') }}" method="post">{{ include('csrf.html.twig') }}<button>{{ 'Sign out'|ui }}</button></form>{% endif %}
 </div>
 </div>
 {{ include('desktop_navigation.html.twig') }}
@@ -74,7 +77,7 @@
 <a class="nav-entry" href="{{ path('control',{category:'Company and accounting settings'}) }}" {% if route=='control' and app.request.query.get('category')=='Company and accounting settings' %}aria-current="page"{% endif %}>{{ icon('settings') }}<span>{{ 'Settings'|ui }}</span></a>
 <a class="nav-entry" href="{{ path('activity') }}" {% if route=='activity' %}aria-current="page"{% endif %}>{{ icon('check') }}<span>{{ 'Activity log'|ui }}</span></a>
 </div>{% endif %}
-<form class="logout" action="{{ path('logout') }}" method="post">{{ include('csrf.html.twig') }}<button>{{ 'Sign out'|ui }}</button></form>
+{% if not is_granted('IS_IMPERSONATOR') %}<form class="logout" action="{{ path('logout') }}" method="post">{{ include('csrf.html.twig') }}<button>{{ 'Sign out'|ui }}</button></form>{% endif %}
 </div>
 </details>
 </nav>
