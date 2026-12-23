@@ -467,7 +467,7 @@ final class OfficeController extends AbstractController
                     return $this->redirectToRoute('migration',['branch'=>$branch]);
                 }
                 if ($mode==='check') {
-                    $files=[]; $total=0;
+                    $files=[]; $total=0; $normalizedTotal=0;
                     $uploads=$r->files->all('files');
                     if (count($uploads)>20) { throw new DomainException('Upload at most 20 CSV or PDF files and 20 MB total.'); }
                     foreach ($uploads as $file) {
@@ -484,6 +484,9 @@ final class OfficeController extends AbstractController
                         } elseif ($extension!=='csv' || str_starts_with($content,'%PDF-')) {
                             throw new DomainException('Choose one or more CSV or PDF files.');
                         }
+                        $content=Migration::csvEncoding($content);
+                        $normalizedTotal+=strlen($content);
+                        if ($normalizedTotal>20000000) { throw new DomainException('Upload at most 20 CSV or PDF files and 20 MB total.'); }
                         $files[]=[$name,$content];
                     }
                     if (!$files) { throw new DomainException('Choose one or more CSV or PDF files.'); }
