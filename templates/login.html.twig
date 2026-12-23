@@ -1,11 +1,12 @@
 {% extends 'layout.html.twig' %}
 {% set title = 'Staff sign in' %}
+{% set login_page = true %}
 {% block content %}
-{% if throttled %}<p role="alert">{{ 'Too many sign-in attempts. Wait a minute and try again.'|ui }}</p>
-{% elseif failed %}<p role="alert">{{ 'Unable to sign in with those details.'|ui }}</p>{% endif %}
-<form action="{{ path('login') }}" method="post">{{ include('csrf.html.twig') }}
+{% if throttled %}<p class="login-alert" role="alert">{{ 'Too many sign-in attempts. Wait a minute and try again.'|ui }}</p>
+{% elseif failed %}<p class="login-alert" role="alert">{{ 'Unable to sign in with those details.'|ui }}</p>{% endif %}
+<form class="login-form" action="{{ path('login') }}" method="post">{{ include('csrf.html.twig') }}
 <p><label for="email">{{ 'Email'|ui }}</label><input id="email" name="email" type="email" autocomplete="username" value="{{ email }}" required></p>
 <p><label for="password">{{ 'Password'|ui }}</label><input id="password" name="password" type="password" autocomplete="current-password" required></p>
 <button>{{ icon('signin') }}{{ 'Sign in'|ui }}</button></form>
-<p><a href="{{ path('forgot_password') }}">{{ 'Forgot password?'|ui }}</a></p>
+<p class="login-recovery"><a href="{{ path('forgot_password') }}">{{ 'Forgot password?'|ui }}</a></p>
 {% endblock %}

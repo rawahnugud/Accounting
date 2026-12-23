@@ -280,3 +280,53 @@ html[dir=rtl] .staff .page-heading h1,html[dir=rtl] .staff .entry-heading-title 
 }
 
 .staff .studio-account-balance span small{display:block;font-size:.75rem;color:#655961;margin-top:.15rem}
+
+/* Dashboard register and balances: one readable full-width workspace. */
+.staff .studio-dashboard .executive-desk{grid-template-columns:minmax(0,1fr);gap:.75rem}
+.staff .studio-dashboard .executive-panel-head{display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:.55rem .9rem;padding:.65rem .85rem}
+.staff .studio-dashboard .executive-panel-head h2{font-size:1.05rem}
+.staff .studio-dashboard .executive-panel-head>a{margin-inline-start:auto}
+.register-filters{display:inline-flex;align-items:center;flex-wrap:wrap;gap:.15rem;padding:.15rem;background:#f5f2f4;border:1px solid #e8dfe4;border-radius:7px}
+.register-filters a{padding:.3rem .65rem;border-radius:5px;text-decoration:none;font-size:.83rem;font-weight:600;color:var(--muted);white-space:nowrap;min-height:2rem;display:inline-flex;align-items:center}
+.register-filters a[aria-current="page"]{background:#fff;color:var(--wine);box-shadow:0 1px 3px #32182a16}
+.register-filters a:hover{color:var(--wine)}
+.staff .studio-dashboard .executive-register table:has(.register-empty){min-width:0}
+.staff .studio-dashboard .executive-register table:has(.register-empty) thead{display:none}
+.staff .studio-dashboard .executive-register .register-empty td{padding:1rem .85rem;color:var(--muted);text-align:center}
+.register-empty td>span{display:inline-flex;align-items:center;gap:.5rem}
+.register-empty .icon{width:1.25rem;height:1.25rem;color:var(--wine)}
+.staff .studio-dashboard .signature-balances header{padding:.65rem .85rem;border-block-end:1px solid var(--line)}
+.staff .studio-dashboard .signature-balances .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:0}
+.staff .studio-dashboard .signature-balances .tiles>a{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:.35rem;padding:.65rem .85rem;border:0;border-inline-end:1px solid var(--line);border-block-end:1px solid var(--line);min-width:0}
+.staff .studio-dashboard .signature-balances .tiles>a:last-child{border-inline-end:0}
+.staff .studio-dashboard .signature-balances .tiles>a .bank-name{min-width:0;max-width:100%;font-size:.82rem;overflow-wrap:anywhere}
+.staff .studio-dashboard .signature-balances .tiles>a strong{font-size:1rem;text-align:start;max-width:100%;font-variant-numeric:tabular-nums}
+.staff .studio-dashboard .signature-balances .tiles>a small{text-align:start;font-size:.72rem}
+@media(max-width:650px){
+ .staff .studio-dashboard .executive-panel-head{gap:.45rem;padding:.6rem .7rem}
+ .staff .studio-dashboard .executive-panel-head .register-filters{order:3;width:100%}
+ .register-filters a{flex:1;justify-content:center}
+ .staff .studio-dashboard .signature-balances .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .staff .studio-dashboard .signature-balances .tiles>a{padding:.6rem .7rem}
+}
+
+/* Sign-in only; password reset and authenticated pages retain their existing layout. */
+.guest.login-page{background:radial-gradient(ellipse at 12% 92%,#eadce4 0,transparent 52%),#f7f4f5}
+.guest.login-page .topbar{justify-content:flex-end;background:transparent;border:0;padding:1rem clamp(1rem,3vw,2.5rem)}
+.guest.login-page main{width:min(440px,calc(100% - 2rem));margin:clamp(1.1rem,8vh,4.5rem) auto 2rem;padding:2rem clamp(1.25rem,5vw,2.4rem) 1.65rem;border:1px solid #e7dce2;border-block-start:4px solid var(--wine);border-radius:14px;background:#fff;box-shadow:0 16px 50px #32182a16}
+.guest.login-page .login-logo{width:220px;max-width:85%;margin:0 auto 1.25rem}
+.guest.login-page .page-heading{display:block;text-align:center;margin:0 0 1.45rem;padding:0;border:0}
+.guest.login-page .page-heading h1{font-size:1.45rem;line-height:1.35;color:var(--ink);margin:0;font-weight:700}
+.login-form label{display:block;font-weight:600;font-size:.88rem;margin-bottom:.35rem}
+.guest.login-page .login-form p{margin:0 0 1rem}
+.guest.login-page .login-form input{width:100%;min-height:3rem;border:1px solid #dcd2d8;border-radius:8px;background:#fcfbfc;font-size:1rem;margin:0}
+.guest.login-page .login-form input:focus{outline:2px solid var(--wine);outline-offset:2px;background:#fff}
+.guest.login-page .login-form .pw button{top:0;font-size:.8rem}
+.guest.login-page .login-form>button{min-height:3rem;border-radius:8px;margin:.25rem 0 0;font-size:.96rem;font-weight:650}
+.login-recovery{text-align:center;margin:1.15rem 0 0;font-size:.87rem}
+.login-alert{background:#fff1f0;border:1px solid #efd4d4;color:#8b2439;border-radius:7px;padding:.7rem .8rem;font-size:.88rem;margin:0 0 1rem}
+@media(max-width:480px){
+ .guest.login-page main{margin:1rem auto 1.5rem;padding:1.6rem 1.25rem 1.4rem}
+ .guest.login-page .login-logo{width:190px;margin-bottom:1rem}
+ .guest.login-page .page-heading{margin-bottom:1.2rem}
+}
