@@ -14,7 +14,7 @@ final class Books
     public const TYPES = [
         'sale'=>'Service sale', 'reissue'=>'Ticket reissue (incremental amounts)', 'refund'=>'Customer and supplier credit',
         'receipt'=>'Customer receipt', 'supplier_payment'=>'Supplier payment', 'customer_refund'=>'Pay customer refund',
-        'supplier_refund'=>'Receive supplier refund', 'liability'=>'Record creditor obligation', 'loan'=>'Receive a creditor loan', 'repayment'=>'Repay creditor',
+        'supplier_refund'=>'Receive supplier refund', 'liability'=>'Record creditor obligation', 'profit_share_credit'=>'Profit share credit', 'loan'=>'Receive a creditor loan', 'repayment'=>'Repay creditor',
         'payroll'=>'Accrue salary', 'salary_payment'=>'Pay salary', 'advance'=>'Employee advance', 'recovery'=>'Recover advance from salary',
         'opening_party'=>'Opening customer or supplier balance', 'opening'=>'Opening cash balance', 'deposit'=>'Owner contribution', 'withdrawal'=>'Owner withdrawal',
         'fee'=>'Bank fee or expense', 'transfer'=>'Bank or safe transfer',
@@ -158,12 +158,19 @@ final class Books
     {
         return $this->build($form,false);
     }
-    private function build(array $f,bool $preview,bool $guard=false): array
+    /** Internal only; profit closes own the write transaction and audit snapshot. */
+    public function postProfitShareWithinTransaction(array $form): array
+    {
+        if (!in_array($form['kind']??'', ['liability','profit_share_credit','reverse'],true)) throw new DomainException('Choose an operation.');
+        return $this->build($form,false,false,true);
+    }
+    private function build(array $f,bool $preview,bool $guard=false,bool $profitClose=false): array
     {
         $access=$this->one("SELECT u.is_admin, s.role FROM users u LEFT JOIN branch_staff s ON s.user_id=u.id AND s.branch_id=? WHERE u.id=?",[$this->branch,$this->actor]);
         $admin=(bool)$access['is_admin'];
         if (!$admin && $access['role']!=='cashier') { throw new DomainException('Posting permission required.'); }
         $kind=$f['kind'] ?? '';
+        if ($kind==='profit_share_credit'&&!$profitClose) throw new DomainException('Manage this entry from Profit Sharing.');
         if (!isset(self::TYPES[$kind])) { throw new DomainException('Choose an operation.'); }
         if (in_array($kind,self::ASSET_TYPES,true) && !$admin) { throw new DomainException('Administrator access required.'); }
         // Sales staff (the cashier branch role) record every operation; only the control panel stays with administrators.
@@ -289,6 +296,7 @@ final class Books
         if ($related && !in_array($kind,['reverse','reissue','refund','receipt','supplier_payment','salary_payment','repayment','customer_refund','supplier_refund'],true)) {
             throw new DomainException('This transaction cannot link an original document.');
         }
+        if ($kind==='reverse' && $original && !$profitClose && ($original['kind']==='profit_share_credit' || ($this->rows("SELECT 1 FROM sqlite_master WHERE type='table' AND name='profit_share_allocations'") && $this->rows('SELECT close_id FROM profit_share_allocations WHERE obligation_id=?',[$related])))) throw new DomainException('Manage this entry from Profit Sharing.');
         if ($original && in_array($original['kind'],self::ASSET_TYPES,true) && !$admin) { throw new DomainException('Administrator access required.'); }
         if ($original && $original['kind']==='revaluation') { throw new DomainException('A revaluation cannot be linked or reversed. Run a new revaluation instead.'); }
         if ($original && ($day<$original['day'] || $original['reversal_of'] || $this->rows('SELECT id FROM documents WHERE reversal_of=?',[$related]))) {
@@ -359,7 +367,7 @@ final class Books
         $meta=['override_by'=>$this->overrides?$this->actor:null];
 
         $category=trim($f['category'] ?? '');
-        if ($category!=='' && (!in_array($kind,['fee','liability'],true) || !in_array($category,self::EXPENSE_CATEGORIES,true))) {
+        if ($category!=='' && (!in_array($kind,['fee','liability','profit_share_credit'],true) || !in_array($category,self::EXPENSE_CATEGORIES,true))) {
             throw new DomainException('Choose an expense category from the list.');
         }
         $inherited=$original && in_array($kind,['reissue','refund'],true) ? json_decode($original['details'],true) : [];
@@ -482,7 +490,7 @@ final class Books
             $accounts=match($kind) {
                 'receipt'=>[$cash('cash'),$party('customer')], 'customer_refund'=>[$party('customer'),$cash('cash')],
                 'supplier_payment'=>[$party('supplier'),$cash('cash')], 'supplier_refund'=>[$cash('cash'),$party('supplier')],
-                'liability'=>[['expense',$base],$party('creditor')], 'loan'=>[$cash('cash'),$party('creditor')], 'repayment'=>[$party('creditor'),$cash('cash')],
+                'liability'=>[['expense',$base],$party('creditor')], 'profit_share_credit'=>[['expense',$base],$party('customer')], 'loan'=>[$cash('cash'),$party('creditor')], 'repayment'=>[$party('creditor'),$cash('cash')],
                 'payroll'=>[['salary_expense',$base],$party('employee')], 'salary_payment'=>[$party('employee'),$cash('cash')],
                 'advance'=>[['advance:'.explode(':',$party('employee')[0])[1],$party('employee')[1]],$cash('cash')],
                 'recovery'=>[$party('employee'),['advance:'.explode(':',$party('employee')[0])[1],$party('employee')[1]]],
@@ -536,7 +544,7 @@ final class Books
                 $validKinds=match($kind) {
                     'receipt','supplier_payment'=>['sale','reissue','opening_party'],
                     'salary_payment'=>['payroll'], 'repayment'=>['liability','loan'],
-                    'customer_refund','supplier_refund'=>['refund']
+                    'customer_refund'=>['refund','profit_share_credit'], 'supplier_refund'=>['refund']
                 };
                 if (!in_array($original['kind'],$validKinds,true)) { throw new DomainException('Choose a matching invoice or obligation.'); }
                 $matched=$this->rows('SELECT id FROM matches WHERE account=? AND (debit_doc=? OR credit_doc=?)',[$account,$related,$related]);

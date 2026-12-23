@@ -15,10 +15,24 @@ final class MonthlyProfit
     }
     public function month(string $month): array
     {
-        if (!preg_match('/\A\d{4}-(0[1-9]|1[0-2])\z/D',$month)) {throw new DomainException('Choose a valid month.');}
+        if (preg_match('/\A(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})\z/D',$month,$m)) {
+            $from=Books::date($m[1]);$to=Books::date($m[2]);
+            if ($from>$to) throw new DomainException('Choose a valid date range.');
+            return [$from,$to];
+        }
+        if (!preg_match('/\A\d{4}-(0[1-9]|1[0-2])\z/D',$month)) {throw new DomainException('Choose a valid date range.');}
         $from=Books::date($month.'-01');
         $to=(new \DateTimeImmutable($from))->format('Y-m-t');
         return [$from,$to];
+    }
+    /** Canonicalize full months so existing monthly closes remain the same record. */
+    public function periodKey(string $from,string $to):string
+    {
+        $from=Books::date($from);$to=Books::date($to);
+        if ($from>$to) throw new DomainException('Choose a valid date range.');
+        $month=substr($from,0,7);
+        if ($this->month($month)===[$from,$to]) return $month;
+        return $from.'..'.$to;
     }
     public function calculate(string $account,string $month,string $basis='profit'): array
     {
@@ -28,7 +42,7 @@ final class MonthlyProfit
             JOIN branches b ON b.id=p.branch_id JOIN companies c ON c.id=b.company_id
             JOIN currencies v ON v.code=c.reporting_currency WHERE p.branch_id=? AND p.kind=? AND p.id=?',[$this->branch,$m[1],$m[2]])[0]
             ?? throw new DomainException('Choose a customer or supplier account.');
-        [$from,$to]=$this->month($month);
+        [$from,$to]=$this->month($month);$month=$this->periodKey($from,$to);
         // Accounting period is determined by posting dates. A later refund or reversal is a later-period adjustment, not a rewrite of a closed month.
         $rows=$this->rows("SELECT d.id,d.day,d.kind,d.reference,n.label,d.reversal_of,
             COALESCE(SUM(CASE WHEN e.account='sales' THEN -e.base_minor ELSE 0 END),0) AS sales,
@@ -66,6 +80,7 @@ final class MonthlyProfit
     }
     public function existing(string $account,string $month): ?array
     {
+        $month=$this->periodKey(...$this->month($month));
         $close=$this->rows('SELECT c.*,u.name AS creator FROM profit_share_closes c JOIN users u ON u.id=c.created_by WHERE c.branch_id=? AND c.account=? AND c.month=? AND NOT EXISTS(SELECT 1 FROM profit_share_cancellations x WHERE x.close_id=c.id)',[$this->branch,$account,$month])[0]??null;
         if (!$close) return null;
         $close['allocations']=$this->rows("SELECT a.*,o.outstanding_minor FROM profit_share_allocations a
@@ -100,15 +115,15 @@ final class MonthlyProfit
                 $share+=['recipient'=>'midnight','name'=>'Midnight retained profit','currency'=>$calc['party']['base'],'precision'=>(int)$calc['party']['precision'],'native'=>$share['amount']];
                 continue;
             }
-            if (!preg_match('/\Acreditor:([1-9]\d*)\z/D',(string)$key,$m)) throw new DomainException('Choose a commission payable account.');
-            $party=$this->rows("SELECT p.id,p.name,p.currency,c.decimals FROM parties p JOIN currencies c ON c.code=p.currency WHERE p.branch_id=? AND p.kind='creditor' AND p.id=?",[$this->branch,$m[1]])[0]??null;
-            if (!$party) throw new DomainException('Choose a commission payable account.');
+            if (!preg_match('/\A(creditor|customer):([1-9]\d*)\z/D',(string)$key,$m)) throw new DomainException('Choose a customer or commission payable account.');
+            $party=$this->rows("SELECT p.id,p.name,p.currency,c.decimals FROM parties p JOIN currencies c ON c.code=p.currency WHERE p.branch_id=? AND p.kind=? AND p.id=?",[$this->branch,$m[1],$m[2]])[0]??null;
+            if (!$party) throw new DomainException('Choose a customer or commission payable account.');
             $native=$book->fromBase($share['amount'],$party['currency'],$calc['to']);
             if ($share['amount']>0 && $native===0) throw new DomainException('One share is too small in the recipient currency.');
             if ($party['currency']!==$calc['party']['base'] && !$this->rows('SELECT r.rate FROM rates r JOIN branches b ON b.id=r.branch_id JOIN branches me ON me.company_id=b.company_id WHERE me.id=? AND r.currency=? AND r.effective<=? LIMIT 1',[$this->branch,$party['currency'],$calc['to']])) {
                 throw new DomainException('Set an exchange rate on or before the month end for the recipient currency.');
             }
-            $share+=['recipient'=>$key,'name'=>$party['name'],'currency'=>$party['currency'],'precision'=>(int)$party['decimals'],'native'=>$native,'id'=>(int)$party['id']];
+            $share+=['recipient'=>$key,'name'=>$party['name'],'currency'=>$party['currency'],'precision'=>(int)$party['decimals'],'native'=>$native,'id'=>(int)$party['id'],'kind'=>$m[1]];
         }
         unset($share);
         $split['retained']=$retained;$split['allocated']=$profit-$retained;
@@ -134,7 +149,7 @@ final class MonthlyProfit
             foreach ($c['allocations'] as $share) {
                 if (!$share['obligation_id']) continue;
                 if ($share['reversed']||$share['outstanding_minor']!==(int)$share['native_minor']) throw new DomainException('A paid or modified distribution cannot be reopened. Review an adjustment instead.');
-                $reversals[]=$book->postWithinTransaction(['kind'=>'reverse','related'=>(int)$share['obligation_id'],'day'=>$to,'reference'=>'Reopen PS-'.$c['id'],'note'=>$reason,'request_key'=>(string)\Symfony\Component\Uid\Uuid::v4()])['id'];
+                $reversals[]=$book->postProfitShareWithinTransaction(['kind'=>'reverse','related'=>(int)$share['obligation_id'],'day'=>$to,'reference'=>'Reopen PS-'.$c['id'],'note'=>$reason,'request_key'=>(string)\Symfony\Component\Uid\Uuid::v4()])['id'];
             }
             $this->db->prepare('INSERT INTO profit_share_cancellations(close_id,reversed_documents,reason,created_by) VALUES (?,?,?,?)')->execute([$c['id'],json_encode($reversals,JSON_THROW_ON_ERROR),$reason,$actor]);
             $this->db->prepare('INSERT INTO audit_events(user_id,action,detail) VALUES(?,?,?)')->execute([$actor,'Reopen profit sharing','PS-'.$c['id'].' · '.$reason]);
@@ -148,10 +163,11 @@ final class MonthlyProfit
         try {
             $access=$this->rows('SELECT a.delegate_id,u.is_admin,s.role FROM users u LEFT JOIN profit_share_access a ON a.singleton=1 LEFT JOIN branch_staff s ON s.user_id=u.id AND s.branch_id=? WHERE u.id=?',[$this->branch,$actor])[0]??null;
             if (!$access||(!$access['is_admin']&&((int)$access['delegate_id']!==$actor||$access['role']!=='cashier'))) throw new DomainException('Profit sharing access required.');
+            $month=$this->periodKey(...$this->month($month));
             $already=$this->existing($account,$month);
             if ($already) throw new DomainException('This account and month are already closed.');
             $calc=$this->calculate($account,$month,$basis);
-            if ($calc['to']>=date('Y-m-d')) throw new DomainException('Close only a completed calendar month.');
+            if ($calc['to']>=date('Y-m-d')) throw new DomainException('The closing date must be before today.');
             if (!$calc['rows']) throw new DomainException('No posted profit activity in this month.');
             $allocation=$this->allocationPreview($calc,$percentages,$actor);
             if (!hash_equals($this->signature($calc,$allocation),$signature)) throw new DomainException('The figures changed. Review the calculated shares again.');
@@ -172,7 +188,7 @@ final class MonthlyProfit
             foreach ($allocation['shares'] as $share) {
                 $doc=null;
                 if ($share['recipient']!=='midnight'&&$share['amount']>0) {
-                    $doc=$book->postWithinTransaction(['kind'=>'liability','creditor'=>$share['id'],'amount'=>Amounts::format($share['amount'],(int)$calc['party']['precision']),
+                    $doc=$book->postProfitShareWithinTransaction(['kind'=>$share['kind']==='customer'?'profit_share_credit':'liability',$share['kind']=>$share['id'],'amount'=>Amounts::format($share['amount'],(int)$calc['party']['precision']),
                         'currency'=>$base,'day'=>$calc['to'],'reference'=>'PS-'.$id,'category'=>'Profit-sharing commissions','request_key'=>(string)\Symfony\Component\Uid\Uuid::v4()])['id'];
                     $native=$this->rows('SELECT native_minor FROM entries WHERE document_id=? AND account=?',[$doc,$share['recipient']])[0]['native_minor']??null;
                     if ($native===null||-(int)$native!==$share['native']) throw new DomainException('Recipient conversion changed. Review the shares again.');
