@@ -59,6 +59,9 @@ final class Language extends AbstractExtension implements EventSubscriberInterfa
         if ($arabic !== null) {
             return str_replace($key,$arabic,$text);
         }
+        if (preg_match('/^Verify the historical exchange rate for ([A-Z]{3}) on (\d{4}-\d{2}-\d{2}) before importing\.$/', $text, $m)) {
+            return 'تحقق من سعر الصرف التاريخي لعملة '.$m[1].' بتاريخ '.$m[2].' قبل الاستيراد.';
+        }
         if (preg_match('/^No exchange rate for ([A-Z]{3}) yet\./', $text, $m)) {
             return 'لا يوجد سعر صرف لعملة '.$m[1].' بعد. يمكن للمسؤول إضافته من لوحة الإدارة عبر تحديد سعر الصرف.';
         }

@@ -21,7 +21,7 @@ final class TrialReset
     ];
     // Preserve settings/security history. Trial document references must not point at newly reused IDs.
     private const AUDIT_WHERE="action IN ('post','Amend document','Delete document','approval requested','approve','discard entry','import','cancel import',
-        'Archive mistaken account','Match profit settlement','Close profit sharing','Reopen profit sharing','installment','account maturity','close period','revalue')
+        'Archive mistaken account','Correct import rate','Match profit settlement','Close profit sharing','Reopen profit sharing','installment','account maturity','close period','revalue')
         OR detail GLOB '*D-[0-9]*' OR detail GLOB '*T-[0-9]*'";
     
 
