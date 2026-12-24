@@ -582,6 +582,14 @@ with tempfile.TemporaryDirectory() as temp:
         assert 'value="Typoo"' in call(f"/settings?directory=1&edit=party:{party}")
         edit=dict(_token=token,directory="party",record=party,reason="Typo",name="Corrected",detail="Contact")
         assert 'Corrected' in call("/settings?directory=1&kind=customer",dict(edit,action="Edit account"))
+        type_editor=call(f"/settings?directory=1&edit=party:{party}")
+        assert 'name="account_kind"' in type_editor and 'name="confirm_type"' in type_editor
+        assert 'Confirm the account type correction.' in call("/settings?directory=1&kind=customer",dict(edit,action="Edit account",account_kind="supplier"))
+        assert conn.execute("SELECT kind FROM parties WHERE id=?",(party,)).fetchone()==("customer",)
+        changed=call("/settings?directory=1&kind=customer",dict(edit,action="Edit account",account_kind="supplier",confirm_type="1"))
+        assert 'Corrected' in changed and 'data-kind="supplier"' in changed
+        assert conn.execute("SELECT kind,currency FROM parties WHERE id=?",(party,)).fetchone()==("supplier","USD")
+        assert conn.execute("SELECT COUNT(*) FROM audit_events WHERE action='Edit account' AND json_extract(detail,'$.before.id')=? AND json_extract(detail,'$.kind')='supplier'",(party,)).fetchone()==(1,)
         call("/settings",dict(edit,action="Delete unused account"))
         assert not conn.execute("SELECT id FROM parties WHERE id=?",(party,)).fetchone()
         call("/settings",dict(edit,action="Delete unused account",record=1))
@@ -848,6 +856,31 @@ with tempfile.TemporaryDirectory() as temp:
         assert conn.execute("SELECT * FROM entries ORDER BY id").fetchall()==before
         call("/dashboard?branch=1&in=USD")
         print("PASS dashboard currency switching preserves native and booked amounts, using saved rates and excluding future entries")
+        # Used legacy account can be corrected from the directory without recalculating its values.
+        token=field(call("/settings?directory=1"),"_token")
+        party=conn.execute("INSERT INTO parties(branch_id,kind,name,currency,detail) VALUES(99,'customer','Type test','SDG','Legacy')").lastrowid
+        key=str(uuid.uuid4())
+        original=conn.execute("""INSERT INTO documents(branch_id,user_id,kind,day,due,reference,details,request_key,fingerprint)
+            VALUES(99,1,'opening_party','2026-01-03','2026-01-03','Legacy ref','{}',?,?)""",(key,key)).lastrowid
+        conn.executemany("INSERT INTO entries(document_id,account,currency,native_minor,base_minor,rate) VALUES(?,?,?,?,?,?)",
+            [(original,f"customer:{party}","SDG",-1300000,-100,"13000"),(original,"equity","USD",100,100,"1")])
+        batch=conn.execute("INSERT INTO imports(branch_id,user_id,name,documents) VALUES(99,1,'test import',?)",(json.dumps([original]),)).lastrowid
+        conn.commit()
+        original_rows=conn.execute("SELECT * FROM entries WHERE document_id=?",(original,)).fetchall()
+        form=dict(_token=token,action="Edit account",directory="party",record=party,account_kind="supplier",
+            confirm_type="1",name="Type test",detail="Supplier",reason="Wrong type")
+        changed=call("/settings?directory=1&kind=customer",form)
+        assert "Saved." in changed and "Type test" in changed
+        assert conn.execute("SELECT kind,currency FROM parties WHERE id=?",(party,)).fetchone()==("supplier","SDG")
+        assert conn.execute("SELECT * FROM entries WHERE document_id=?",(original,)).fetchall()==original_rows
+        replacement=json.loads(conn.execute("SELECT documents FROM imports WHERE id=?",(batch,)).fetchone()[0])[0]
+        assert conn.execute("SELECT currency,native_minor,base_minor,rate FROM entries WHERE document_id=? AND account=?",(replacement,f"supplier:{party}")).fetchone()==("SDG",-1300000,-100,"13000")
+        assert conn.execute("SELECT SUM(native_minor) FROM ledger WHERE branch_id=99 AND account=?",(f"customer:{party}",)).fetchone()==(0,)
+        count=conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]
+        call("/settings?directory=1",form)
+        assert conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]==count
+        print("PASS admin account type correction of imported history through directory, immutable original entries and retry safety")
+
 
         client = request.build_opener(request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         page = call("/login")
