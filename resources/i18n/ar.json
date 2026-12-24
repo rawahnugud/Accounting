@@ -1284,5 +1284,10 @@
   "Current equivalent": "القيمة الحالية المكافئة",
   "Cash, receivables and payables use native balances converted at the saved exchange rates. Sales and profit use booked reporting values. Changing the display currency does not change any entry.": "تُحوّل أرصدة النقد والمستحقات والمدفوعات من عملاتها الأصلية وفق أسعار الصرف المحفوظة. وتُعرض المبيعات والأرباح بالقيم الدفترية المسجلة. تغيير عملة العرض لا يغيّر أي قيد.",
   "Later-dated rate (not yet effective)": "سعر بتاريخ لاحق (لم يدخل حيز التنفيذ بعد)",
-  "Balance equivalents unavailable. Check saved exchange rates for:": "القيم المكافئة للأرصدة غير متاحة. تحقق من أسعار الصرف المحفوظة للعملات:"
+  "Balance equivalents unavailable. Check saved exchange rates for:": "القيم المكافئة للأرصدة غير متاحة. تحقق من أسعار الصرف المحفوظة للعملات:",
+  "This account has linked or non-imported activity. Review it before changing its type.": "يوجد لهذا الحساب نشاط مرتبط أو غير مستورد. راجعه قبل تغيير نوعه.",
+  "An account with this name and type already exists. Review it before changing the account type.": "يوجد حساب بهذا الاسم والنوع بالفعل. راجعه قبل تغيير نوع الحساب.",
+  "Confirm the account type correction.": "أكد تصحيح نوع الحساب.",
+  "Imported history will be reversed and reposted at its original values. Linked or locked records cannot be changed here.": "سيتم عكس القيود المستوردة وإعادة تسجيلها بقيمها الأصلية. لا يمكن تعديل القيود المرتبطة أو المقفلة هنا.",
+  "This statement account was reclassified. Select its corrected account type.": "تم تصحيح نوع حساب هذا الكشف. اختر النوع الصحيح للحساب."
 }
