@@ -5,10 +5,11 @@
 {% set filterQuery=app.request.query.get('q','') %}
 {% set edit=app.request.query.get('edit','') %}
 {% set records=[] %}
-{% for p in parties %}{% set records=records|merge([p|merge({key:'party:'~p.id,statement:p.kind~':'~p.id})]) %}{% endfor %}
-{% for b in banks %}{% set records=records|merge([b|merge({key:'bank:'~b.id,statement:'cash:'~b.id})]) %}{% endfor %}
+{% set archivedView=app.request.query.get('archived')=='1' %}
+{% for p in parties|filter(p=>archivedView ? p.archived : not p.archived) %}{% set records=records|merge([p|merge({key:'party:'~p.id,statement:p.kind~':'~p.id})]) %}{% endfor %}
+{% for b in banks|filter(b=>not archivedView) %}{% set records=records|merge([b|merge({key:'bank:'~b.id,statement:'cash:'~b.id})]) %}{% endfor %}
 {% set records=records|sort((a,b)=>a.name|lower <=> b.name|lower) %}
-{% set back={directory:1,kind:filterKind,currency:filterCurrency,q:filterQuery} %}
+{% set back={directory:1,kind:filterKind,currency:filterCurrency,q:filterQuery,archived:archivedView?'1':'0'} %}
 <div class="directory-page">
 <div class="directory-top">
   <div class="directory-find"><label for="account-directory-search">{{ 'Search accounts'|ui }}</label><div class="directory-input">{{ icon('search') }}<input type="search" id="account-directory-search" value="{{ filterQuery }}" placeholder="{{ 'Name, account number or contact'|ui }}" autocomplete="off"></div></div>
@@ -19,8 +20,9 @@
 {% for kind,text in {'':'All accounts'}|merge(types) %}
 <a href="{{ path('control',back|merge({kind:kind})) }}" data-directory-kind="{{ kind }}" aria-current="{{ filterKind==kind?'page':'false' }}">{{ text|ui }} <bdi>{{ kind?records|filter(a=>a.kind==kind)|length:records|length }}</bdi></a>
 {% endfor %}
+<a href="{{ path('control',{directory:1,archived:archivedView?'0':'1'}) }}">{{ (archivedView?'Active accounts':'Archived accounts')|ui }} <bdi>{{ parties|filter(p=>p.archived)|length }}</bdi></a>
 </nav>
-{% if edit %}
+{% if edit and not archivedView %}
 {% for row in records|filter(a=>a.key==edit) %}
 <section class="directory-edit" aria-labelledby="directory-edit-heading">
 <header><div><p>{{ 'Manage account'|ui }}</p><h2 id="directory-edit-heading">{{ row.name }} <bdi>{{ row.currency }}</bdi></h2></div><a class="secondary button" href="{{ path('control',back) }}">{{ 'Cancel'|ui }}</a></header>
@@ -33,8 +35,9 @@
 <label id="directory-type-confirm" style="display:none"><span>{{ 'Imported history will be reversed and reposted at its original values. Linked or locked records cannot be changed here.'|ui }}</span><span><input type="checkbox" name="confirm_type" value="1" style="width:auto;min-height:0"> {{ 'Confirm the account type correction.'|ui }}</span></label>
 <script>(()=>{const kind=document.getElementById('directory-account-kind'),confirm=document.getElementById('directory-type-confirm'),check=confirm.querySelector('input');const sync=()=>{const changed=kind.value!==kind.dataset.original;confirm.style.display=changed?'':'none';check.required=changed;if(!changed)check.checked=false;};kind.addEventListener('change',sync);sync();})();</script>
 {% endif %}
+<label>{{ 'Currency'|ui }}<select name="account_currency" {{ row.has_activity?'disabled' }}>{% for c in currencies %}<option value="{{ c.code }}" {{ row.currency==c.code?'selected' }}>{{ c.code }}</option>{% endfor %}</select>{% if row.has_activity %}<small>{{ 'Currency cannot be changed after recorded activity.'|ui }}</small>{% endif %}</label>
 <label>{{ 'Reason for correction'|ui }}<input name="reason" required></label>
-<div class="directory-edit-actions"><button name="action" value="Edit account">{{ icon('edit') }} {{ 'Edit account'|ui }}</button><details class="directory-delete"><summary>{{ 'Delete unused account'|ui }}</summary><p>{{ 'Only accounts with no recorded activity can be deleted.'|ui }}</p><button class="danger" name="action" value="Delete unused account">{{ icon('delete') }} {{ 'Delete unused account'|ui }}</button></details></div>
+<div class="directory-edit-actions"><button name="action" value="Edit account">{{ icon('edit') }} {{ 'Edit account'|ui }}</button><details class="directory-delete"><summary>{{ 'Delete unused account'|ui }}</summary><p>{{ 'Only accounts with no recorded activity can be deleted.'|ui }}</p><button class="danger" name="action" value="Delete unused account">{{ icon('delete') }} {{ 'Delete unused account'|ui }}</button></details>{% if row.key starts with 'party:' and row.kind!='employee' %}<details class="directory-delete"><summary>{{ 'Archive mistaken account'|ui }}</summary><p>{{ 'Only independent imported balances can be reversed. Historical entries and audit logs are retained; linked or locked records are blocked.'|ui }}</p><label><span><input type="checkbox" name="confirm_archive" value="1" style="width:auto;min-height:0"> {{ 'Confirm removal of the mistaken account.'|ui }}</span></label><button class="danger" name="action" value="Archive mistaken account">{{ icon('delete') }} {{ 'Archive mistaken account'|ui }}</button></details>{% endif %}</div>
 </form></section>
 {% endfor %}{% endif %}
 <section class="directory-register">
@@ -45,7 +48,7 @@
 <article class="directory-row" data-directory-row data-kind="{{ a.kind }}" data-currency="{{ a.currency }}" data-search="{{ (a.name~' '~a.detail|default('')~' '~a.job_title|default('')~' '~a.branch)|lower }}">
 <div class="directory-identity"><span class="directory-avatar" aria-hidden="true">{{ icon(a.kind in ['bank','safe']?'cash':(a.kind=='employee'?'user':'party')) }}</span><div><a class="directory-name" href="{{ path('office',{branch:a.branch_id,section:'statement',account:a.statement}) }}">{{ a.name }}</a>{% if branches|length>1 or a.detail|default('') or a.job_title|default('') %}<small class="directory-meta">{{ branches|length>1?a.branch~' · ':'' }}{{ a.job_title|default('') }} {{ a.detail|default('') }}</small>{% endif %}</div></div>
 <span><span class="kind-pill {{ a.kind }}">{{ a.kind|ui }}</span></span><bdi class="directory-currency">{{ a.currency }}</bdi>
-<div class="directory-row-actions"><a href="{{ path('office',{branch:a.branch_id,section:'statement',account:a.statement}) }}">{{ icon('statement') }} <span>{{ 'Statement'|ui }}</span></a><a class="directory-manage" data-edit="{{ a.key }}" href="{{ path('control',back|merge({edit:a.key})) }}">{{ icon('edit') }} <span>{{ 'Edit'|ui }}</span></a></div>
+<div class="directory-row-actions"><a href="{{ path('office',{branch:a.branch_id,section:'statement',account:a.statement}) }}">{{ icon('statement') }} <span>{{ 'Statement'|ui }}</span></a>{% if not archivedView %}<a class="directory-manage" data-edit="{{ a.key }}" href="{{ path('control',back|merge({edit:a.key})) }}">{{ icon('edit') }} <span>{{ 'Edit'|ui }}</span></a>{% endif %}</div>
 </article>
 {% endfor %}
 </div>
