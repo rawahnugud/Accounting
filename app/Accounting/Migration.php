@@ -54,7 +54,7 @@ final class Migration
     public function export(string $sheet): string
     {
         if ($sheet==='accounts') {
-            return self::csv(self::ACCOUNTS,$this->books->rows("SELECT kind AS type,name,currency,detail AS details FROM parties WHERE branch_id=?
+            return self::csv(self::ACCOUNTS,$this->books->rows("SELECT kind AS type,name,currency,detail AS details FROM parties WHERE branch_id=? AND id NOT IN (SELECT party_id FROM archived_parties)
                 UNION ALL SELECT kind,name,currency,'' FROM cash_accounts WHERE branch_id=? ORDER BY 1,2",[$this->branch,$this->branch]));
         }
         $names=[];
