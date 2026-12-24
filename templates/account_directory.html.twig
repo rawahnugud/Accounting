@@ -27,7 +27,12 @@
 <form class="directory-entry" method="post" action="{{ path('control',back) }}">
 {{ include('csrf.html.twig') }}<input type="hidden" name="directory" value="{{ row.key starts with 'bank:'?'bank':'party' }}"><input type="hidden" name="record" value="{{ row.id }}">
 <label>{{ 'Name'|ui }}<input name="name" value="{{ row.name }}" maxlength="200" required></label>
-{% if not (row.key starts with 'bank:') %}<label>{{ 'Details'|ui }}<textarea name="detail" rows="2" maxlength="500">{{ row.detail }}</textarea></label>{% endif %}
+{% if not (row.key starts with 'bank:') %}
+<label>{{ 'Account type'|ui }}<select name="account_kind" id="directory-account-kind" data-original="{{ row.kind }}">{% for kind in ['customer','supplier','creditor','employee'] %}<option value="{{ kind }}" {{ row.kind==kind?'selected' }}>{{ kind|ui }}</option>{% endfor %}</select></label>
+<label>{{ 'Details'|ui }}<textarea name="detail" rows="2" maxlength="500">{{ row.detail }}</textarea></label>
+<label id="directory-type-confirm" style="display:none"><span>{{ 'Imported history will be reversed and reposted at its original values. Linked or locked records cannot be changed here.'|ui }}</span><span><input type="checkbox" name="confirm_type" value="1" style="width:auto;min-height:0"> {{ 'Confirm the account type correction.'|ui }}</span></label>
+<script>(()=>{const kind=document.getElementById('directory-account-kind'),confirm=document.getElementById('directory-type-confirm'),check=confirm.querySelector('input');const sync=()=>{const changed=kind.value!==kind.dataset.original;confirm.style.display=changed?'':'none';check.required=changed;if(!changed)check.checked=false;};kind.addEventListener('change',sync);sync();})();</script>
+{% endif %}
 <label>{{ 'Reason for correction'|ui }}<input name="reason" required></label>
 <div class="directory-edit-actions"><button name="action" value="Edit account">{{ icon('edit') }} {{ 'Edit account'|ui }}</button><details class="directory-delete"><summary>{{ 'Delete unused account'|ui }}</summary><p>{{ 'Only accounts with no recorded activity can be deleted.'|ui }}</p><button class="danger" name="action" value="Delete unused account">{{ icon('delete') }} {{ 'Delete unused account'|ui }}</button></details></div>
 </form></section>
