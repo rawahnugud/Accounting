@@ -302,11 +302,21 @@ final class Migration
         return $this->books->rows('SELECT id FROM documents WHERE branch_id=? AND request_key IN ('.implode(',',array_fill(0,count($keys),'?')).') ORDER BY id LIMIT 1',[$this->branch,...$keys])[0] ?? null;
     }
 
-    private function post(array $f,string $alias=''): array
+    private function post(array $f,string $alias='',bool $statement=false): array
     {
         $old=$this->existingDocument($f,$alias);
         if ($old) { return ["Already imported as D-{$old['id']}",null]; }
         unset($f['_type_aliases']);
+        if ($statement) {
+            $r=$this->books->displayRate($f['currency'],$f['day']);
+            $scaled=Amounts::parse($r['rate'],6);
+            // Never silently backdate a later exchange rate or reuse the known legacy SDG-base placeholders.
+            if (($r['effective'] ?? $f['day'])>$f['day'] ||
+                ($r['base']==='USD' && (($f['currency']==='SDG' && $scaled===1000000) ||
+                    ($f['currency']==='AED' && in_array($scaled,[367000000,3400000000],true))))) {
+                throw new DomainException("Verify the historical exchange rate for {$f['currency']} on {$f['day']} before importing.");
+            }
+        }
         // Old books can list a ticket number twice (for example a resold seat), so imports skip the duplicate ticket check.
         return [null,$this->books->postWithinTransaction(array_filter($f,fn($v)=>$v!=='')+['duplicate_ok'=>'1'])['id']];
     }
@@ -441,7 +451,7 @@ final class Migration
                 if (!$this->existingDocument($f) && $current()!==0) {
                     throw new DomainException('This account already has a balance in this system.');
                 }
-                return $this->post($f);
+                return $this->post($f,'',true);
             }];
             return $jobs;
         }
@@ -449,12 +459,12 @@ final class Migration
             $day=$period[1] ?? $lines[0]['date'];
             $jobs[]=[$where.'opening',"Opening $name · $day · ".$shown($opening),function() use ($entry,$day,$opening,$current) {
                 $f=$entry($day,$opening,'Opening balance','Opening balance from the old system');
-                if ($this->existingDocument($f)) { return $this->post($f); }
+                if ($this->existingDocument($f)) { return $this->post($f,'',true); }
                 $now=$current();
                 // A later statement continues an earlier one: its opening is already the balance here.
                 if ($now===$opening) { return ['Opening matches the balance already here',null]; }
                 if ($now!==0) { throw new DomainException('This account has a different balance here. Import the earlier statement first.'); }
-                return $this->post($f);
+                return $this->post($f,'',true);
             }];
         }
         $posted=[]; $occurrences=[];
@@ -472,7 +482,7 @@ final class Migration
                     $f['request_key']=$repeat($original);
                     $f['_type_aliases']=array_map($repeat,$f['_type_aliases']);
                 }
-                if ($this->existingDocument($f)) { return $this->post($f); }
+                if ($this->existingDocument($f)) { return $this->post($f,'',true); }
                 if ($l['receipt']!=='') {
                     $overlap=$this->books->rows("SELECT d.id FROM documents d JOIN entries e ON e.document_id=d.id WHERE d.branch_id=? AND d.day=? AND d.reference=? AND e.account=? AND d.kind=?",[$this->branch,$f['day'],$f['reference'],$holder.':'.$f[$holder],$posting]);
                     foreach ($overlap as $old) {
@@ -482,7 +492,7 @@ final class Migration
                 if ($cash && $current()!==$l['running']-$l['net']) {
                     throw new DomainException('The bank or cash safe balance does not match the previous statement line. Review earlier imports or existing entries.');
                 }
-                $result=$this->post($f);
+                $result=$this->post($f,'',true);
                 if ($result[1]!==null) { $posted[(int)$result[1]]=true; }
                 return $result;
             }];
