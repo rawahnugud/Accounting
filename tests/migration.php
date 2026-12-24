@@ -356,3 +356,69 @@ $blocked=$m->load([['wrong.csv',$dual('Conflict demo','USD')]],true,'supplier','
 same($blocked['ok'],false); same($count(),$before);
 same((int)$db->query("SELECT COUNT(*) FROM parties WHERE name LIKE 'Conflict demo%'")->fetchColumn(),2);
 pass('same-name currencies get separate ledger IDs; shared receipt references, batch preview, duplicate protection and independent reversal');
+
+// The type correction of an imported account keeps the ID and historical rate,
+// reverses originals, copies exact lines, and keeps import cancellation working.
+$sample=[['type.csv',$dual('Type correction','SDG')]];
+$batch=$m->load($sample,true,'customer','history');
+same($batch['documents'],2);
+$id=(int)$db->query("SELECT id FROM parties WHERE name='Type correction'")->fetchColumn();
+$old=$db->query("SELECT * FROM parties WHERE id=$id")->fetch(PDO::FETCH_ASSOC);
+$given=$db->query("SELECT e.document_id,e.currency,e.native_minor,e.base_minor,e.rate FROM entries e WHERE account='customer:$id' ORDER BY document_id")->fetchAll(PDO::FETCH_ASSOC);
+$before=$count();
+$db->exec('BEGIN IMMEDIATE');
+$result=(new App\Accounting\AccountTypeCorrection($db,1))->change($old,'supplier','Type correction','Supplier','Wrong type');
+$db->prepare("INSERT INTO audit_events(user_id,action,detail) VALUES(1,'Edit account',?)")->execute([json_encode($result,JSON_THROW_ON_ERROR)]);
+$db->exec('COMMIT');
+same($count(),$before+4);
+same($balance("customer:$id"),0); same($balance("supplier:$id"),250000);
+same($db->query("SELECT kind FROM parties WHERE id=$id")->fetchColumn(),'supplier');
+foreach ($given as $e) {
+    $replacement=$result['replacements'][$e['document_id']];
+    $line=$db->query("SELECT currency,native_minor,base_minor,rate FROM entries WHERE document_id=$replacement AND account='supplier:$id'")->fetch(PDO::FETCH_ASSOC);
+    unset($e['document_id']); same($line,$e);
+}
+same((int)$db->query("SELECT COUNT(*) FROM (SELECT document_id FROM entries GROUP BY document_id HAVING SUM(base_minor)<>0)")->fetchColumn(),0);
+$before=$count();
+same($m->load($sample,true,'supplier','history')['documents'],0);
+same($m->load($sample,true,'customer','history')['ok'],false);
+same($count(),$before);
+same($m->undo($batch['batch']),2);
+same($balance("supplier:$id"),0);
+same($balance("customer:$id"),0);
+pass('account type correction preserves exact foreign amounts, posting dates and audit; prevents duplicate statement import and keeps cancellation working');
+
+// Linked/native live transaction must not allow type changes, even with a valid reason.
+$db->exec("INSERT INTO parties(branch_id,kind,name,currency) VALUES(1,'customer','Live account','USD')");
+$live=(int)$db->lastInsertId();
+(new App\Accounting\Books($db,1,1))->transact(['kind'=>'opening_party','customer'=>(string)$live,'currency'=>'USD','amount'=>'50','day'=>'2026-01-01','reference'=>'Live balance','request_key'=>(string)Symfony\Component\Uid\Uuid::v4()]);
+$before=$count(); $original=$db->query('SELECT * FROM parties WHERE id='.$live)->fetch(PDO::FETCH_ASSOC);
+$db->exec('BEGIN IMMEDIATE');
+try {
+    (new App\Accounting\AccountTypeCorrection($db,1))->change($original,'supplier','No change','','Wrong type');
+    throw new RuntimeException('Expected refusal for live activity');
+} catch (DomainException $e) {
+    $db->exec('ROLLBACK');
+}
+same($count(),$before);
+same($db->query('SELECT kind FROM parties WHERE id='.$live)->fetchColumn(),'customer');
+pass('account type correction rejects linked/live transactions without changing data');
+
+// A failed correction must roll back every attempted posting and leave imports unchanged.
+$lockedSample=[['locked.csv',$dual('Locked type','USD')]];
+$lockedBatch=$m->load($lockedSample,true,'customer','history');
+$lockedId=(int)$db->query("SELECT id FROM parties WHERE name='Locked type'")->fetchColumn();
+$db->exec("INSERT INTO periods VALUES(1,'2026-06-01')");
+$old=$db->query("SELECT * FROM parties WHERE id=$lockedId")->fetch(PDO::FETCH_ASSOC);
+$before=$count();
+$idsBefore=$db->query('SELECT documents FROM imports WHERE id='.$lockedBatch['batch'])->fetchColumn();
+$db->exec('BEGIN IMMEDIATE');
+try {
+    (new App\Accounting\AccountTypeCorrection($db,1))->change($old,'supplier','Locked type','','Wrong type');
+    throw new RuntimeException('Expected locked period refusal');
+} catch (DomainException $e) { $db->exec('ROLLBACK'); }
+same($count(),$before);
+same($db->query("SELECT kind FROM parties WHERE id=$lockedId")->fetchColumn(),'customer');
+same($db->query('SELECT documents FROM imports WHERE id='.$lockedBatch['batch'])->fetchColumn(),$idsBefore);
+same($balance("customer:$lockedId"),250000);
+pass('closed period correction rolls back all documents, account type and import batch');
