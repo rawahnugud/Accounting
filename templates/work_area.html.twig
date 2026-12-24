@@ -14,6 +14,7 @@
 {% block page_intro %}<p class="page-intro no-print">{{ workspaceGuides[section][1]|ui }}</p>{% endblock %}
 {% block content %}
 {% import _self as links %}
+{% set restricted=info.permissions is defined and info.permissions is not null %}
 {% set here=app.request.pathInfo~(app.request.queryString?'?'~app.request.queryString:'') %}
 {% if section=='accounts' %}
 {% set scope=category|lower|replace({' ':'-'}) %}
@@ -65,11 +66,12 @@
 <div class="task-links">
 {% if info.role!='viewer' %}
 {% for task,label in {'sale':'Ticket and service operations','refund':'Issue a customer credit','customer-refund':'Pay a customer refund'} %}
-{{ links.task(branch,task,label) }}
+{% if not restricted or (task in ['sale','refund'] and 'sales' in info.permissions) or (task=='customer-refund' and 'payments' in info.permissions) %}{{ links.task(branch,task,label) }}{% endif %}
 {% endfor %}
+{% if restricted and 'payments' in info.permissions %}{{ links.task(branch,'receipt','Receive a customer payment') }}{{ links.task(branch,'supplier-payment','Pay a supplier') }}{{ links.task(branch,'supplier-refund','Receive a supplier refund') }}{% endif %}
 {% endif %}
-<a href="{{ path('office',{branch:branch,section:'statement',list:'customer'}) }}">{{ 'Account statement'|ui }}</a>
-<a href="{{ path('office',{branch:branch,section:'ledger'}) }}">{{ 'Daily journal'|ui }}</a>
+{% if not restricted or 'accounts' in info.permissions %}<a href="{{ path('office',{branch:branch,section:'statement',list:'customer'}) }}">{{ 'Account statement'|ui }}</a>{% endif %}
+{% if not restricted or 'journal' in info.permissions %}<a href="{{ path('office',{branch:branch,section:'ledger'}) }}">{{ 'Daily journal'|ui }}</a>{% endif %}
 </div>
 {% elseif section=='staff-salaries' %}
 {{ include('quick_add.html.twig',{quickPage:section}) }}
@@ -83,6 +85,8 @@
 <a href="{{ path('control',{setup:'salary terms'}) }}">{{ 'Employee salary terms'|ui }}</a>
 <a href="{{ path('control',{setup:'leave'}) }}">{{ 'Record staff leave'|ui }}</a>
 </div>
+{% elseif restricted and 'staff' in info.permissions and info.role=='cashier' %}
+<div class="task-links">{% for task,label in {'payroll':'Record salary owed','salary-payment':'Pay a salary','advance':'Give a staff advance','recovery':'Deduct an advance from salary'} %}{{ links.task(branch,task,label) }}{% endfor %}</div>
 {% else %}<p>{{ 'Payroll and staff settings are available to administrators.'|ui }}</p>{% endif %}
 {% else %}
 {% set safe=section=='cash-safe' %}
@@ -92,6 +96,7 @@
 {% set operations={'all':'All accounts','deposit':safe?'Cash receipt':'Bank deposit','withdrawal':safe?'Cash payment':'Bank withdrawal','statement':'Account statement'} %}
 {% set active=app.request.query.get('action','all') %}
 {% if info.role=='viewer' %}{% set operations={'all':'All accounts','statement':'Account statement'} %}{% endif %}
+{% if restricted and 'accounts' not in info.permissions %}{% set operations=operations|filter((label,key)=>key!='statement') %}{% endif %}
 {% if active not in operations|keys %}{% set active='all' %}{% endif %}
 {{ include('quick_add.html.twig',{quickPage:section,quickView:active}) }}
 {% if info.role=='admin' %}<a class="directory-inline-link" href="{{ path('control',{directory:1,kind:safe?'safe':'bank'}) }}">{{ icon('list') }} {{ 'Account directory'|ui }}</a>{% endif %}
@@ -100,6 +105,7 @@
 </nav>
 {% if safe and active=='deposit' %}
 {% set sourceActions={'receipt':['Customer payment','receipt','cash',cashParams],'transfer':['Transfer from a bank or another safe','transfer','destination',toParams]} %}
+{% if restricted and 'payments' not in info.permissions %}{% set sourceActions=sourceActions|filter((a,k)=>k!='receipt') %}{% endif %}
 {% if info.role=='admin' %}{% set sourceActions=sourceActions|merge({owner:['Owner contribution','deposit','cash',cashParams]}) %}{% endif %}
 <section id="add-cash" class="cash-intake studio-cash-intake" aria-labelledby="cash-intake-heading">
 <header class="studio-area-head"><span class="workspace-icon">{{ icon('receipt') }}</span><div><h2 id="cash-intake-heading">{{ 'Where did the cash come from?'|ui }}</h2><p>{{ 'Choose the source first, then the receiving safe.'|ui }}</p></div></header>
@@ -119,12 +125,12 @@
 <div class="work-list studio-cash-list">
 {% for a in directory %}
 <section class="card work-directory"><div class="work-card-head"><span class="workspace-icon">{{ icon(safe?'payroll':'cash') }}</span><h2>{{ a.name }}</h2><bdi class="work-currency">{{ a.currency }}</bdi></div><div class="studio-account-balance"><span>{{ 'Book balance'|ui }}<small><bdi>{{ a.balance_day }}</bdi></small></span><strong class="{{ a.negative?'negative' }}"><bdi>{{ a.balance }} {{ a.currency }}</bdi></strong></div>
-{% if active in ['all','statement'] %}<a class="work-statement" href="{{ path('office',{branch:branch,section:'statement',account:'cash:'~a.id,list:desk}) }}">{{ icon('statement') }} {{ 'Account statement'|ui }}</a>{% endif %}
+{% if active in ['all','statement'] and (not restricted or 'accounts' in info.permissions) %}<a class="work-statement" href="{{ path('office',{branch:branch,section:'statement',account:'cash:'~a.id,list:desk}) }}">{{ icon('statement') }} {{ 'Account statement'|ui }}</a>{% endif %}
 {% if info.role!='viewer' and active in ['all','deposit'] %}
 <details{{ active=='deposit'?' open' }}><summary>{{ operations.deposit|ui }}</summary>
 <div class="work-actions">
 {{ links.task(branch,'transfer','Transfer in from another bank or safe',{destination:a.id}|merge(toParams)) }}
-{{ links.task(branch,'receipt','Receive a customer payment',{cash:a.id}|merge(cashParams)) }}
+{% if not restricted or 'payments' in info.permissions %}{{ links.task(branch,'receipt','Receive a customer payment',{cash:a.id}|merge(cashParams)) }}{% endif %}
 {% if info.role=='admin' %}{{ links.task(branch,'deposit','Record an owner contribution',{cash:a.id}|merge(cashParams)) }}{% endif %}
 </div></details>
 {% endif %}
@@ -132,7 +138,7 @@
 <details{{ active=='withdrawal'?' open' }}><summary>{{ operations.withdrawal|ui }}</summary>
 <div class="work-actions">
 {{ links.task(branch,'transfer','Transfer out to another bank or safe',{cash:a.id}|merge(cashParams)) }}
-{{ links.task(branch,'supplier-payment','Pay a supplier',{cash:a.id}|merge(cashParams)) }}
+{% if not restricted or 'payments' in info.permissions %}{{ links.task(branch,'supplier-payment','Pay a supplier',{cash:a.id}|merge(cashParams)) }}{% endif %}
 {{ links.task(branch,'fee','Record a fee or expense',{cash:a.id}|merge(cashParams)) }}
 {% if info.role=='admin' %}{{ links.task(branch,'withdrawal','Record an owner withdrawal',{cash:a.id}|merge(cashParams)) }}{% endif %}
 </div></details>
