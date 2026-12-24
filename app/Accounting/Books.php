@@ -194,6 +194,7 @@ final class Books
         if (!$admin && $access['role']!=='cashier') { throw new DomainException('Posting permission required.'); }
         $kind=$f['kind'] ?? '';
         if ($kind==='profit_share_credit') throw new DomainException('This historical profit-sharing entry is locked.');
+        if (!$admin && !StaffPermissions::operation(StaffPermissions::read($this->db,$this->actor,$this->branch),$kind==='reverse'?($this->rows('SELECT kind FROM documents WHERE branch_id=? AND id=?',[$this->branch,(int)($f['related'] ?? 0)])[0]['kind'] ?? ''):$kind)) { throw new DomainException('Posting permission required.'); }
         if (!isset(self::TYPES[$kind])) { throw new DomainException('Choose an operation.'); }
         if (in_array($kind,self::ASSET_TYPES,true) && !$admin) { throw new DomainException('Administrator access required.'); }
         // Sales staff (the cashier branch role) record every operation; only the control panel stays with administrators.
@@ -232,7 +233,7 @@ final class Books
                 $this->one('SELECT code FROM currencies WHERE code=?',[$currency]);
                 $this->db->prepare('INSERT INTO parties(branch_id,kind,name,currency) VALUES (?,?,?,?)
                     ON CONFLICT(branch_id,kind,name) DO NOTHING')->execute([$this->branch,$type,$name,$currency]);
-                $record=$this->one('SELECT id,currency FROM parties WHERE branch_id=? AND kind=? AND name=?',[$this->branch,$type,$name]);
+                $record=$this->one('SELECT id,currency FROM parties WHERE branch_id=? AND kind=? AND name=? AND id NOT IN (SELECT party_id FROM archived_parties)',[$this->branch,$type,$name]);
                 if ($record['currency']!==$currency) { throw new DomainException('An account with this name already uses another currency. Select the existing account.'); }
                 $f[$type]=(string)$record['id'];
             }
@@ -284,14 +285,14 @@ final class Books
             return [$prefix.':'.$a['id'],$base];
         };
         $party=function(string $type) use ($f):array {
-            $a=$this->one('SELECT id,currency FROM parties WHERE branch_id=? AND kind=? AND id=?',[$this->branch,$type,$f[$type] ?? 0]);
+            $a=$this->one('SELECT id,currency FROM parties WHERE branch_id=? AND kind=? AND id=? AND id NOT IN (SELECT party_id FROM archived_parties)',[$this->branch,$type,$f[$type] ?? 0]);
             return [$type.':'.$a['id'],$a['currency']];
         };
         // A balance transfer names each account as "kind:id", so a creditor can pass a balance to another creditor.
         $any=function(string $field) use ($f):array {
             [$type,$id]=array_pad(explode(':',(string)($f[$field] ?? ''),2),2,'');
             if (!in_array($type,['customer','supplier','creditor','employee'],true)) { throw new DomainException('Choose the From and To accounts.'); }
-            $a=$this->one('SELECT id,currency FROM parties WHERE branch_id=? AND kind=? AND id=?',[$this->branch,$type,$id]);
+            $a=$this->one('SELECT id,currency FROM parties WHERE branch_id=? AND kind=? AND id=? AND id NOT IN (SELECT party_id FROM archived_parties)',[$this->branch,$type,$id]);
             return [$type.':'.$a['id'],$a['currency']];
         };
         $lines=[];
