@@ -228,8 +228,9 @@ final class Migration
             : throw new DomainException('Type must be customer, supplier, creditor, employee, bank or safe.'));
         if ($name==='' || strlen($name)>200) { throw new DomainException('Enter the account name (up to 200 characters).'); }
         if (!$this->books->rows('SELECT code FROM currencies WHERE code=?',[$currency])) { throw new DomainException("Add the currency \"$currency\" in the control panel first."); }
-        $old=$this->books->rows("SELECT currency FROM $table WHERE branch_id=? AND kind=? AND name=?",[$this->branch,$type,$name]);
+        $old=$this->books->rows("SELECT id,currency FROM $table WHERE branch_id=? AND kind=? AND name=?",[$this->branch,$type,$name]);
         if ($old) {
+            if ($table==='parties' && $this->books->rows('SELECT 1 FROM archived_parties WHERE party_id=?',[$old[0]['id']])) { throw new DomainException('This account is archived.'); }
             if ($old[0]['currency']!==$currency) { throw new DomainException("$name already exists in {$old[0]['currency']}."); }
             return ['Already exists',null];
         }
