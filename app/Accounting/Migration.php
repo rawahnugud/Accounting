@@ -241,11 +241,34 @@ final class Migration
         return ['New account',null];
     }
 
+    /** Account edits record the old type and ID immutably in the admin audit trail.
+     * Use these aliases to recognise the same legacy import after reclassification. */
+    private function typeCorrections(): array
+    {
+        $out=[];
+        foreach ($this->books->rows("SELECT detail FROM audit_events WHERE action='Edit account' ORDER BY id DESC",[]) as $event) {
+            $edit=json_decode($event['detail'],true);
+            $before=$edit['before'] ?? [];
+            if (!empty($edit['replacements']) && isset($before['kind'],$edit['kind'],$before['id'],$before['branch_id'],$before['currency'])
+                && $before['kind']!==$edit['kind'] && (int)$before['branch_id']===$this->branch
+                && in_array($before['kind'],['customer','supplier','creditor'],true)) { $out[]=$edit; }
+        }
+        return $out;
+    }
+
     /** Legacy names can be shared by different currency ledgers. Keep existing names and
      * give a new currency ledger a unique, visible name instead of posting to a foreign-currency account. */
     private function statementPartyName(string $kind,string $name,string $currency): string
     {
         $qualified=$name.' ('.$currency.')';
+        foreach ($this->typeCorrections() as $edit) {
+            $before=$edit['before'];
+            if ($before['currency']!==$currency || (!in_array($before['name'],[$name,$qualified],true) && !in_array($edit['name'],[$name,$qualified],true))) { continue; }
+            $current=$this->books->rows('SELECT name,kind FROM parties WHERE branch_id=? AND id=? AND currency=?',[$this->branch,$before['id'],$currency])[0] ?? null;
+            if (!$current) { continue; }
+            if ($current['kind']===$kind) { return $current['name']; }
+            if ($before['kind']===$kind) { throw new DomainException('This statement account was reclassified. Select its corrected account type.'); }
+        }
         $find=fn($n)=>$this->books->rows('SELECT currency FROM parties WHERE branch_id=? AND kind=? AND name=?',
             [$this->branch,$kind,$n])[0]['currency'] ?? null;
         $plain=$find($name);
@@ -259,6 +282,7 @@ final class Migration
     {
         $kind=strtolower($r['type']);
         if (!in_array($kind,self::KINDS,true)) { throw new DomainException('Type must be one of: '.implode(', ',self::KINDS).'.'); }
+        if ($old=$this->existingDocument(['request_key'=>$key],$alias)) { return ["Already imported as D-{$old['id']}",null]; }
         $f=['kind'=>$kind,'day'=>self::day($r['date']),'reference'=>$r['reference'],'request_key'=>$key,'side'=>strtolower($r['side']),'amount'=>$r['amount'],
             'currency'=>strtoupper($r['currency']),'cost'=>$r['cost'],'cost_currency'=>strtoupper($r['cost_currency']),'override'=>$r['rate']]+($r['commission']!=='' ? ['commission'=>$r['commission']] : []);
         foreach (self::DETAILS as $k) { $f[$k]=$r[$k]; }
@@ -271,10 +295,17 @@ final class Migration
         return $this->post($f,$alias);
     }
 
+    private function existingDocument(array $f,string $alias=''): ?array
+    {
+        $keys=array_values(array_unique([$f['request_key'],$alias ?: $f['request_key'],...($f['_type_aliases'] ?? [])]));
+        return $this->books->rows('SELECT id FROM documents WHERE branch_id=? AND request_key IN ('.implode(',',array_fill(0,count($keys),'?')).') ORDER BY id LIMIT 1',[$this->branch,...$keys])[0] ?? null;
+    }
+
     private function post(array $f,string $alias=''): array
     {
-        $old=$this->books->rows('SELECT id FROM documents WHERE branch_id=? AND request_key IN (?,?)',[$this->branch,$f['request_key'],$alias ?: $f['request_key']]);
-        if ($old) { return ["Already imported as D-{$old[0]['id']}",null]; }
+        $old=$this->existingDocument($f,$alias);
+        if ($old) { return ["Already imported as D-{$old['id']}",null]; }
+        unset($f['_type_aliases']);
         // Old books can list a ticket number twice (for example a resold seat), so imports skip the duplicate ticket check.
         return [null,$this->books->postWithinTransaction(array_filter($f,fn($v)=>$v!=='')+['duplicate_ok'=>'1'])['id']];
     }
@@ -347,6 +378,7 @@ final class Migration
         // The account job runs inside the same transaction as the entries. Bind both
         // currency and ID there, including when two currencies are uploaded in one batch.
         $accountId=$cash?$target:0;
+        $previousKinds=[];
         $accountKey=function() use ($holder,&$accountId): string {
             if (!$accountId) { throw new DomainException('The statement account could not be prepared.'); }
             return $holder.':'.$accountId;
@@ -355,16 +387,24 @@ final class Migration
             return (int)$this->books->rows('SELECT COALESCE(SUM(native_minor),0) AS b FROM ledger WHERE branch_id=? AND account=?',
                 [$this->branch,$accountKey()])[0]['b'];
         };
-        $entry=function(string $day,int $net,string $reference,string $note,array $extra=[]) use ($currency,$places,$holder,$posting,$accountKey,&$accountId):array {
+        $entry=function(string $day,int $net,string $reference,string $note,array $extra=[]) use ($currency,$places,$holder,$posting,$accountKey,&$accountId,&$previousKinds):array {
             $accountKey();
             $f=['kind'=>$posting,'day'=>$day,'reference'=>mb_substr($reference,0,160),'side'=>$net>0?'debit':'credit','amount'=>Amounts::format(abs($net),(int)$places),
                 'currency'=>$currency,'note'=>mb_substr($note,0,500),$holder=>(string)$accountId]+$extra;
-            $f['request_key']=(string)Uuid::v5(Uuid::fromString(self::NAMESPACE),json_encode([$this->branch,$f],JSON_THROW_ON_ERROR));
+            $keyFor=fn(array $form)=>(string)Uuid::v5(Uuid::fromString(self::NAMESPACE),json_encode([$this->branch,$form],JSON_THROW_ON_ERROR));
+            $aliases=[];
+            foreach ($previousKinds as $oldKind) {
+                $oldForm=[];
+                foreach ($f as $k=>$v) { $oldForm[$k===$holder?$oldKind:$k]=$v; }
+                $aliases[]=$keyFor($oldForm);
+            }
+            $f['request_key']=$keyFor($f);
+            $f['_type_aliases']=$aliases;
             return $f;
         };
         $where="$file · ";
         $jobs=[[$where.'account',$cash ? "$sourceName → $name · $currency" : "$kind · $name · $currency",
-            function() use ($cash,$kind,$name,$currency,&$accountId) {
+            function() use ($cash,$kind,$name,$currency,&$accountId,&$previousKinds) {
                 if ($cash) { return ['Existing account',null]; }
                 $resolved=$this->statementPartyName($kind,$name,$currency);
                 [$message]=$this->account(['type'=>$kind,'name'=>$resolved,'currency'=>$currency,'details'=>'']);
@@ -372,6 +412,12 @@ final class Migration
                     [$this->branch,$kind,$resolved,$currency])[0]['id'] ?? null;
                 if (!$id) { throw new DomainException('The statement account could not be prepared.'); }
                 $accountId=(int)$id;
+                foreach ($this->typeCorrections() as $edit) {
+                    if ((int)$edit['before']['id']===$accountId && $edit['before']['currency']===$currency && $edit['before']['kind']!==$kind) {
+                        $previousKinds[]=$edit['before']['kind'];
+                    }
+                }
+                $previousKinds=array_values(array_unique($previousKinds));
                 return [$resolved===$name?$message:$message.' · '.$resolved,null];
             }]];
         $last=end($lines)['running'] ?? $opening;
@@ -391,7 +437,7 @@ final class Migration
                     return ['Zero balance, nothing to post',null];
                 }
                 $f=$entry($day,$closing,'Opening balance','Balance from the old system');
-                if (!$this->books->rows('SELECT id FROM documents WHERE branch_id=? AND request_key=?',[$this->branch,$f['request_key']]) && $current()!==0) {
+                if (!$this->existingDocument($f) && $current()!==0) {
                     throw new DomainException('This account already has a balance in this system.');
                 }
                 return $this->post($f);
@@ -402,7 +448,7 @@ final class Migration
             $day=$period[1] ?? $lines[0]['date'];
             $jobs[]=[$where.'opening',"Opening $name · $day · ".$shown($opening),function() use ($entry,$day,$opening,$current) {
                 $f=$entry($day,$opening,'Opening balance','Opening balance from the old system');
-                if ($this->books->rows('SELECT id FROM documents WHERE branch_id=? AND request_key=?',[$this->branch,$f['request_key']])) { return $this->post($f); }
+                if ($this->existingDocument($f)) { return $this->post($f); }
                 $now=$current();
                 // A later statement continues an earlier one: its opening is already the balance here.
                 if ($now===$opening) { return ['Opening matches the balance already here',null]; }
@@ -420,8 +466,12 @@ final class Migration
                 // within this statement, while blocking overlaps from another statement/format.
                 $original=$f['request_key'];
                 $n=$occurrences[$original]=($occurrences[$original] ?? 0)+1;
-                if ($n>1) { $f['request_key']=(string)Uuid::v5(Uuid::fromString(self::NAMESPACE),$original.'|statement-repeat|'.$n); }
-                if ($this->books->rows('SELECT id FROM documents WHERE branch_id=? AND request_key=?',[$this->branch,$f['request_key']])) { return $this->post($f); }
+                if ($n>1) {
+                    $repeat=fn(string $key)=>(string)Uuid::v5(Uuid::fromString(self::NAMESPACE),$key.'|statement-repeat|'.$n);
+                    $f['request_key']=$repeat($original);
+                    $f['_type_aliases']=array_map($repeat,$f['_type_aliases']);
+                }
+                if ($this->existingDocument($f)) { return $this->post($f); }
                 if ($l['receipt']!=='') {
                     $overlap=$this->books->rows("SELECT d.id FROM documents d JOIN entries e ON e.document_id=d.id WHERE d.branch_id=? AND d.day=? AND d.reference=? AND e.account=? AND d.kind=?",[$this->branch,$f['day'],$f['reference'],$holder.':'.$f[$holder],$posting]);
                     foreach ($overlap as $old) {

@@ -7,6 +7,7 @@ use App\Accounting\Classification;
 use App\Accounting\WorkspaceReadModel;
 use App\Accounting\Corrections;
 use App\Accounting\AccountStatement;
+use App\Accounting\AccountTypeCorrection;
 use App\Language;
 use App\Security\ImportStage;
 use App\Accounting\Books;
@@ -333,6 +334,7 @@ final class OfficeController extends AbstractController
                 $this->db->exec('ROLLBACK');
                 if (!$e instanceof DomainException && !$e instanceof \PDOException) { throw $e; }
                 $newId=null;
+                $directoryError=true;
                 $this->addFlash('error',$e instanceof DomainException?$e->getMessage():'Check the selected records and duplicate values.');
                 if ($quick) { $this->addFlash('quick_input',array_intersect_key($f,array_flip(['name','currency','kind','detail']))); }
             }
@@ -346,6 +348,10 @@ final class OfficeController extends AbstractController
                 foreach (['kind','q','currency'] as $key) {
                     $value=(string)$r->query->get($key,'');
                     if ($value!=='') { $params[$key]=$value; }
+                }
+                if (($f['action'] ?? '')==='Edit account' && ($f['directory'] ?? '')==='party') {
+                    if (!empty($directoryError)) { $params['edit']='party:'.(int)($f['record'] ?? 0); }
+                    elseif (!empty($f['account_kind']) && ($f['confirm_type'] ?? '')==='1') { $params['kind']=$f['account_kind']; }
                 }
                 return $this->redirectToRoute('control',$params);
             }
@@ -581,6 +587,11 @@ final class OfficeController extends AbstractController
             $key=($bank?'cash':$old['kind']).':'.$id;
             if ($act==='Edit account') {
                 $new=$this->field($f,'name');
+                $type=$f['account_kind'] ?? $old['kind'];
+                if ($type!==$old['kind']) {
+                    if ($bank || ($f['confirm_type'] ?? '')!=='1') { throw new DomainException('Confirm the account type correction.'); }
+                    return json_encode((new AccountTypeCorrection($this->db,$actor))->change($old,$type,$new,$note,$reason),JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+                }
                 if ($bank) { $run('UPDATE cash_accounts SET name=? WHERE id=?',[$new,$id]); }
                 else { $run('UPDATE parties SET name=?,detail=? WHERE id=?',[$new,$note,$id]); }
                 return json_encode(['account'=>$key,'before'=>$old,'name'=>$new,'detail'=>$bank?'':$note,'reason'=>$reason],JSON_UNESCAPED_UNICODE);
@@ -1013,6 +1024,15 @@ final class OfficeController extends AbstractController
         foreach ($parties as $a) {
             $names[$a['kind'].':'.$a['id']]=$a['name'].' ('.$this->language->label($a['kind']).')';
             if ($a['kind']==='employee') { $names['advance:'.$a['id']]=$a['name'].' ('.$this->language->label('Advance').')'; }
+        }
+        if (in_array($section,['report','export','workbook'],true)) {
+            // Historical documents still name the account as it was before reclassification.
+            foreach ($this->rows("SELECT detail FROM audit_events WHERE action='Edit account' ORDER BY id DESC",[]) as $event) {
+                $edit=json_decode($event['detail'],true); $old=$edit['before'] ?? [];
+                if (!empty($edit['replacements']) && (int)($old['branch_id'] ?? 0)===$branch && isset($edit['account'],$old['name'],$old['kind'])) {
+                    $names[$edit['account']]??=$old['name'].' ('.$this->language->label($old['kind']).')';
+                }
+            }
         }
         foreach ($fixedAssets as $asset) {
             $names['asset:'.$asset['id']]=$asset['name'];
