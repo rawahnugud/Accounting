@@ -422,3 +422,22 @@ same($db->query("SELECT kind FROM parties WHERE id=$lockedId")->fetchColumn(),'c
 same($db->query('SELECT documents FROM imports WHERE id='.$lockedBatch['batch'])->fetchColumn(),$idsBefore);
 same($balance("customer:$lockedId"),250000);
 pass('closed period correction rolls back all documents, account type and import batch');
+
+$db->exec('DELETE FROM periods');
+$sample=[['archive.csv',$dual('Mistaken archive','USD')],['keep.csv',$dual('Keep account','USD')]];
+$batch=$m->load($sample,true,'customer','history');
+same($batch['documents'],4);
+$id=(int)$db->query("SELECT id FROM parties WHERE name='Mistaken archive'")->fetchColumn();
+$old=$db->query("SELECT * FROM parties WHERE id=$id")->fetch(PDO::FETCH_ASSOC);
+$before=$count();
+$db->exec('BEGIN IMMEDIATE');
+$result=(new App\Accounting\AccountTypeCorrection($db,1))->change($old,'customer',$old['name'],$old['detail'],'Mistaken import',true);
+$db->exec('COMMIT');
+same($count(),$before+2);
+same($balance("customer:$id"),0);
+same(count($result['reversals']),2);
+same((int)$db->query("SELECT COUNT(*) FROM archived_parties WHERE party_id=$id")->fetchColumn(),1);
+same($m->load([['archive.csv',$dual('Mistaken archive','USD')]],true,'customer','history')['ok'],false);
+same($m->undo($batch['batch']),2);
+same($balance("customer:$id"),0);
+pass('archive reverses only the mistaken imported account, blocks reimport, keeps other batch entries cancellable');
