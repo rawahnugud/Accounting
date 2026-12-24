@@ -177,6 +177,14 @@ final class StaffTreasuryController extends AbstractController
     {
         $assignments=$this->assignments();
         if ($assignments) {
+            $primary=$assignments[0];
+            foreach ($assignments as $a) { if (strcasecmp(trim($a['name']),'Sudan')===0) { $primary=$a; break; } }
+            $permissions=\App\Accounting\StaffPermissions::read($this->db,(int)$primary['user_id'],(int)$primary['id'],$primary['role']==='admin');
+            if ($permissions!==null) {
+                [$route,$params]=\App\Accounting\StaffPermissions::landing($permissions);
+                if ($route==='home') { return $this->render('branches.html.twig',['branches'=>[]]); }
+                return $this->redirectToRoute($route,$params);
+            }
             // The short /dashboard address opens the user's main branch (Sudan when present).
             return $this->redirectToRoute('office',['section'=>'dashboard']);
         }
@@ -186,6 +194,7 @@ final class StaffTreasuryController extends AbstractController
     public function branch(int $branch, Request $request): Response
     {
         $assignment = $this->assignments($branch)[0] ?? throw $this->createNotFoundException();
+        if (!\App\Accounting\StaffPermissions::allows(\App\Accounting\StaffPermissions::read($this->db,(int)$assignment['user_id'],$branch,$assignment['role']==='admin'),'treasury')) { throw $this->createAccessDeniedException(); }
         $accounts = $this->db->prepare('SELECT id, name, kind FROM cash_accounts
             WHERE branch_id = ? AND company_id = ? AND currency = ? ORDER BY name');
         $accounts->execute([$branch, $assignment['company_id'], $assignment['reporting_currency']]);
@@ -197,6 +206,7 @@ final class StaffTreasuryController extends AbstractController
     public function transfer(int $branch, Request $request): Response
     {
         $assignment = $this->assignments($branch)[0] ?? throw $this->createNotFoundException();
+        if (!\App\Accounting\StaffPermissions::allows(\App\Accounting\StaffPermissions::read($this->db,(int)$assignment['user_id'],$branch,$assignment['role']==='admin'),'treasury')) { throw $this->createAccessDeniedException(); }
         if ($assignment['role'] !== 'cashier') {
             throw $this->createAccessDeniedException();
         }
