@@ -43,7 +43,7 @@ final class Treasury
                 $allowed = $this->db->prepare("SELECT 1 FROM branch_staff
                     WHERE user_id = ? AND branch_id = ? AND company_id = ? AND role = 'cashier'");
                 $allowed->execute([$userId, $branch, $company]);
-                if (!$allowed->fetchColumn()) {
+                if (!$allowed->fetchColumn() || !StaffPermissions::allows(StaffPermissions::read($this->db,$userId,$branch),'treasury')) {
                     throw new BranchAccessDenied('Transfer permission required.');
                 }
             }
