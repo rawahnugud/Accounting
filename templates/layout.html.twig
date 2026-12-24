@@ -38,6 +38,7 @@
 {% set hasWorkspace=(branch is defined and info is defined) or is_granted('ROLE_ADMIN') %}
 {% set navBranch=hasWorkspace and info is defined ? branch : 0 %}
 {% set admin=is_granted('ROLE_ADMIN') %}
+{% set custom=info.permissions is defined and info.permissions is not null %}
 {% set statementView=route=='office' and app.request.query.get('view')=='statement' %}
 {% set mobileSubmenuActive=(route=='work_area' and routeSection in ['staff-salaries','services']) or routeSection=='statements' or route=='daily_review' %}
 {% set submenuActive=
@@ -47,30 +48,30 @@
 <p class="studio-nav-label">{{ 'Financial workspace'|ui }}</p>
 <div class="tabos-masthead">
 <a class="tabos-topbrand" href="{{ path('home') }}"><img src="{{ app.request.basePath }}/assets/midnight-travel.png" width="600" height="176" alt="Midnight Travel"><span>{{ 'Accounting'|ui }}</span><span class="studio-date"><bdi>{{ 'now'|date('Y-m-d') }}</bdi></span></a>
-<div class="tabos-mast-actions">{% if hasWorkspace %}<button type="button" class="command-trigger" aria-label="{{ 'Find anything'|ui }}" aria-haspopup="dialog" data-workspace-command>{{ icon('search') }}<span>{{ 'Find anything'|ui }}</span><kbd>Ctrl K</kbd></button>{% endif %}<div class="workspace-tools">{{ workspaceControls }}</div>
+<div class="tabos-mast-actions">{% if hasWorkspace and (not custom or 'search' in info.permissions) %}<button type="button" class="command-trigger" aria-label="{{ 'Find anything'|ui }}" aria-haspopup="dialog" data-workspace-command>{{ icon('search') }}<span>{{ 'Find anything'|ui }}</span><kbd>Ctrl K</kbd></button>{% endif %}<div class="workspace-tools">{{ workspaceControls }}</div>
 {% if not is_granted('IS_IMPERSONATOR') %}<form class="logout" action="{{ path('logout') }}" method="post">{{ include('csrf.html.twig') }}<button>{{ 'Sign out'|ui }}</button></form>{% endif %}
 </div>
 </div>
 {{ include('desktop_navigation.html.twig') }}
 <nav class="compact-nav{{ hasWorkspace?'':' compact-nav-basic' }}" aria-label="{{ 'Main navigation'|ui }}">
-<a class="nav-entry" href="{{ hasWorkspace ? path('office',{branch:navBranch,section:'dashboard'}) : path('home') }}" {% if route=='home' or routeSection=='dashboard' %}aria-current="page"{% endif %}>{{ icon('home') }}<span>{{ 'Dashboard'|ui }}</span></a>
+{% if not custom or 'dashboard' in info.permissions %}<a class="nav-entry" href="{{ hasWorkspace ? path('office',{branch:navBranch,section:'dashboard'}) : path('home') }}" {% if route=='home' or routeSection=='dashboard' %}aria-current="page"{% endif %}>{{ icon('home') }}<span>{{ 'Dashboard'|ui }}</span></a>{% endif %}
 {% if hasWorkspace %}
 {% for area,item in {'services':['Services','sale'],'accounts':['Accounts','list'],'cash-safe':['Cash Safe','payroll'],'banks':['Banks','cash'],'staff-salaries':['Staff & Salaries','user']} %}
-<a class="nav-entry{{ area in ['services','staff-salaries']?' nav-desktop-only' }}" href="{{ path('work_area',{branch:navBranch,section:area}) }}" {% if (route=='work_area' and routeSection==area) or (area=='accounts' and route=='control' and app.request.query.get('directory')=='1') %}aria-current="page"{% endif %}>{{ icon(item[1]) }}<span>{{ item[0]|ui }}</span></a>
+{% if not custom or (area=='services' and ('sales' in info.permissions or 'payments' in info.permissions)) or (area=='accounts' and 'accounts' in info.permissions) or (area in ['cash-safe','banks'] and 'treasury' in info.permissions) or (area=='staff-salaries' and 'staff' in info.permissions) %}<a class="nav-entry{{ area in ['services','staff-salaries']?' nav-desktop-only' }}" href="{{ path('work_area',{branch:navBranch,section:area}) }}" {% if (route=='work_area' and routeSection==area) or (area=='accounts' and route=='control' and app.request.query.get('directory')=='1') %}aria-current="page"{% endif %}>{{ icon(item[1]) }}<span>{{ item[0]|ui }}</span></a>{% endif %}
 {% endfor %}
-<a class="nav-entry nav-desktop-only" href="{{ path('office',{branch:navBranch,section:'reports'}) }}" {% if routeSection=='statements' %}aria-current="page"{% endif %}>{{ icon('chart') }}<span>{{ 'Reports'|ui }}</span></a>
+{% if not custom or 'reports' in info.permissions %}<a class="nav-entry nav-desktop-only" href="{{ path('office',{branch:navBranch,section:'reports'}) }}" {% if routeSection=='statements' %}aria-current="page"{% endif %}>{{ icon('chart') }}<span>{{ 'Reports'|ui }}</span></a>{% endif %}
 {% endif %}
 <details class="nav-more" id="staff-nav-more">
 <summary class="nav-entry"{{ submenuActive?' data-current' }}{{ mobileSubmenuActive?' data-mobile-current' }}>{{ icon('more') }}<span>{{ 'More'|ui }}</span></summary>
 <div class="nav-options">
 {% if hasWorkspace %}
-<a class="nav-entry nav-mobile-only" href="{{ path('work_area',{branch:navBranch,section:'services'}) }}" {% if route=='work_area' and routeSection=='services' %}aria-current="page"{% endif %}>{{ icon('sale') }}<span>{{ 'Services'|ui }}</span></a>
-{% if (info.role ?? 'admin')!='viewer' %}<a class="nav-entry" href="{{ path('office',{branch:navBranch,section:'new'}) }}" {% if routeSection=='post' %}aria-current="page"{% endif %}>{{ icon('plus') }}<span>{{ 'Record transaction'|ui }}</span></a>{% endif %}
-<a class="nav-entry" href="{{ path('daily_review',{branch:navBranch}) }}" {% if route=='daily_review' %}aria-current="page"{% endif %}>{{ icon('check') }}<span>{{ 'Daily review'|ui }}</span></a>
-<a class="nav-entry" href="{{ path('office',{branch:navBranch,section:'statement'}) }}" {% if statementView %}aria-current="page"{% endif %}>{{ icon('statement') }}<span>{{ 'Account statements'|ui }}</span></a>
-<a class="nav-entry" href="{{ path('office',{branch:navBranch,section:'ledger'}) }}" {% if routeSection=='report' and not statementView %}aria-current="page"{% endif %}>{{ icon('list') }}<span>{{ 'General ledger'|ui }}</span></a>
-<a class="nav-entry nav-mobile-only" href="{{ path('office',{branch:navBranch,section:'reports'}) }}" {% if routeSection=='statements' %}aria-current="page"{% endif %}>{{ icon('chart') }}<span>{{ 'Management reports'|ui }}</span></a>
-<a class="nav-entry nav-mobile-only" href="{{ path('work_area',{branch:navBranch,section:'staff-salaries'}) }}" {% if route=='work_area' and routeSection=='staff-salaries' %}aria-current="page"{% endif %}>{{ icon('user') }}<span>{{ 'Staff & Salaries'|ui }}</span></a>
+{% if not custom or 'sales' in info.permissions or 'payments' in info.permissions %}<a class="nav-entry nav-mobile-only" href="{{ path('work_area',{branch:navBranch,section:'services'}) }}" {% if route=='work_area' and routeSection=='services' %}aria-current="page"{% endif %}>{{ icon('sale') }}<span>{{ 'Services'|ui }}</span></a>{% endif %}
+{% if not custom or info.permissions|filter(x=>x in ['sales','payments','journal','treasury','staff'])|length %}{% if (info.role ?? 'admin')!='viewer' %}<a class="nav-entry" href="{{ path('office',{branch:navBranch,section:'new'}) }}" {% if routeSection=='post' %}aria-current="page"{% endif %}>{{ icon('plus') }}<span>{{ 'Record transaction'|ui }}</span></a>{% endif %}{% endif %}
+{% if not custom or 'daily' in info.permissions %}<a class="nav-entry" href="{{ path('daily_review',{branch:navBranch}) }}" {% if route=='daily_review' %}aria-current="page"{% endif %}>{{ icon('check') }}<span>{{ 'Daily review'|ui }}</span></a>{% endif %}
+{% if not custom or 'accounts' in info.permissions %}<a class="nav-entry" href="{{ path('office',{branch:navBranch,section:'statement'}) }}" {% if statementView %}aria-current="page"{% endif %}>{{ icon('statement') }}<span>{{ 'Account statements'|ui }}</span></a>{% endif %}
+{% if not custom or 'journal' in info.permissions %}<a class="nav-entry" href="{{ path('office',{branch:navBranch,section:'ledger'}) }}" {% if routeSection=='report' and not statementView %}aria-current="page"{% endif %}>{{ icon('list') }}<span>{{ 'General ledger'|ui }}</span></a>{% endif %}
+{% if not custom or 'reports' in info.permissions %}<a class="nav-entry nav-mobile-only" href="{{ path('office',{branch:navBranch,section:'reports'}) }}" {% if routeSection=='statements' %}aria-current="page"{% endif %}>{{ icon('chart') }}<span>{{ 'Management reports'|ui }}</span></a>{% endif %}
+{% if not custom or 'staff' in info.permissions %}<a class="nav-entry nav-mobile-only" href="{{ path('work_area',{branch:navBranch,section:'staff-salaries'}) }}" {% if route=='work_area' and routeSection=='staff-salaries' %}aria-current="page"{% endif %}>{{ icon('user') }}<span>{{ 'Staff & Salaries'|ui }}</span></a>{% endif %}
 {% endif %}
 {% if admin %}<div class="nav-admin">
 <a class="nav-entry" href="{{ path('control',{directory:1}) }}" {% if route=='control' and app.request.query.get('directory')=='1' %}aria-current="page"{% endif %}>{{ icon('list') }}<span>{{ 'Account directory'|ui }}</span></a>
@@ -168,5 +169,5 @@ setInterval(()=>{if(busy){busy=false;fetch('{{ path('ping') }}',{credentials:'sa
 </script>
 {# Chrome and Edge fetch a page while the pointer rests on its link, so the click opens at once. Downloads and links that change the language or total currency are left alone. #}
 <script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/logout","/export*","/workbook*","/*\\?*download=*","/*\\?*lang=*","/*\\?*in=*"]}}]},"eagerness":"moderate"}]}</script>{% endif %}
-{% if app.user %}{% if hasWorkspace %}{{ include('workspace_search.html.twig') }}{% endif %}<script src="{{ app.request.basePath }}/assets/professional.js?v=1" defer></script>{% endif %}
+{% if app.user %}{% if hasWorkspace and (not custom or 'search' in info.permissions) %}{{ include('workspace_search.html.twig') }}{% endif %}<script src="{{ app.request.basePath }}/assets/professional.js?v=1" defer></script>{% endif %}
 </body></html>

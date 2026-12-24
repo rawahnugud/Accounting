@@ -882,6 +882,38 @@ with tempfile.TemporaryDirectory() as temp:
         print("PASS admin account type correction of imported history through directory, immutable original entries and retry safety")
 
 
+        # Removing an imported account is admin-only, reverses its exact entries and hides it.
+        assert 'name="account_currency"' in call(f"/settings?directory=1&edit=party:{party}")
+        form=dict(_token=token,action="Archive mistaken account",directory="party",record=party,confirm_archive="1",reason="Mistaken import")
+        assert "Saved." in call("/settings?directory=1",form)
+        assert conn.execute("SELECT SUM(native_minor),SUM(base_minor) FROM ledger WHERE branch_id=99 AND account=?",(f"supplier:{party}",)).fetchone()==(0,0)
+        assert conn.execute("SELECT party_id FROM archived_parties WHERE party_id=?",(party,)).fetchone()==(party,)
+        assert "Type test" not in call("/settings?directory=1")
+        assert "Type test" in call("/settings?directory=1&archived=1")
+        # Currency can be corrected only before activity.
+        unused=conn.execute("INSERT INTO parties(branch_id,kind,name,currency) VALUES(99,'customer','Unused currency','USD')").lastrowid
+        conn.commit()
+        assert "Saved." in call("/settings?directory=1",dict(_token=token,action="Edit account",directory="party",record=unused,account_currency="AED",name="Unused currency",reason="Correct currency"))
+        assert conn.execute("SELECT currency FROM parties WHERE id=?",(unused,)).fetchone()==("AED",)
+        # Set custom access through the admin form; cross-check direct routes and forged POST.
+        access=call("/settings?setup=access")
+        assert 'name="perm_sales"' in access and 'name="permission_mode"' in access
+        call("/settings?setup=access",dict(_token=field(access,"_token"),action="access",user=50,branch=1,role="cashier",permission_mode="custom",perm_sales="1"))
+        assert json.loads(conn.execute("SELECT permissions FROM staff_permissions WHERE user_id=50 AND branch_id=1").fetchone()[0])==["sales"]
+        client=seller
+        allowed=call("/sale")
+        call("/")
+        for path in ["/dashboard","/ledger","/statement","/reports","/banks","/cash-safe","/staff-salaries","/daily-review","/receipt","/settings?directory=1","/branches/1"]:
+            call(path,status=403)
+        call("/new",dict(_token=field(allowed,"_token"),kind="fee",mode="save"),403)
+        call("/settings?directory=1",form,403)
+        client=admin
+        call("/settings?setup=access",dict(_token=token,action="access",user=50,branch=1,role="cashier",permission_mode="default"))
+        client=seller
+        call("/dashboard")
+        client=admin
+        print("PASS admin-only archive, unused currency correction, custom staff access and server-side denial")
+
         client = request.build_opener(request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         page = call("/login")
         for _ in range(8):

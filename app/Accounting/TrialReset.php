@@ -17,11 +17,11 @@ final class TrialReset
     private const KEEP=[
         'users','currencies','companies','branches','cash_accounts','branch_staff','parties','rates','staff_leave',
         'credit_limits','employee_terms','service_categories','company_profiles','numbering','employee_logins','approval_limits',
-        'supplier_fees','fixed_assets','profit_share_access','password_reset_attempts','password_reset_tokens','sessions','migrations',
+        'supplier_fees','fixed_assets','archived_parties','staff_permissions','profit_share_access','password_reset_attempts','password_reset_tokens','sessions','migrations',
     ];
     // Preserve settings/security history. Trial document references must not point at newly reused IDs.
     private const AUDIT_WHERE="action IN ('post','Amend document','Delete document','approval requested','approve','discard entry','import','cancel import',
-        'Match profit settlement','Close profit sharing','Reopen profit sharing','installment','account maturity','close period','revalue')
+        'Archive mistaken account','Match profit settlement','Close profit sharing','Reopen profit sharing','installment','account maturity','close period','revalue')
         OR detail GLOB '*D-[0-9]*' OR detail GLOB '*T-[0-9]*'";
     
 

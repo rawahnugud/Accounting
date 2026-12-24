@@ -8,6 +8,7 @@ use App\Accounting\WorkspaceReadModel;
 use App\Accounting\Corrections;
 use App\Accounting\AccountStatement;
 use App\Accounting\AccountTypeCorrection;
+use App\Accounting\StaffPermissions;
 use App\Language;
 use App\Security\ImportStage;
 use App\Accounting\Books;
@@ -345,11 +346,11 @@ final class OfficeController extends AbstractController
             $setup=(string)$r->query->get('setup','');
             if ($r->query->get('directory')==='1') {
                 $params=['directory'=>1];
-                foreach (['kind','q','currency'] as $key) {
+                foreach (['kind','q','currency','archived'] as $key) {
                     $value=(string)$r->query->get($key,'');
                     if ($value!=='') { $params[$key]=$value; }
                 }
-                if (($f['action'] ?? '')==='Edit account' && ($f['directory'] ?? '')==='party') {
+                if (in_array($f['action'] ?? '',['Edit account','Archive mistaken account'],true) && ($f['directory'] ?? '')==='party') {
                     if (!empty($directoryError)) { $params['edit']='party:'.(int)($f['record'] ?? 0); }
                     elseif (!empty($f['account_kind']) && ($f['confirm_type'] ?? '')==='1') { $params['kind']=$f['account_kind']; }
                 }
@@ -364,10 +365,12 @@ final class OfficeController extends AbstractController
             'employees'=>$this->rows("SELECT p.*,b.name AS branch,l.user_id AS login_id FROM parties p JOIN branches b ON b.id=p.branch_id LEFT JOIN employee_logins l ON l.employee_id=p.id WHERE kind='employee'"),
             'leave'=>$this->rows('SELECT l.*,p.name FROM staff_leave l JOIN parties p ON p.id=l.employee_id ORDER BY l.id DESC LIMIT 100'),
             'users'=>$this->rows('SELECT id,name,email,is_admin FROM users ORDER BY name'),
-            'parties'=>$this->rows("SELECT p.*,(SELECT GROUP_CONCAT(DISTINCT e.currency) FROM entries a JOIN entries e ON e.document_id=a.document_id WHERE a.account=p.kind||':'||p.id) AS entry_currencies,b.name AS branch,t.job_title,t.salary_minor,k.limit_minor,a.fee,c.decimals FROM parties p JOIN branches b ON b.id=p.branch_id JOIN currencies c ON c.code=p.currency LEFT JOIN employee_terms t ON t.employee_id=p.id LEFT JOIN credit_limits k ON k.party_id=p.id LEFT JOIN supplier_fees a ON a.party_id=p.id ORDER BY b.name,p.name"),
+            'accessAssignments'=>$this->rows('SELECT s.user_id,s.branch_id,s.role,p.permissions FROM branch_staff s LEFT JOIN staff_permissions p ON p.user_id=s.user_id AND p.branch_id=s.branch_id'),
+            'permissionModules'=>StaffPermissions::MODULES,
+            'parties'=>$this->rows("SELECT p.*,EXISTS(SELECT 1 FROM archived_parties ap WHERE ap.party_id=p.id) AS archived,EXISTS(SELECT 1 FROM ledger l WHERE l.branch_id=p.branch_id AND l.account IN (p.kind||':'||p.id,'advance:'||p.id)) AS has_activity,(SELECT GROUP_CONCAT(DISTINCT e.currency) FROM entries a JOIN entries e ON e.document_id=a.document_id WHERE a.account=p.kind||':'||p.id) AS entry_currencies,b.name AS branch,t.job_title,t.salary_minor,k.limit_minor,a.fee,c.decimals FROM parties p JOIN branches b ON b.id=p.branch_id JOIN currencies c ON c.code=p.currency LEFT JOIN employee_terms t ON t.employee_id=p.id LEFT JOIN credit_limits k ON k.party_id=p.id LEFT JOIN supplier_fees a ON a.party_id=p.id ORDER BY b.name,p.name"),
             'profiles'=>$this->rows('SELECT p.*,c.name FROM company_profiles p JOIN companies c ON c.id=p.company_id'),
             'obligations'=>$this->rows("SELECT d.id,d.reference,b.name FROM documents d JOIN branches b ON b.id=d.branch_id WHERE kind IN ('liability','loan') AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id)"),
-            'banks'=>$this->rows('SELECT a.*,b.name AS branch FROM cash_accounts a JOIN branches b ON b.id=a.branch_id'),
+            'banks'=>$this->rows("SELECT a.*,b.name AS branch,EXISTS(SELECT 1 FROM ledger l WHERE l.branch_id=a.branch_id AND l.account='cash:'||a.id) AS has_activity FROM cash_accounts a JOIN branches b ON b.id=a.branch_id"),
             'limits'=>$this->rows('SELECT c.name,c.reporting_currency,v.decimals,l.limit_minor FROM companies c JOIN currencies v ON v.code=c.reporting_currency LEFT JOIN approval_limits l ON l.company_id=c.id ORDER BY c.name'),
             'rates'=>$this->latestRates(),
             'ownerReset'=>\App\Security\SensitiveAction::owner($this->getUser()->getUserIdentifier()),
@@ -579,22 +582,43 @@ final class OfficeController extends AbstractController
         switch ($act) {
         case 'Edit account':
         case 'Delete unused account':
+        case 'Archive mistaken account':
             $bank=($f['directory'] ?? '')==='bank';
             $table=$bank?'cash_accounts':'parties';
             $id=(int)($f['record'] ?? 0);
             $old=$this->rows("SELECT * FROM $table WHERE id=?",[$id])[0] ?? throw new DomainException('Check the selected record.');
             $reason=$this->field($f,'reason');
             $key=($bank?'cash':$old['kind']).':'.$id;
+            if (!$bank && $this->rows('SELECT 1 FROM archived_parties WHERE party_id=?',[$id])) { throw new DomainException('This account is archived.'); }
+            if ($act==='Archive mistaken account') {
+                if ($bank || ($f['confirm_archive'] ?? '')!=='1') { throw new DomainException('Confirm removal of the mistaken account.'); }
+                return json_encode((new AccountTypeCorrection($this->db,$actor))->change($old,$old['kind'],$old['name'],$old['detail'],$reason,true),JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+            }
             if ($act==='Edit account') {
                 $new=$this->field($f,'name');
                 $type=$f['account_kind'] ?? $old['kind'];
+                $newCurrency=$f['account_currency'] ?? $old['currency'];
+                if ($newCurrency!==$old['currency']) {
+                    if (!$this->rows('SELECT code FROM currencies WHERE code=?',[$newCurrency])) { throw new DomainException('Check the selected record.'); }
+                    if ($type!==$old['kind'] || $this->rows('SELECT 1 FROM ledger WHERE branch_id=? AND account IN (?,?) LIMIT 1',[$old['branch_id'],$key,$bank?$key:'advance:'.$id])
+                        || $this->rows('SELECT 1 FROM statement_checks WHERE branch_id=? AND account=?',[$old['branch_id'],$key])) {
+                        throw new DomainException('Currency cannot be changed after recorded activity.');
+                    }
+                    if (!$bank) {
+                        foreach (['credit_limits'=>'party_id','supplier_fees'=>'party_id','employee_terms'=>'employee_id','employee_logins'=>'employee_id','supplier_checks'=>'party_id'] as $t=>$c) {
+                            if ($this->rows("SELECT 1 FROM $t WHERE $c=? LIMIT 1",[$id])) { throw new DomainException('Currency cannot be changed after recorded activity.'); }
+                        }
+                    }
+                    if ($this->rows("SELECT 1 FROM requests WHERE branch_id=? AND state='pending' LIMIT 1",[$old['branch_id']])) { throw new DomainException('Resolve unfinished entries before changing currency.'); }
+                    $run("UPDATE $table SET currency=? WHERE id=?",[$newCurrency,$id]);
+                }
                 if ($type!==$old['kind']) {
                     if ($bank || ($f['confirm_type'] ?? '')!=='1') { throw new DomainException('Confirm the account type correction.'); }
                     return json_encode((new AccountTypeCorrection($this->db,$actor))->change($old,$type,$new,$note,$reason),JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
                 }
                 if ($bank) { $run('UPDATE cash_accounts SET name=? WHERE id=?',[$new,$id]); }
                 else { $run('UPDATE parties SET name=?,detail=? WHERE id=?',[$new,$note,$id]); }
-                return json_encode(['account'=>$key,'before'=>$old,'name'=>$new,'detail'=>$bank?'':$note,'reason'=>$reason],JSON_UNESCAPED_UNICODE);
+                return json_encode(['account'=>$key,'before'=>$old,'name'=>$new,'currency'=>$newCurrency,'detail'=>$bank?'':$note,'reason'=>$reason],JSON_UNESCAPED_UNICODE);
             }
             $keys=[$key,$old['kind']==='employee'?'advance:'.$id:$key];
             if ($this->rows('SELECT 1 FROM ledger WHERE branch_id=? AND account IN (?,?) LIMIT 1',[$old['branch_id'],...$keys])
@@ -647,7 +671,7 @@ final class OfficeController extends AbstractController
         case 'salary terms':
             $type=match($act) {'credit limit'=>'customer','supplier limit'=>'supplier',default=>'employee'};
             if (!in_array($type,['employee','customer','supplier'],true)) { throw new DomainException('Invalid account type.'); }
-            $account=$this->rows('SELECT p.id,c.decimals FROM parties p JOIN currencies c ON c.code=p.currency WHERE p.id=? AND p.kind=?',[$f['party'],$type])[0] ?? throw new DomainException('Choose an eligible account.');
+            $account=$this->rows('SELECT p.id,c.decimals FROM parties p JOIN currencies c ON c.code=p.currency WHERE p.id=? AND p.kind=? AND p.id NOT IN (SELECT party_id FROM archived_parties)',[$f['party'],$type])[0] ?? throw new DomainException('Choose an eligible account.');
             $minor=Amounts::parse($this->field($f,'amount'),$account['decimals']);
             if ($type==='employee') {
                 $run('INSERT INTO employee_terms VALUES (?,?,?) ON CONFLICT(employee_id) DO UPDATE SET job_title=excluded.job_title,salary_minor=excluded.salary_minor',[$account['id'],$this->field($f,'title'),$minor]);
@@ -738,6 +762,7 @@ final class OfficeController extends AbstractController
             } else {
                 $run('INSERT INTO branch_staff(user_id,company_id,branch_id,role) SELECT ?,company_id,id,? FROM branches WHERE id=?
                     ON CONFLICT(user_id,branch_id) DO UPDATE SET role=excluded.role',[$f['user'],$f['role'],$branch]);
+                StaffPermissions::save($this->db,$target,$branch,$f);
             }
             break;
         case 'staff password':
@@ -776,6 +801,7 @@ final class OfficeController extends AbstractController
             LEFT JOIN branch_staff s ON s.branch_id=b.id AND s.user_id=? WHERE b.id=? AND (CAST(? AS INTEGER)=1 OR s.user_id IS NOT NULL)",
             [(int)$u['is_admin'],$u['id'],$branch,(int)$u['is_admin']])[0] ?? throw $this->createNotFoundException();
         $info['workspace_id']=$branch; $info['view']=$info['base'];
+        $info['permissions']=StaffPermissions::read($this->db,(int)$u['id'],$branch,(bool)$u['is_admin']);
         return [$branch,$branch===$home?0:$branch,$info];
     }
 
@@ -785,6 +811,7 @@ final class OfficeController extends AbstractController
             return new JsonResponse(['error'=>'Form expired.'],419,['Cache-Control'=>'private, no-store']);
         }
         [$branch,$link,$info]=$this->permittedWorkspace($r);
+        if (!StaffPermissions::allows($info['permissions'],'search')) { throw $this->createAccessDeniedException(); }
         $query=trim((string)$r->request->get('q',''));
         $results=(new WorkspaceReadModel($this->db))->search($branch,$query);
         $tr=[$this->language,'label']; $items=[];
@@ -806,6 +833,7 @@ final class OfficeController extends AbstractController
     public function dailyReview(Request $r): Response
     {
         [$branch,$link,$info]=$this->permittedWorkspace($r);
+        if (!StaffPermissions::allows($info['permissions'],'daily')) { throw $this->createAccessDeniedException(); }
         $today=date('Y-m-d');
         try {
             $day=Books::date($r->query->get('day') ?: $today);
@@ -843,6 +871,34 @@ final class OfficeController extends AbstractController
         $info=$scope[0];
         $info['workspace_id']=$branch;
         if ($u['is_admin']) { $info['role']='admin'; }
+        $permissions=$info['permissions']=StaffPermissions::read($this->db,(int)$u['id'],$branch,(bool)$u['is_admin']);
+        $can=fn(string $module)=>StaffPermissions::allows($permissions,$module);
+        $canKind=fn(string $kind)=>StaffPermissions::operation($permissions,$kind);
+        $docKind=fn(int $id)=>$this->rows('SELECT kind FROM documents WHERE branch_id=? AND id=?',[$branch,$id])[0]['kind'] ?? '';
+        if ($permissions!==null) {
+            $allowed=match($section) {
+                'dashboard'=>$can('dashboard'),
+                'services'=>$can('sales') || $can('payments'),
+                'banks','cash-safe'=>$can('treasury'),
+                'staff-salaries'=>$can('staff'),
+                'statements'=>$can('reports'),
+                'export','workbook'=>$can('journal'),
+                'report'=>$r->query->get('view')==='statement' ? $can('accounts') :
+                    ($can('journal') || ($slug==='d' && $canKind($docKind($r->query->getInt('doc'))))),
+                'post'=>$info['role']==='cashier',
+                default=>false,
+            };
+            if (!$allowed) { throw $this->createAccessDeniedException(); }
+            if ($section==='post') {
+                $task=(string)$r->query->get('task','');
+                if (($task!=='' && !$canKind($task)) || ($r->query->getInt('amend') && !$canKind($docKind($r->query->getInt('amend'))))) { throw $this->createAccessDeniedException(); }
+                if ($r->isMethod('GET') && $task==='' && !$r->query->getInt('amend') && !$r->query->getInt('draft')) {
+                    $available=array_filter(array_keys(Books::TYPES),fn($kind)=>$canKind($kind) && !in_array($kind,Books::ASSET_TYPES,true) && $kind!=='profit_share_credit');
+                    if (!$available) { throw $this->createAccessDeniedException(); }
+                    return $this->redirectToRoute('task',['branch'=>$link,'task'=>str_replace('_','-',reset($available))]);
+                }
+            }
+        }
         $books=new Books($this->db,$branch,(int)$u['id']);
         $f=[]; $preview=null; $duplicate=false;
         $payment=null;
@@ -868,6 +924,7 @@ final class OfficeController extends AbstractController
             $draft=$this->rows("SELECT payload FROM requests WHERE branch_id=? AND id=? AND state='pending'
                 AND (requested_by=? OR CAST(? AS INTEGER)=1)",[$branch,$r->query->getInt('draft'),$u['id'],$u['is_admin']])[0] ?? throw $this->createNotFoundException();
             $f=json_decode($draft['payload'],true,512,JSON_THROW_ON_ERROR);
+            if (!$canKind((string)($f['kind'] ?? (!empty($f['amend'])?$docKind((int)$f['amend']):''))) || (!empty($f['amend']) && !$canKind($docKind((int)$f['amend'])))) { throw $this->createAccessDeniedException(); }
         }
         // A statement's Record receipt or Pay supplier link opens the form with that account chosen, and Cancel returns to the statement.
         if ($section==='post' && $r->isMethod('GET') && !$f) {
@@ -904,6 +961,14 @@ final class OfficeController extends AbstractController
                 }
             }
             $mode=$f['mode'] ?? '';
+            if ($permissions!==null) {
+                if ($mode==='discard') {
+                    $draft=$this->rows('SELECT payload FROM requests WHERE branch_id=? AND id=? AND requested_by=?',[$branch,(int)($f['draft'] ?? 0),$u['id']])[0] ?? [];
+                    $payload=json_decode($draft['payload'] ?? '{}',true);
+                    if (!$canKind((string)($payload['kind'] ?? ''))) { throw $this->createAccessDeniedException(); }
+                } elseif (!$canKind((string)($f['kind'] ?? (!empty($f['amend'])?$docKind((int)$f['amend']):''))) || (!empty($f['amend']) && !$canKind($docKind((int)$f['amend']))) ||
+                    (($f['kind'] ?? '')==='reverse' && !$canKind($docKind((int)($f['related'] ?? 0))))) { throw $this->createAccessDeniedException(); }
+            }
             if ($mode==='discard') {
                 $q=$this->db->prepare("UPDATE requests SET state='discarded',decision_by=? WHERE branch_id=? AND id=? AND state='pending' AND (requested_by=? OR CAST(? AS INTEGER)=1)");
                 $q->execute([$u['id'],$branch,(int)($f['draft'] ?? 0),$u['id'],(int)$u['is_admin']]);
@@ -982,7 +1047,7 @@ final class OfficeController extends AbstractController
             }
         }
         $prec=array_column($this->rows('SELECT * FROM currencies'),'decimals','code');
-        $parties=$this->rows('SELECT p.*,s.fee FROM parties p LEFT JOIN supplier_fees s ON s.party_id=p.id WHERE p.branch_id=? ORDER BY p.kind,p.name',[$branch]);
+        $parties=$this->rows('SELECT p.*,s.fee,EXISTS(SELECT 1 FROM archived_parties ap WHERE ap.party_id=p.id) AS archived FROM parties p LEFT JOIN supplier_fees s ON s.party_id=p.id WHERE p.branch_id=? ORDER BY p.kind,p.name',[$branch]);
         $cash=$this->rows('SELECT * FROM cash_accounts WHERE branch_id=? ORDER BY name',[$branch]);
         $fixedAssets=$this->rows('SELECT * FROM fixed_assets WHERE branch_id=? ORDER BY name',[$branch]);
         foreach ($fixedAssets as &$asset) { $asset['currency']=$info['base']; } unset($asset);
@@ -1025,6 +1090,7 @@ final class OfficeController extends AbstractController
             $names[$a['kind'].':'.$a['id']]=$a['name'].' ('.$this->language->label($a['kind']).')';
             if ($a['kind']==='employee') { $names['advance:'.$a['id']]=$a['name'].' ('.$this->language->label('Advance').')'; }
         }
+        $parties=array_values(array_filter($parties,fn($p)=>!$p['archived'] || ($section==='report' && $r->query->get('view')==='statement' && $r->query->get('account')===$p['kind'].':'.$p['id'])));
         if (in_array($section,['report','export','workbook'],true)) {
             // Historical documents still name the account as it was before reclassification.
             foreach ($this->rows("SELECT detail FROM audit_events WHERE action='Edit account' ORDER BY id DESC",[]) as $event) {
@@ -1675,8 +1741,8 @@ final class OfficeController extends AbstractController
             // Reissues and refunds pick from ticket sales, tagged with their customer so the list narrows to the chosen one.
             'recentDocs'=>$section==='post' ? $this->rows('SELECT id,reference,day,json_extract(details,\'$.passenger\') AS passenger,json_extract(details,\'$.ticket\') AS ticket,(SELECT substr(e.account,10) FROM entries e WHERE e.document_id=d.id AND e.account LIKE \'customer:%\' LIMIT 1) AS customer
                 FROM documents d WHERE branch_id=? AND reversal_of IS NULL AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id)'
-                .(in_array($f['kind'] ?? $r->query->get('task'),['reissue','refund'],true) ? " AND kind IN ('sale','reissue')" : '').' ORDER BY id DESC LIMIT 100',[$branch]) : [],
-            'types'=>Books::TYPES,'key'=>(string)Uuid::v4(),'today'=>date('Y-m-d'),
+                .(in_array($f['kind'] ?? $r->query->get('task'),['reissue','refund'],true) ? " AND kind IN ('sale','reissue')" : '').($permissions!==null ? ' AND kind IN ('.implode(',',array_map(fn($k)=>$this->db->quote($k),array_keys(array_filter(Books::TYPES,$canKind,ARRAY_FILTER_USE_KEY)))) . ')':'').' ORDER BY id DESC LIMIT 100',[$branch]) : [],
+            'types'=>array_filter(Books::TYPES,$canKind,ARRAY_FILTER_USE_KEY),'key'=>(string)Uuid::v4(),'today'=>date('Y-m-d'),
             'staff'=>$section!=='report' ? [] : $this->rows('SELECT DISTINCT u.id,u.name FROM users u JOIN ledger l ON l.user_id=u.id WHERE branch_id=?',[$branch]),
 
         ]);

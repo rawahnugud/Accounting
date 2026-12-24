@@ -16,7 +16,12 @@
 {% endmacro %}
 {% import _self as link %}
 <nav class="tabos-nav" aria-label="{{ 'Desktop navigation'|ui }}">
-{% if hasWorkspace %}
+{% if hasWorkspace and info.permissions is defined and info.permissions is not null %}
+{% for module,entry in {'dashboard':['office','dashboard','Dashboard','home'],'sales':['work_area','services','Services','sale'],'payments':['work_area','services','Payments','receipt'],'accounts':['work_area','accounts','Accounts','list'],'journal':['office','ledger','Journal','statement'],'treasury':['work_area','banks','Banks','cash'],'staff':['work_area','staff-salaries','Staff & Salaries','user'],'reports':['office','reports','Reports','chart'],'daily':['daily_review','','Daily review','check']} %}
+{% if module in info.permissions %}<a class="tabos-dashboard" href="{{ path(entry[0],{branch:navBranch}|merge(entry[1]?{section:entry[1]}:{})) }}">{{ icon(entry[3]) }}<span>{{ entry[2]|ui }}</span></a>{% endif %}
+{% endfor %}
+{% if 'treasury' in info.permissions %}<a class="tabos-dashboard" href="{{ path('work_area',{branch:navBranch,section:'cash-safe'}) }}">{{ icon('cash') }}<span>{{ 'Cash Safe'|ui }}</span></a>{% endif %}
+{% elseif hasWorkspace %}
 <a class="tabos-dashboard" href="{{ path('office',{branch:navBranch,section:'dashboard'}) }}" {% if routeSection=='dashboard' %}aria-current="page"{% endif %}>{{ icon('home') }}<span>{{ 'Dashboard'|ui }}</span></a>
 {% set canPost=(info.role ?? 'admin')!='viewer' %}
 {% set scope=app.request.query.get('list','') %}

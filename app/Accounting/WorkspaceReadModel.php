@@ -20,7 +20,7 @@ final class WorkspaceReadModel
         $term=mb_strtolower(trim($query),'UTF-8');
         if (mb_strlen($term)<2 || mb_strlen($term)>80) { return ['accounts'=>[],'documents'=>[]]; }
         $accounts=$this->rows("SELECT account,name,kind,currency FROM (
-            SELECT kind||':'||id AS account,name,kind,currency FROM parties WHERE branch_id=?
+            SELECT kind||':'||id AS account,name,kind,currency FROM parties WHERE branch_id=? AND id NOT IN (SELECT party_id FROM archived_parties)
             UNION ALL SELECT 'cash:'||id,name,kind,currency FROM cash_accounts WHERE branch_id=?
             UNION ALL SELECT 'asset:'||a.id,a.name,'fixed asset',c.reporting_currency FROM fixed_assets a
                 JOIN branches b ON b.id=a.branch_id JOIN companies c ON c.id=b.company_id WHERE a.branch_id=?
