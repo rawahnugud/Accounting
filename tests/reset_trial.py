@@ -23,6 +23,9 @@ with tempfile.TemporaryDirectory() as tmp:
         INSERT INTO branch_staff VALUES(2,1,1,'cashier');
         INSERT INTO cash_accounts VALUES(1,1,1,'Safe','safe','USD'),(2,1,1,'Bank','bank','USD');
         INSERT INTO parties VALUES(1,1,'customer','Customer','USD',''),(2,1,'supplier','Supplier','USD',''),(3,1,'employee','Staff','USD','');
+        INSERT INTO parties VALUES(4,1,'customer','Archived trial account','USD','');
+        INSERT INTO archived_parties(party_id,actor_id,reason) VALUES(4,1,'Mistaken import');
+        INSERT INTO staff_permissions VALUES(2,1,'["sales","dashboard"]');
         INSERT INTO employee_logins VALUES(2,3);
         INSERT INTO employee_terms VALUES(3,'Agent',30000);
         INSERT INTO staff_leave(employee_id,starts,ends,reason) VALUES(3,'2027-01-01','2027-01-02','Leave');
