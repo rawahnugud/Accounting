@@ -80,10 +80,19 @@ final class SupplierRevision
         $results=$work=$seen=$ticketSides=[];
         $changes=$new=0;
         foreach ($source['forms'] as [$f,$net,$line]) {
+            if (isset($f['_replacement_id'])) {
+                $current=$available[$f['_replacement_id']] ?? null;
+                if (!$current || $current['day']!==$f['day'] || $current['reference']!==$f['reference'] ||
+                    $current['native_minor']!==$net || json_decode($current['details'],true)['note']!==$f['note']) {
+                    throw new DomainException("Check supplier statement row $line. No changes were made.");
+                }
+                // Only use the existing active key for an exact skip, never for posting.
+                $f['request_key']=$current['request_key'];
+            }
             $key=$f['request_key'];
             $ticket=$f['ticket'] ?? '';
             $side=$ticket.'|'.$f['side'];
-            if (isset($seen[$key])) { throw new DomainException(self::BLOCK); }
+            if (isset($seen[$key])) { throw new DomainException("Check supplier statement row $line. No changes were made."); }
             $seen[$key]=true;
             $doc=$byKey[$key] ?? null;
             $skip=$doc!==null;
@@ -91,19 +100,19 @@ final class SupplierRevision
                 $group=$byReceipt[$f['day']][$f['reference']] ?? [];
                 if ($group) {
                     $matches=array_values(array_filter($group,fn($row)=>$this->candidate($row,$f,$net)));
-                    if (count($matches)!==1) { throw new DomainException(self::BLOCK); }
+                    if (count($matches)!==1) { throw new DomainException("Check supplier statement row $line. No changes were made."); }
                     $doc=$matches[0];
                     $changes++;
                 } else { $new++; }
-                if ($ticket!=='' && isset($ticketSides[$side])) { throw new DomainException(self::BLOCK); }
+                if ($ticket!=='' && isset($ticketSides[$side])) { throw new DomainException("Check supplier statement row $line. No changes were made."); }
                 $work[]=[$doc,$f];
             }
             if ($doc) {
-                if (!isset($available[$doc['id']]) || ($skip && $doc['native_minor']!==$net)) { throw new DomainException(self::BLOCK); }
+                if (!isset($available[$doc['id']]) || ($skip && $doc['native_minor']!==$net)) { throw new DomainException("Check supplier statement row $line. No changes were made."); }
                 unset($available[$doc['id']]);
             }
             if ($ticket!=='') {
-                if (isset($ticketSides[$side]) && !$ticketSides[$side]) { throw new DomainException(self::BLOCK); }
+                if (isset($ticketSides[$side]) && !$ticketSides[$side]) { throw new DomainException("Check supplier statement row $line. No changes were made."); }
                 $ticketSides[$side]=$skip;
             }
             if (!$skip) {
@@ -113,7 +122,9 @@ final class SupplierRevision
                     'links'=>$ticket!==''?$links($ticket,$through):null];
             }
         }
-        if ($available) { throw new DomainException(self::BLOCK); }
+        if ($available) {
+            throw new DomainException('Statement missing document D-'.array_key_first($available).'. No changes were made.');
+        }
         $summary=['revision'=>true,'ok'=>true,'name'=>$source['name'],'before'=>$show($before),'after'=>$show($source['closing']),
             'documents'=>$new,'changes'=>$changes,'unchanged'=>count($original)-$changes,'results'=>$results,'digest'=>$digest];
         if (!$work) { return $summary; }
