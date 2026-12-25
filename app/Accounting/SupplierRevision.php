@@ -32,12 +32,18 @@ final class SupplierRevision
         if (($old['native_minor']>0)!==($amount>0)) { return false; }
         $meta=json_decode($old['details'],true,512,JSON_THROW_ON_ERROR);
         if (empty($f['passenger']) || ($meta['passenger'] ?? '')!==$f['passenger']) { return false; }
-        if (empty($f['ticket'])) {
-            return !empty($f['pnr']) && ($meta['pnr'] ?? '')===$f['pnr'] && ($meta['note'] ?? '')===$f['note'];
+        if (!empty($meta['ticket'])) { return $meta['ticket']===($f['ticket'] ?? ''); }
+        if (!empty($f['pnr']) && ($meta['pnr'] ?? '')===$f['pnr'] && ($meta['note'] ?? '')===$f['note']) {
+            return true;
         }
-        // Older PDFs sometimes retained just one digit in the booking field.
-        return ($meta['ticket'] ?? '')===$f['ticket'] ||
-            (empty($meta['ticket']) && preg_match('/^[0-9]$/D',$meta['pnr'] ?? ''));
+        // Legacy placeholders may be replaced only when the entire surrounding description agrees.
+        $pnr=$meta['pnr'] ?? '';
+        if (!preg_match('/^[0-9]{1,2}$/D',$pnr)) { return false; }
+        $pattern='~(حجز/تذكرةرقم)%s(?=إسمالمسافر|أسماءالمسافرين)~u';
+        [$prior,$next]=preg_replace('/[\sـ]+/u','',[$meta['note'] ?? '',$f['note']]);
+        $prior=preg_replace(sprintf($pattern,$pnr),'$1#',$prior,-1,$oldCount);
+        $next=preg_replace(sprintf($pattern,'[0-9]{13}(?:-[0-9]{2})*-?'),'$1#',$next,-1,$newCount);
+        return $oldCount===1 && $newCount===1 && $prior===$next;
     }
 
     public function run(array $source,string $hash,?string $approved,callable $post,callable $links): array
