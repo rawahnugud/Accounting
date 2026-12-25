@@ -478,10 +478,10 @@ try {
         INSERT INTO companies VALUES (1,'Test','USD'); INSERT INTO branches VALUES (1,1,'Branch')");
     $admin=new Migration($local,1,1);
     $prior="25/Dec/2026,01-Jan-2026,Demo supplier,الحساب\nUSD,العملة\n0.00,الرصيد الافتتاحي\n-100.00,الرصيد الختامي\nالتاريخ,مدين,دائن,الرصيد,الايصال,البيان,سعر الصرف\n".
-        "2026-10-05,,100.00,-100.00,54,حجز/تذكرة رقم 7 إسم المسافر TEST/NAME الوجهه JED,1.00";
+        "2026-10-05,,100.00,-100.00,54,حجز/تذكرة رقم 15 إسم المسافر TEST/NAME الوجهه JED,1.00";
     $first=$admin->load([['old.csv',$prior]],true,'supplier');
     same($first['documents'],1);
-    $update=str_replace(['-100.00,الرصيد','100.00','رقم 7'],['-78.00,الرصيد','98.00','رقم 1234567890123'],$prior)
+    $update=str_replace(['-100.00,الرصيد','100.00','رقم 15'],['-78.00,الرصيد','98.00','رقم 1234567890123'],$prior)
         ."\n2026-11-05,20.00,,-78.00,55,Payment,1.00";
     $file=[['new.pdf',$update]];
     $snapshot=fn()=>[$local->query('SELECT COUNT(*) FROM documents')->fetchColumn(),$local->query("SELECT SUM(native_minor) FROM ledger WHERE account='supplier:1'")->fetchColumn()];
@@ -491,6 +491,10 @@ try {
     $reject(fn()=>(new Migration($local,1,2))->reviseSupplier($file));
     $reject(fn()=>$admin->reviseSupplier([['bad.csv',str_replace('TEST/NAME','OTHER',$update)]]));
     $reject(fn()=>$admin->reviseSupplier([['bad.csv',str_replace(',-78.00,55',',-75.00,55',$update)]]));
+    $group=str_replace('1234567890123','607 1234567890-91-',$update);
+    same($admin->reviseSupplier([['group.csv',$group]])['changes'],1);
+    $reject(fn()=>$admin->reviseSupplier([['route.csv',str_replace('JED','CAI',$group)]]));
+    $reject(fn()=>$admin->reviseSupplier([['partial.csv',str_replace('1234567890123','607 12345',$update)]]));
     $plan=$admin->reviseSupplier($file);
     same([$plan['changes'],$plan['documents'],$snapshot()],[1,1,[1,-10000]]);
     $reject(fn()=>$admin->reviseSupplier($file,'stale'));
