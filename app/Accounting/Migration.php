@@ -84,6 +84,7 @@ final class Migration
      */
     public function load(array $files,bool $save,string $kind='customer',string $mode='history',int $target=0): array
     {
+        if ($mode==='revision') { throw new DomainException('Choose the account type and what to import.'); }
         $jobs=[]; $this->seen=[]; $this->ticketDocuments=null;
         foreach ($files as [$name,$text]) {
             $rows=self::read($text);
@@ -345,13 +346,37 @@ final class Migration
         return $digits==='' ? 0 : (str_contains($value,'(') || str_starts_with(trim($value),'-') ? -1 : 1)*Amounts::parse($digits,$places);
     }
 
+    /** Only the staged admin review can request a supplier revision. */
+    public function reviseSupplier(array $files,?string $approved=null): array
+    {
+        if (count($files)!==1) { throw new DomainException('Upload one full supplier statement.'); }
+        [[$name,$content]]=$files;
+        $this->ticketDocuments=null;
+        $this->db->exec('BEGIN IMMEDIATE');
+        try {
+            if (!$this->books->rows('SELECT 1 FROM users WHERE id=? AND is_admin=1',[$this->actor])) {
+                throw new DomainException('Administrator access required.');
+            }
+            $statement=$this->statement($name,self::read($content),'supplier','revision',0,1);
+            $revision=new SupplierRevision($this->db,$this->branch,$this->actor);
+            $result=$revision->run($statement,hash('sha256',$content),$approved,
+                fn(array $form)=>$this->post($form,'',true),
+                fn(string $ticket,int $through)=>$this->ticketLinks($ticket,$through));
+            $this->db->exec($approved===null?'ROLLBACK':'COMMIT');
+            return $result;
+        } catch (\Throwable $e) {
+            $this->db->exec('ROLLBACK');
+            throw $e;
+        }
+    }
+
     /**
      * Jobs for one old-system account statement: the account, then either its opening balance and every line
      * (history) or one balance on the statement's last date (balance). Positive balances are debits, as in the old books.
      */
     private function statement(string $file,array $rows,string $kind,string $mode,int $target,int $fileCount): array
     {
-        if (!in_array($kind,['customer','supplier','creditor','bank','safe'],true) || !in_array($mode,['history','balance'],true)) { throw new DomainException('Choose the account type and what to import.'); }
+        if (!in_array($kind,['customer','supplier','creditor','bank','safe'],true) || !in_array($mode,['history','balance','revision'],true)) { throw new DomainException('Choose the account type and what to import.'); }
         $at=function(string $label) use ($rows,$file):array {
             foreach ($rows as $y=>$r) { foreach ($r as $x=>$v) { if (self::plain($v)===self::plain($label)) { return [$y,$x]; } } }
             throw new DomainException("$file is not an accounts or transactions template or an account statement from the old system.");
@@ -391,6 +416,9 @@ final class Migration
             if ($date==='') { continue; }
             $debit=self::money($r[$col['مدين']] ?? '',(int)$places);
             $credit=self::money($r[$col['دائن']] ?? '',(int)$places);
+            if ($mode==='revision' && ($debit<0 || $credit<0 || ($debit && $credit))) {
+                throw new DomainException('Check the supplier statement totals and dates.');
+            }
             if ($cash && ($debit<0 || $credit<0 || ($debit && $credit))) { throw new DomainException('A bank or cash safe statement line must have one positive debit or credit.'); }
             $running+=$debit-$credit;
             $lines[]=['line'=>$y+1,'date'=>$date,'net'=>$debit-$credit,'balance'=>self::money($r[$col['الرصيد']] ?? '',(int)$places),'running'=>$running,
@@ -425,6 +453,25 @@ final class Migration
             $f['_type_aliases']=$aliases;
             return $f;
         };
+        if ($mode==='revision') {
+            $accountId=(int)($this->books->rows("SELECT p.id FROM parties p JOIN branches b ON b.id=p.branch_id
+                JOIN companies c ON c.id=b.company_id WHERE p.branch_id=? AND p.kind='supplier' AND p.name=?
+                AND p.currency=? AND p.currency=c.reporting_currency AND NOT EXISTS(SELECT 1 FROM archived_parties WHERE party_id=p.id)",
+                [$this->branch,$name,$currency])[0]['id'] ?? 0);
+            if (!$accountId || !$lines || $opening!==0 || $running!==$closing || count($period)!==2) {
+                throw new DomainException('Use a complete base-currency statement for an existing supplier with zero opening balance.');
+            }
+            $forms=[];
+            foreach ($lines as $l) {
+                if ($l['running']!==$l['balance'] || $l['date']<min($period) || $l['date']>max($period) ||
+                    !$l['net'] || $l['receipt']==='' || strlen($l['receipt'])>150 || $l['text']==='') {
+                    throw new DomainException('Check the supplier statement totals and dates.');
+                }
+                $form=$entry($l['date'],$l['net'],'Old #'.$l['receipt'],$l['text'],self::ticket($l['text']));
+                $forms[]=[$form,$l['net'],$l['line']];
+            }
+            return compact('forms','name','currency','accountId','closing','shown','file');
+        }
         $where="$file · ";
         $jobs=[[$where.'account',$cash ? "$sourceName → $name · $currency" : "$kind · $name · $currency",
             function() use ($cash,$kind,$name,$currency,&$accountId,&$previousKinds,&$replacements) {
