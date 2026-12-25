@@ -13,6 +13,7 @@ use Symfony\Component\Uid\Uuid;
  */
 final class Migration
 {
+    private ?array $ticketDocuments=null;
     public const ACCOUNTS=['type','name','currency','details'];
     public const TRANSACTIONS=['type','date','reference','customer','supplier','creditor','bank','side','amount','currency','cost','cost_currency','commission','rate','passenger','ticket','pnr','airline','route','service','note'];
     public const KINDS=['opening','opening_party','sale','receipt','supplier_payment','customer_refund','supplier_refund','liability','loan','repayment','fee','deposit','withdrawal'];
@@ -83,7 +84,7 @@ final class Migration
      */
     public function load(array $files,bool $save,string $kind='customer',string $mode='history',int $target=0): array
     {
-        $jobs=[]; $this->seen=[];
+        $jobs=[]; $this->seen=[]; $this->ticketDocuments=null;
         foreach ($files as [$name,$text]) {
             $rows=self::read($text);
             $header=array_map('strtolower',$rows[0] ?? []);
@@ -102,10 +103,18 @@ final class Migration
         $results=[]; $documents=[]; $batch=null;
         $this->db->exec('BEGIN IMMEDIATE');
         try {
+            $existingThrough=(int)$this->db->query('SELECT MAX(id) FROM documents')->fetchColumn();
             foreach ($jobs as [$line,$label,$run]) {
                 $this->db->exec('SAVEPOINT import_row');
                 try {
-                    [$message,$id]=$run();
+                    $outcome=$run();
+                    [$message,$id]=$outcome;
+                    if (isset($outcome['review'])) {
+                        $this->db->exec('ROLLBACK TO import_row');
+                        $this->db->exec('RELEASE import_row');
+                        $results[]=compact('line','label','message')+['ok'=>false,'review'=>$outcome['review']];
+                        continue;
+                    }
                     $this->db->exec('RELEASE import_row');
                 } catch (DomainException|\PDOException $e) {
                     $this->db->exec('ROLLBACK TO import_row');
@@ -114,7 +123,10 @@ final class Migration
                     continue;
                 }
                 if ($id) { $documents[]=$id; }
-                $results[]=['line'=>$line,'label'=>$label,'ok'=>true,'message'=>$message ?? ($save ? "Saved as D-$id" : 'Ready')];
+                $results[]=compact('line','label')+['ok'=>true,'new'=>(bool)$id,
+                    'skip'=>str_starts_with($message ?? '','Already imported as D-'),
+                    'links'=>isset($outcome['ticket']) ? $this->ticketLinks($outcome['ticket'],$existingThrough) : null,
+                    'message'=>$message ?? ($save ? "Saved as D-$id" : 'Ready')];
             }
             $ok=!array_filter($results,fn($r)=>!$r['ok']);
             if ($save && $ok) {
@@ -389,7 +401,7 @@ final class Migration
         // The account job runs inside the same transaction as the entries. Bind both
         // currency and ID there, including when two currencies are uploaded in one batch.
         $accountId=$cash?$target:0;
-        $previousKinds=[];
+        $previousKinds=[]; $replacements=[];
         $accountKey=function() use ($holder,&$accountId): string {
             if (!$accountId) { throw new DomainException('The statement account could not be prepared.'); }
             return $holder.':'.$accountId;
@@ -415,7 +427,7 @@ final class Migration
         };
         $where="$file · ";
         $jobs=[[$where.'account',$cash ? "$sourceName → $name · $currency" : "$kind · $name · $currency",
-            function() use ($cash,$kind,$name,$currency,&$accountId,&$previousKinds) {
+            function() use ($cash,$kind,$name,$currency,&$accountId,&$previousKinds,&$replacements) {
                 if ($cash) { return ['Existing account',null]; }
                 $resolved=$this->statementPartyName($kind,$name,$currency);
                 [$message]=$this->account(['type'=>$kind,'name'=>$resolved,'currency'=>$currency,'details'=>'']);
@@ -425,6 +437,7 @@ final class Migration
                 $accountId=(int)$id;
                 foreach ($this->typeCorrections() as $edit) {
                     if ((int)$edit['before']['id']===$accountId && $edit['before']['currency']===$currency && $edit['before']['kind']!==$kind) {
+                        $replacements+=$edit['replacements'];
                         $previousKinds[]=$edit['before']['kind'];
                     }
                 }
@@ -467,9 +480,13 @@ final class Migration
                 return $this->post($f,'',true);
             }];
         }
-        $posted=[]; $occurrences=[];
+        $occurrences=[];
+        // Snapshot each account before this file. A single receipt may contain several legitimate tickets.
+        $history=null;
+        $tickets=[];
         foreach ($lines as $l) {
-            $jobs[]=[$where.$l['line'],"{$l['date']} · ".$shown($l['net'])." · ".(mb_strlen($l['text'])>60 ? mb_substr($l['text'],0,59).'…' : $l['text']),function() use ($l,$entry,$shown,$cash,$current,$holder,$posting,&$posted,&$occurrences) {
+            $receipt=$l['receipt']!=='' ? ' #'.$l['receipt'] : '';
+            $jobs[]=[$where.$l['line'],"{$l['date']}$receipt · ".$shown($l['net'])." · ".(mb_strlen($l['text'])>60 ? mb_substr($l['text'],0,59).'…' : $l['text']),function() use ($l,$entry,$shown,$cash,$current,$accountKey,&$history,&$tickets,&$occurrences,&$replacements) {
                 if ($l['balance']!==$l['running']) { throw new DomainException('The file shows a balance of '.$shown($l['balance']).' but the lines add up to '.$shown($l['running']).'.'); }
                 if (!$l['net']) { return ['Zero amount, skipped',null]; }
                 $f=$entry($l['date'],$l['net'],$l['receipt']!=='' ? 'Old #'.$l['receipt'] : 'Old system',$l['text'],self::ticket($l['text']));
@@ -482,18 +499,47 @@ final class Migration
                     $f['request_key']=$repeat($original);
                     $f['_type_aliases']=array_map($repeat,$f['_type_aliases']);
                 }
-                if ($this->existingDocument($f)) { return $this->post($f,'',true); }
-                if ($l['receipt']!=='') {
-                    $overlap=$this->books->rows("SELECT d.id FROM documents d JOIN entries e ON e.document_id=d.id WHERE d.branch_id=? AND d.day=? AND d.reference=? AND e.account=? AND d.kind=?",[$this->branch,$f['day'],$f['reference'],$holder.':'.$f[$holder],$posting]);
-                    foreach ($overlap as $old) {
-                        if (!isset($posted[(int)$old['id']])) { throw new DomainException('An old entry with this account, date and receipt already exists. Review it before importing another format.'); }
+                if ($history===null) {
+                    $history=[];
+                    $rows=$this->books->rows("SELECT d.id,d.day,d.reference,e.native_minor,
+                        json_extract(d.details,'$.ticket') AS ticket,json_extract(d.details,'$.pnr') AS pnr,
+                        EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id) AS reversed
+                        FROM entries e JOIN documents d ON d.id=e.document_id
+                        WHERE d.branch_id=? AND e.account=? AND e.currency=? AND d.reversal_of IS NULL",
+                        [$this->branch,$accountKey(),$f['currency']]);
+                    foreach ($rows as $row) {
+                        $history[$row['day']][$row['reference']][]=$row;
+                        if ($row['ticket'] && !$row['reversed']) { $tickets[$row['ticket']][]=$row; }
                     }
+                }
+                $prior=$history[$f['day']][$f['reference']] ?? [];
+                $old=$this->existingDocument($f);
+                // Follow the audited replacement chain when an account changed type.
+                $match=(int)($old['id'] ?? 0);
+                while (isset($replacements[$match]) && $replacements[$match]>$match) { $match=(int)$replacements[$match]; }
+                foreach ($prior as $row) {
+                    if ((int)$row['id']===$match && !$row['reversed'] && (int)$row['native_minor']===$l['net']) {
+                        return ["Already imported as D-{$row['id']}",null];
+                    }
+                }
+                $ticket=$f['ticket'] ?? '';
+                $related=$ticket!=='' ? ($tickets[$ticket] ?? []) : [];
+                $sameSide=array_filter($related,fn($r)=>($r['native_minor']>0)===($l['net']>0));
+                if ($old || $prior || $sameSide) {
+                    $candidates=$prior ?: $sameSide;
+                    $specific=array_filter($candidates,fn($r)=>$ticket!=='' && $ticket===$r['ticket']);
+                    $review=[];
+                    foreach (array_slice($specific ?: $candidates,0,8) as $r) {
+                        $review[]="D-{$r['id']} · {$r['day']} · ".$shown((int)$r['native_minor']).' '.($r['ticket'] ?: $r['pnr']);
+                    }
+                    if (!$review && $old) { $review[]="D-{$old['id']}"; }
+                    return ['Review existing entries before importing. Nothing was replaced.',null,'review'=>$review];
                 }
                 if ($cash && $current()!==$l['running']-$l['net']) {
                     throw new DomainException('The bank or cash safe balance does not match the previous statement line. Review earlier imports or existing entries.');
                 }
                 $result=$this->post($f,'',true);
-                if ($result[1]!==null) { $posted[(int)$result[1]]=true; }
+                if ($ticket!=='' && !$cash) { $result['ticket']=$ticket; }
                 return $result;
             }];
         }
@@ -504,6 +550,20 @@ final class Migration
     }
 
     /** Airline, booking, passenger and route from the old system's ticket sale and refund descriptions. */
+    /** Show possible counterparts, never infer a settlement or expose temporary preview IDs. */
+    private function ticketLinks(string $ticket,int $existingThrough): array
+    {
+        if ($this->ticketDocuments===null) {
+            $this->ticketDocuments=[];
+            $rows=$this->books->rows("SELECT d.id,json_extract(d.details,'$.ticket') AS ticket FROM documents d
+                WHERE d.branch_id=? AND d.id<=? AND d.reversal_of IS NULL AND json_extract(d.details,'$.ticket')<>''
+                AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id) ORDER BY d.id DESC",
+                [$this->branch,$existingThrough]);
+            foreach ($rows as $row) { $this->ticketDocuments[$row['ticket']][]=$row['id']; }
+        }
+        return array_slice($this->ticketDocuments[$ticket] ?? [],0,5);
+    }
+
     private static function ticket(string $text): array
     {
         $t=str_replace('ـ','',$text);
