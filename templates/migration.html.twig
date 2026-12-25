@@ -28,11 +28,23 @@
 {% if result %}
 {% set problems=result.results|filter(x=>not x.ok)|length %}
 <section class="card" id="check"><h2>{{ 'Check result'|ui }}</h2>
-<p role="{{ problems?'alert':'status' }}">{% if problems %}{{ problems }} {{ 'rows have problems. Fix them in the file and check it again. Nothing was saved.'|ui }}{% else %}{{ result.results|length }} {{ 'rows are ready. Nothing is saved until you press Import.'|ui }}{% endif %}</p>
+<p role="{{ problems?'alert':'status' }}">
+<strong>{{ 'New documents'|ui }} {{ result.documents }}</strong> ·
+{{ 'Already imported'|ui }} {{ result.results|filter(x=>x.skip|default(false))|length }} ·
+{{ 'Needs review'|ui }} {{ problems }}
+<br>{{ (problems?'Nothing was saved. Resolve the flagged rows and check again.':'Nothing is saved until you press Import.')|ui }}</p>
 <form method="post" class="actions">{{ include('csrf.html.twig') }}<input type="hidden" name="branch" value="{{ branch }}"><input type="hidden" name="token" value="{{ token }}">
 {% if not problems and token %}<button name="mode" value="import">{{ icon('import') }}{{ 'Import'|ui }}</button>{% endif %}<button class="secondary" name="mode" value="cancel">{{ icon('close') }}{{ 'Cancel'|ui }}</button></form>
 <div class="scroll"><table><tr><th>{{ 'Row'|ui }}</th><th>{{ 'Entry'|ui }}</th><th>{{ 'Result'|ui }}</th></tr>
-{% for x in result.results|sort((a,b)=>a.ok<=>b.ok) %}<tr><td><span dir="auto">{{ x.line }}</span></td><td><span dir="auto">{{ x.label }}</span></td><td>{{ x.ok?'✓':'✕' }} {{ x.message|ui }}</td></tr>{% endfor %}
+{% for x in result.results|sort((a,b)=>a.ok<=>b.ok ?: (b.new|default(false)<=>a.new|default(false))) %}
+<tr><td><span dir="auto">{{ x.line }}</span></td><td><span dir="auto">{{ x.label }}</span></td>
+<td>{{ x.ok?'✓':'✕' }} {% if x.skip|default(false) %}{{ 'Already imported'|ui }} <bdi>{{ x.message|split(' ')|last }}</bdi>{% else %}{{ x.message|ui }}{% endif %}
+{% for prior in x.review|default([]) %}<br><bdi>{{ prior }}</bdi>{% endfor %}
+{% if x.links is defined and x.links is not null %}
+<br>{{ (x.links?'Same ticket number':'No matching ticket found')|ui }}
+{% for id in x.links %}<a href="{{ path('office',{branch:branch,section:'d',doc:id}) }}" target="_blank" rel="noopener">D-{{ id }}</a> {% endfor %}
+{% endif %}</td></tr>
+{% endfor %}
 </table></div></section>
 {% endif %}
 <section class="card"><h2>{{ 'Past imports'|ui }}</h2>
