@@ -1,0 +1,21 @@
+{% extends 'layout.html.twig' %}
+{% block content %}
+{% include 'customer_profit_tabs.html.twig' %}
+<form class="card statement-tools no-print" method="get">
+<input type="hidden" name="account" value="{{ selected }}"><input type="hidden" name="profit" value="{{ tab }}">
+{% if branch %}<input type="hidden" name="branch" value="{{ branch }}">{% endif %}
+<div class="grid">
+<label>{{ 'From'|ui }}<input type="date" name="from" required value="{{ from }}"></label>
+<label>{{ 'Through'|ui }}<input type="date" name="to" required value="{{ to }}"></label>
+<label>{{ 'Service'|ui }}<select name="service"><option value="">{{ 'All'|ui }}</option>
+{% for name in services %}<option value="{{ name }}" {{ name is same as(service)?'selected' }}>{{ name|ui }}</option>{% endfor %}
+</select></label>
+<label>{{ 'Total in'|ui }}<select name="in">{% for c in info.views %}<option {{ c==info.view?'selected' }}>{{ c }}</option>{% endfor %}</select></label>
+</div>
+<div class="actions"><button>{{ 'Run report'|ui }}</button>
+{% if not error %}{% for key,label in {pdf:'PDF',excel:'Excel'} %}<a class="button secondary" href="{{ path('office',params|merge({profit:tab,service:service,download:key})) }}">{{ label }}</a>{% endfor %}{% endif %}
+</div></form>
+{% if error %}<p role="alert">{{ error|ui }}</p>{% else %}
+<article class="statement-paper">{% include 'customer_profit_table.html.twig' with {pdf:false} %}</article>
+{% endif %}
+{% endblock %}

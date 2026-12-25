@@ -1313,5 +1313,18 @@
     "Staff and salaries": "الموظفون والرواتب",
     "Management reports (all accounts)": "التقارير الإدارية (جميع الحسابات)",
     "Daily review (all cash accounts)": "المراجعة اليومية (جميع الحسابات النقدية)",
-    "Workspace search (all accounts and documents)": "بحث مساحة العمل (جميع الحسابات والمستندات)"
+    "Workspace search (all accounts and documents)": "بحث مساحة العمل (جميع الحسابات والمستندات)",
+    "Profitability statement": "كشف الربحية",
+    "Profitability summary": "ملخص الربحية",
+    "Profit margin": "هامش الربح",
+    "Running profit": "الربح التراكمي",
+    "Supplier cost missing": "تكلفة المورد غير مسجلة",
+    "Internal use only": "للاستخدام الداخلي فقط",
+    "Opening balances and payments excluded.": "لا يشمل الأرصدة الافتتاحية والمدفوعات.",
+    "Some sales have no recorded cost. Profit may be overstated.": "بعض المبيعات بلا تكلفة مسجلة. قد يكون الربح المعروض أعلى من الفعلي.",
+    "No trading transactions for this selection.": "لا توجد عمليات بيع أو استرداد ضمن هذا الاختيار.",
+    "No effective exchange rate for this date.": "لا يوجد سعر صرف ساري لهذا التاريخ.",
+    "Check-in": "تسجيل الوصول",
+    "Check-out": "تسجيل المغادرة",
+    "Service fee": "رسوم الخدمة"
 }

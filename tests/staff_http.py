@@ -149,6 +149,8 @@ with tempfile.TemporaryDirectory() as temp:
                 assert 'data-entry-destination="destination"' in call("/transfer?destination=2&desk=safe&desk_field=destination")
             assert "Account statement" in call("/statement?account=cash:1")
             assert "Account statement" in call("/statement?account=cash:2")
+            for download in ("","pdf","excel"):
+                call("/statement?account=cash:1&profit=detail&download="+download,status=403)
             bank_statement = call("/statement?account=cash:1&list=bank")
             bank_picker = bank_statement.split('id="statement-account"',1)[1].split('</select>',1)[0]
             assert 'value="cash:1"' in bank_picker and 'value="cash:2"' not in bank_picker and 'value="sales"' not in bank_picker
@@ -415,6 +417,18 @@ with tempfile.TemporaryDirectory() as temp:
         assert "Re-rate this account" not in call(statement_url)  # Client A is in the reporting currency
         rerate_form=call("/settings?setup=rerate&branch=1&account=customer:1&currency=SDG&from=2026-11-01&to=2026-11-30")
         assert re.search(r'<option value="customer:1" data-currencies="USD" data-branch="1" selected>',rerate_form) and '<option selected>SDG</option>' in rerate_form and 'value="2026-11-01"' in rerate_form and 'value="2026-11-30"' in rerate_form
+        profit_url=statement_url+"&profit=detail&in=USD"
+        profit_page=call(profit_url)
+        assert "Profitability statement" in profit_page and "Test passenger" in profit_page and "Supplier One" in profit_page and "76.00" in profit_page
+        assert "Profitability summary" in call(statement_url+"&profit=summary")
+        assert "No trading transactions" in call(profit_url+"&service=absent")
+        assert "كشف الربحية" in call(profit_url+"&lang=ar")
+        with client.open(origin+profit_url+"&download=pdf") as pdf:
+            assert pdf.read(5)==b"%PDF-"
+        import xml.etree.ElementTree as ET
+        workbook=ET.fromstring(call(profit_url+"&download=excel&lang=en"))
+        assert "Supplier One" in "".join(workbook.itertext())
+        call("/statement?account=cash:1&profit=detail",status=404)
         customer_copy=call(statement_url)
         assert "Closing balance" in customer_copy and "586.25" in customer_copy and "/edit/" in customer_copy and "Void" not in customer_copy
         assert 'class="statement-letterhead financial-letterhead"' in customer_copy and 'class="statement-hero-balance"' in customer_copy and "Total charges" in customer_copy and "Total payments" in customer_copy

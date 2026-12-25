@@ -1,0 +1,24 @@
+{% if pdf %}
+<style>body{font-family:dejavusans;font-size:9pt}h2,th{color:#702043}table{width:100%;border-collapse:collapse;font-size:8pt}th,td{padding:5px;border-bottom:1px solid #ddd;vertical-align:top}th,.profit-total{background:#f6edf1;font-weight:bold}</style>
+<h2>{{ title }}</h2>
+{% else %}
+<style>.profit-grid td{vertical-align:top;font-variant-numeric:tabular-nums}.profit-grid .profit-details{min-width:15rem;white-space:normal;overflow-wrap:anywhere}.profit-grid .profit-number{text-align:end;white-space:nowrap}.profit-grid .profit-total{font-weight:700;border-top:2px solid currentColor}</style>
+{% endif %}
+<h3>{{ caption }}</h3><p>{{ notice }}</p>
+{% if lines %}
+<div class="scroll"><table class="profit-grid"><thead><tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}</tr></thead><tbody>
+{% for row in lines|merge([{cells:footer}]) %}
+<tr class="{{ loop.last?'profit-total':'' }}">
+{% for i,value in row.cells %}
+<td class="{{ i>=offset?'profit-number':(i==3?'profit-details':'') }}" {% if pdf and i==3 and offset==4 %}width="30%"{% endif %}>
+{% if not pdf and row.doc is defined and i==1 %}
+<a href="{{ path('office',{branch:branch,section:'d',doc:row.doc,back:app.request.requestUri}) }}">{{ value }}</a>
+{% elseif not pdf and row.service is defined and i==0 %}
+<a href="{{ path('office',params|merge({profit:'detail',service:row.service})) }}">{{ value }}</a>
+{% elseif i>=offset %}<span dir="ltr">{{ value }}</span>
+{% else %}{{ value|nl2br }}{% endif %}
+</td>
+{% endfor %}</tr>
+{% endfor %}
+</tbody></table></div>
+{% else %}<p>{{ 'No trading transactions for this selection.'|ui }}</p>{% endif %}
