@@ -466,3 +466,55 @@ $preview=$m->load([['refund.csv',$refund]],false,'supplier');
 same([$preview['ok'],$preview['documents'],$preview['results'][4]['links']],[true,1,[(int)$db->query('SELECT MAX(id) FROM documents')->fetchColumn()]]);
 same($count(),$before+1);
 pass('incremental statements skip exact rows, block revisions atomically, detect moved tickets and show original refund candidates');
+
+// The revision path uses a file database so the independent backup can be verified.
+$dir=sys_get_temp_dir().'/supplier-'.bin2hex(random_bytes(8));
+mkdir($dir,0700);
+try {
+    $local=new PDO('sqlite:'.$dir.'/test.sqlite');
+    $local->exec('PRAGMA foreign_keys=ON');
+    foreach (glob(dirname(__DIR__).'/database/*.sql') as $sql) { $local->exec(file_get_contents($sql)); }
+    $local->exec("INSERT INTO users(id,name,email,password,is_admin) VALUES (1,'Admin','admin@test.invalid','unused',1),(2,'Staff','staff@test.invalid','unused',0);
+        INSERT INTO companies VALUES (1,'Test','USD'); INSERT INTO branches VALUES (1,1,'Branch')");
+    $admin=new Migration($local,1,1);
+    $prior="25/Dec/2026,01-Jan-2026,Demo supplier,الحساب\nUSD,العملة\n0.00,الرصيد الافتتاحي\n-100.00,الرصيد الختامي\nالتاريخ,مدين,دائن,الرصيد,الايصال,البيان,سعر الصرف\n".
+        "2026-10-05,,100.00,-100.00,54,حجز/تذكرة رقم 7 إسم المسافر TEST/NAME الوجهه JED,1.00";
+    $first=$admin->load([['old.csv',$prior]],true,'supplier');
+    same($first['documents'],1);
+    $update=str_replace(['-100.00,الرصيد','100.00','رقم 7'],['-78.00,الرصيد','98.00','رقم 1234567890123'],$prior)
+        ."\n2026-11-05,20.00,,-78.00,55,Payment,1.00";
+    $file=[['new.pdf',$update]];
+    $snapshot=fn()=>[$local->query('SELECT COUNT(*) FROM documents')->fetchColumn(),$local->query("SELECT SUM(native_minor) FROM ledger WHERE account='supplier:1'")->fetchColumn()];
+    $reject=static function(callable $run) {
+        try { $run(); throw new RuntimeException('Unsafe supplier revision accepted'); } catch (DomainException) {}
+    };
+    $reject(fn()=>(new Migration($local,1,2))->reviseSupplier($file));
+    $reject(fn()=>$admin->reviseSupplier([['bad.csv',str_replace('TEST/NAME','OTHER',$update)]]));
+    $reject(fn()=>$admin->reviseSupplier([['bad.csv',str_replace(',-78.00,55',',-75.00,55',$update)]]));
+    $plan=$admin->reviseSupplier($file);
+    same([$plan['changes'],$plan['documents'],$snapshot()],[1,1,[1,-10000]]);
+    $reject(fn()=>$admin->reviseSupplier($file,'stale'));
+    $_SERVER['ACCOUNTING_BACKUPS']='invalid-relative-directory';
+    $reject(fn()=>$admin->reviseSupplier($file,$plan['digest']));
+    $_SERVER['ACCOUNTING_BACKUPS']=$dir;
+    $local->exec("INSERT INTO periods VALUES(1,'2026-10-31')");
+    $reject(fn()=>$admin->reviseSupplier($file));
+    $local->exec('DELETE FROM periods');
+    same($snapshot(),[1,-10000]);
+    $admin->reviseSupplier($file,$plan['digest']);
+    same($snapshot(),[4,-7800]);
+    $copies=glob($dir.'/pre-supplier-revision-*.sqlite');
+    same(count($copies),1);
+    same((new PDO('sqlite:'.$copies[0]))->query('SELECT COUNT(*) FROM documents')->fetchColumn(),1);
+    same($local->query("SELECT COUNT(*) FROM audit_events WHERE action='Amend document'")->fetchColumn(),1);
+    same($admin->reviseSupplier($file)['results'],[]);
+    $reject(fn()=>$admin->reviseSupplier($file,$plan['digest']));
+    same($admin->load($file,false,'supplier')['documents'],0);
+    same($admin->undo($first['batch']),2);
+    same($snapshot()[1],0);
+    pass('supplier revisions enforce admin, complete histories, verified backups, closed periods, stale checks, reversals and repeat safety');
+} finally {
+    unset($_SERVER['ACCOUNTING_BACKUPS']);
+    foreach (glob($dir.'/*') as $path) { unlink($path); }
+    rmdir($dir);
+}
