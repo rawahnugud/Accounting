@@ -516,6 +516,22 @@ try {
     same($admin->load($file,false,'supplier')['documents'],0);
     same($admin->undo($first['batch']),2);
     same($snapshot()[1],0);
+    $original=str_replace('Demo supplier','Corrected partner',$update);
+    $batch=$admin->load([['customer.csv',$original]],true,'customer');
+    same($batch['documents'],2);
+    $party=$local->query("SELECT * FROM parties WHERE name='Corrected partner'")->fetch(PDO::FETCH_ASSOC);
+    $local->exec('BEGIN IMMEDIATE');
+    $edit=(new App\Accounting\AccountTypeCorrection($local,1))->change($party,'supplier',$party['name'],'','Wrong type');
+    $local->prepare("INSERT INTO audit_events(user_id,action,detail) VALUES(1,'Edit account',?)")->execute([json_encode($edit)]);
+    $local->exec('COMMIT');
+    $revised=[['revision.csv',str_replace(['98.00','78.00'],['97.00','77.00'],$original)]];
+    $review=$admin->reviseSupplier($revised);
+    same([$review['changes'],$review['unchanged'],$review['documents']],[1,1,0]);
+    $admin->reviseSupplier($revised,$review['digest']);
+    same($admin->reviseSupplier($revised)['results'],[]);
+    same($admin->load($revised,false,'supplier')['documents'],0);
+    same($admin->undo($batch['batch']),2);
+    pass('supplier revision follows audited account type changes and preserves exact payments');
     pass('supplier revisions enforce admin, complete histories, verified backups, closed periods, stale checks, reversals and repeat safety');
 } finally {
     unset($_SERVER['ACCOUNTING_BACKUPS']);
