@@ -2,7 +2,6 @@
 declare(strict_types=1);
 namespace App\Accounting;
 
-use App\Database;
 use DomainException;
 use PDO;
 use RuntimeException;
@@ -80,24 +79,7 @@ final class TrialReset
             }
         
             // Hold the writer lock while taking a consistent backup on a separate read connection.
-            $home=$_SERVER['HOME'] ?? getenv('HOME');
-            $root=dirname(__DIR__,2);
-            if (!$home && basename(dirname($root))==='apps') { $home=dirname($root,2); }
-            $dir=$_SERVER['ACCOUNTING_BACKUPS'] ?? (getenv('ACCOUNTING_BACKUPS') ?: ($home ? $home.'/accounting-backups' : ''));
-            if ($dir==='' || !str_starts_with($dir,'/')) { throw new RuntimeException('Configure an absolute private backup directory.'); }
-            if (!is_dir($dir) && !mkdir($dir,0700,true) && !is_dir($dir)) { throw new RuntimeException('Cannot create backup directory.'); }
-            $dir=realpath($dir); $public=realpath(dirname(__DIR__,2).'/public');
-            if (!$dir || !$public || $dir===$public || str_starts_with($dir,$public.'/')) { throw new RuntimeException('Keep backups outside public/.'); }
-            $backup=$dir.'/pre-live-reset-'.gmdate('Ymd-His').'-'.bin2hex(random_bytes(8)).'.sqlite';
-            $fp=fopen($backup,'xb'); if (!$fp) { throw new RuntimeException('Cannot reserve backup file.'); } fclose($fp);
-            chmod($backup,0600);
-            $source=Database::open();
-            $source->exec('VACUUM INTO '.$source->quote($backup));
-            $source=null;
-            $copy=new PDO('sqlite:'.$backup,null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
-            if ($copy->query('PRAGMA integrity_check')->fetchColumn()!=='ok' || $copy->query('PRAGMA foreign_key_check')->fetch()) {
-                throw new RuntimeException('Snapshot integrity verification failed.');
-            }
+            [$backup,$copy]=PrivateSnapshot::create($db->query('PRAGMA database_list')->fetch(PDO::FETCH_ASSOC)['file'],'live-reset');
             foreach (self::CLEAR as $table) {
                 if ((int)$copy->query('SELECT COUNT(*) FROM '.$table)->fetchColumn()!==$counts[$table]) { throw new RuntimeException('Backup does not match trial records.'); }
             }

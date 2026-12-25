@@ -14,7 +14,7 @@
 <label>{{ 'Bank or cash safe destination'|ui }}<select name="target"><option value="0">{{ 'Choose an account'|ui }}</option>{% for a in cashAccounts %}<option value="{{ a.id }}">{{ (a.kind=='bank'?'Bank':'Cash safe')|ui }} · {{ a.name }} · {{ a.currency }}</option>{% endfor %}</select></label>
 <small>{{ 'If the same party has statements in different currencies, each currency uses a separate account; new conflicting names receive a currency suffix.'|ui }}</small>
 <small>{{ 'For bank and cash safe statements, select the existing account and upload one file at a time. Historical movements use an opening equity offset, not sales or expenses. Do not import the same statement into more than one account.'|ui }}</small>
-<label>{{ 'What to import'|ui }}<select name="what"><option value="history">{{ 'Every statement line, with ticket details'|ui }}</option><option value="balance">{{ 'Closing balance only'|ui }}</option></select></label>
+<label>{{ 'What to import'|ui }}<select name="what"><option value="history">{{ 'Every statement line, with ticket details'|ui }}</option><option value="balance">{{ 'Closing balance only'|ui }}</option><option value="revision">{{ 'Review revised supplier history'|ui }}</option></select></label>
 </fieldset>
 <button name="mode" value="check">{{ icon('check') }}{{ 'Check files'|ui }}</button></form></section>
 <section class="card"><h2>{{ 'Export'|ui }}</h2>
@@ -28,6 +28,13 @@
 {% if result %}
 {% set problems=result.results|filter(x=>not x.ok)|length %}
 <section class="card" id="check"><h2>{{ 'Check result'|ui }}</h2>
+{% if result.revision|default(false) %}
+<p>{{ 'Only use this option for a complete replacement of one previous supplier import.'|ui }}</p>
+<h3><bdi>{{ result.name }}</bdi> · {{ 'Review revised supplier history'|ui }}</h3>
+<p role="status">{{ 'Current balance'|ui }} <bdi>{{ result.before }}</bdi> · {{ 'Revised balance'|ui }} <bdi>{{ result.after }}</bdi><br>
+{{ 'Unchanged'|ui }} {{ result.unchanged }} · {{ 'New documents'|ui }} {{ result.documents }} · {{ 'Reverse and replace'|ui }} {{ result.changes }}</p>
+<p>{{ 'Negative balances are payable. Only supplier and opening equity entries change. Check customer tickets separately.'|ui }}</p>
+{% else %}
 <p role="{{ problems?'alert':'status' }}">
 <strong>{{ 'New documents'|ui }} {{ result.documents }}</strong> ·
 {{ 'Already imported'|ui }} {{ result.results|filter(x=>x.skip|default(false))|length }} ·
@@ -35,6 +42,7 @@
 <br>{{ (problems?'Nothing was saved. Resolve the flagged rows and check again.':'Nothing is saved until you press Import.')|ui }}</p>
 <form method="post" class="actions">{{ include('csrf.html.twig') }}<input type="hidden" name="branch" value="{{ branch }}"><input type="hidden" name="token" value="{{ token }}">
 {% if not problems and token %}<button name="mode" value="import">{{ icon('import') }}{{ 'Import'|ui }}</button>{% endif %}<button class="secondary" name="mode" value="cancel">{{ icon('close') }}{{ 'Cancel'|ui }}</button></form>
+{% endif %}
 <div class="scroll"><table><tr><th>{{ 'Row'|ui }}</th><th>{{ 'Entry'|ui }}</th><th>{{ 'Result'|ui }}</th></tr>
 {% for x in result.results|sort((a,b)=>a.ok<=>b.ok ?: (b.new|default(false)<=>a.new|default(false))) %}
 <tr><td><span dir="auto">{{ x.line }}</span></td><td><span dir="auto">{{ x.label }}</span></td>
@@ -45,7 +53,14 @@
 {% for id in x.links %}<a href="{{ path('office',{branch:branch,section:'d',doc:id}) }}" target="_blank" rel="noopener">D-{{ id }}</a> {% endfor %}
 {% endif %}</td></tr>
 {% endfor %}
-</table></div></section>
+</table></div>
+{% if result.revision|default(false) and token %}
+<form method="post">{{ include('csrf.html.twig') }}<input type="hidden" name="branch" value="{{ branch }}"><input type="hidden" name="token" value="{{ token }}">
+<label><input type="checkbox" name="reviewed" value="1" required> {{ 'I checked the full statement, corrections and closing balance.'|ui }}</label>
+<div class="actions"><button name="mode" value="revise">{{ 'Back up and apply supplier revision'|ui }}</button>
+<button class="secondary" name="mode" value="cancel" formnovalidate>{{ icon('close') }}{{ 'Cancel'|ui }}</button></div></form>
+{% endif %}
+</section>
 {% endif %}
 <section class="card"><h2>{{ 'Past imports'|ui }}</h2>
 {% if imports %}<div class="scroll"><table><tr><th>{{ 'Date (UTC)'|ui }}</th><th>{{ 'Staff'|ui }}</th><th>{{ 'Files'|ui }}</th><th>{{ 'Documents'|ui }}</th><th>{{ 'Status'|ui }}</th></tr>
