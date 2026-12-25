@@ -501,15 +501,26 @@ final class OfficeController extends AbstractController
                     if (!$files) { throw new DomainException('Choose one or more CSV or PDF files.'); }
                     $kind=(string)$r->request->get('kind','customer'); $what=(string)$r->request->get('what','history');
                     $target=$r->request->getInt('target');
-                    $result=$m->load($files,false,$kind,$what,$target);
-                    $token='';
-                    if ($result['ok']) {
-                        $token=$stage->save($files,$branch,(int)$u['id'],$kind,$what,$target);
+                    if ($what==='revision' && ($kind!=='supplier' || $target!==0)) {
+                        throw new DomainException('Choose Supplier and leave the bank destination empty.');
                     }
-                } elseif ($mode==='import') {
-                    $result=$stage->consume($token,$branch,(int)$u['id'],static fn($saved)=>$m->load($saved['files'],true,$saved['kind'],$saved['what'],$saved['target'] ?? 0));
+                    $result=$what==='revision' ? $m->reviseSupplier($files) : $m->load($files,false,$kind,$what,$target);
+                    $token='';
+                    if ($result['ok'] && ($what!=='revision' || $result['results'])) {
+                        $token=$stage->save($files,$branch,(int)$u['id'],$kind,$what,$target,$result['digest'] ?? null);
+                    }
+                } elseif ($mode==='import' || $mode==='revise') {
+                    $result=$stage->consume($token,$branch,(int)$u['id'],static function($saved) use ($m,$mode,$r) {
+                        if ($saved['what']==='revision' || $mode==='revise') {
+                            if ($mode!=='revise' || $saved['what']!=='revision' || empty($saved['digest']) || !$r->request->getBoolean('reviewed')) {
+                                throw new DomainException('Review and confirm the supplier changes first.');
+                            }
+                            return $m->reviseSupplier($saved['files'],$saved['digest']);
+                        }
+                        return $m->load($saved['files'],true,$saved['kind'],$saved['what'],$saved['target'] ?? 0);
+                    });
                     if ($result['ok']) {
-                        $this->addFlash('message','Import saved.');
+                        $this->addFlash('message',$mode==='revise'?'Supplier history updated. Backup and closing balance verified.':'Import saved.');
                         return $this->redirectToRoute('migration',['branch'=>$branch]);
                     }
                 } else {
