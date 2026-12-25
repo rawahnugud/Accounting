@@ -270,6 +270,24 @@ final class Migration
         return $out;
     }
 
+    private function statementCorrections(int $accountId,string $kind,string $currency): array
+    {
+        $previousKinds=$replacements=[];
+        foreach ($this->typeCorrections() as $edit) {
+            $before=$edit['before'];
+            if ((int)$before['id']!==$accountId || $before['currency']!==$currency) { continue; }
+            $replacements+=$edit['replacements'];
+            if ($before['kind']!==$kind) { $previousKinds[]=$before['kind']; }
+        }
+        return [array_unique($previousKinds),$replacements];
+    }
+
+    private function correctedId(int $id,array $replacements): int
+    {
+        while (isset($replacements[$id]) && $replacements[$id]>$id) { $id=(int)$replacements[$id]; }
+        return $id;
+    }
+
     /** Legacy names can be shared by different currency ledgers. Keep existing names and
      * give a new currency ledger a unique, visible name instead of posting to a foreign-currency account. */
     private function statementPartyName(string $kind,string $name,string $currency): string
@@ -461,6 +479,7 @@ final class Migration
             if (!$accountId || !$lines || $opening!==0 || $running!==$closing || count($period)!==2) {
                 throw new DomainException('Use a complete base-currency statement for an existing supplier with zero opening balance.');
             }
+            [$previousKinds,$replacements]=$this->statementCorrections($accountId,$kind,$currency);
             $forms=[];
             foreach ($lines as $l) {
                 if ($l['running']!==$l['balance'] || $l['date']<min($period) || $l['date']>max($period) ||
@@ -468,6 +487,13 @@ final class Migration
                     throw new DomainException('Check the supplier statement totals and dates.');
                 }
                 $form=$entry($l['date'],$l['net'],'Old #'.$l['receipt'],$l['text'],self::ticket($l['text']));
+                // An exact pre-correction import key can identify a later audited replacement.
+                if ($replacements && ($prior=$this->existingDocument($form))) {
+                    $id=$this->correctedId((int)$prior['id'],$replacements);
+                    if ($id!==$prior['id']) {
+                        $form['_replacement_id']=$id;
+                    }
+                }
                 $forms[]=[$form,$l['net'],$l['line']];
             }
             return compact('forms','name','currency','accountId','closing','shown','file');
@@ -482,13 +508,7 @@ final class Migration
                     [$this->branch,$kind,$resolved,$currency])[0]['id'] ?? null;
                 if (!$id) { throw new DomainException('The statement account could not be prepared.'); }
                 $accountId=(int)$id;
-                foreach ($this->typeCorrections() as $edit) {
-                    if ((int)$edit['before']['id']===$accountId && $edit['before']['currency']===$currency && $edit['before']['kind']!==$kind) {
-                        $replacements+=$edit['replacements'];
-                        $previousKinds[]=$edit['before']['kind'];
-                    }
-                }
-                $previousKinds=array_values(array_unique($previousKinds));
+                [$previousKinds,$replacements]=$this->statementCorrections($accountId,$kind,$currency);
                 return [$resolved===$name?$message:$message.' · '.$resolved,null];
             }]];
         $last=end($lines)['running'] ?? $opening;
@@ -562,8 +582,7 @@ final class Migration
                 $prior=$history[$f['day']][$f['reference']] ?? [];
                 $old=$this->existingDocument($f);
                 // Follow the audited replacement chain when an account changed type.
-                $match=(int)($old['id'] ?? 0);
-                while (isset($replacements[$match]) && $replacements[$match]>$match) { $match=(int)$replacements[$match]; }
+                $match=$this->correctedId((int)($old['id'] ?? 0),$replacements);
                 foreach ($prior as $row) {
                     if ((int)$row['id']===$match && !$row['reversed'] && (int)$row['native_minor']===$l['net']) {
                         return ["Already imported as D-{$row['id']}",null];

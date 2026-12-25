@@ -77,6 +77,12 @@ final class Language extends AbstractExtension implements EventSubscriberInterfa
         if (preg_match('/^Use at most (\d) decimal places\.$/', $text, $m)) {
             return 'استخدم '.$m[1].' منازل عشرية كحد أقصى.';
         }
+        if (preg_match('/^Check supplier statement row (\d+)\. No changes were made\.$/', $text, $m)) {
+            return 'راجع السطر '.$m[1].' في كشف المورّد. لم يتغيّر شيء.';
+        }
+        if (preg_match('/^Statement missing document (D-\d+)\. No changes were made\.$/', $text, $m)) {
+            return 'المستند '.$m[1].' غير موجود في الكشف. لم يتغيّر شيء.';
+        }
         // Import check messages name a file, an account or an amount.
         foreach ([
             '/^New account · (.+)$/u' => 'حساب جديد · $1',
