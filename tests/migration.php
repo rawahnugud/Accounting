@@ -441,3 +441,28 @@ same($m->load([['archive.csv',$dual('Mistaken archive','USD')]],true,'customer',
 same($m->undo($batch['batch']),2);
 same($balance("customer:$id"),0);
 pass('archive reverses only the mistaken imported account, blocks reimport, keeps other batch entries cancellable');
+
+// A later statement may contain a backdated ticket, exact repeats and a changed receipt.
+$base=$dual('Incremental','USD');
+$extra=str_replace('2500.00,الرصيد الختامي','2510.00,الرصيد الختامي',$base)
+    ."\n2026-06-02,10.00,,2510.00,84,حجز/تذكرة رقم 1234567890123,1.00";
+same($m->load([['first.csv',$base]],true,'supplier')['documents'],2);
+$before=$count();
+$changed=str_replace(['5000.00','2500.00,83','2510.00'],['5001.00','2501.00,83','2511.00'],$extra);
+$preview=$m->load([['changed.csv',$changed]],true,'supplier');
+same([$preview['ok'],$preview['documents'],$count()],[false,1,$before]);
+same(str_contains($preview['results'][1]['review'][0],'5,000.00 USD'),true);
+same($preview['results'][2]['skip'],true);
+same($preview['results'][3]['links'],[]);
+same($m->load([['next.csv',$extra]],false,'supplier')['documents'],1);
+same($count(),$before);
+same($m->load([['next.csv',$extra]],true,'supplier')['documents'],1);
+same($m->load([['renamed.csv',$extra]],false,'supplier')['documents'],0);
+$dup=str_replace('2026-06-02','2026-06-03',$extra);
+same($m->load([['moved.csv',$dup]],true,'supplier')['ok'],false);
+$refund=str_replace('2510.00,الرصيد الختامي','2500.00,الرصيد الختامي',$extra)
+    ."\n2026-07-05,,10.00,2500.00,85,تذكرةحجز رقم 1234567890123,1.00";
+$preview=$m->load([['refund.csv',$refund]],false,'supplier');
+same([$preview['ok'],$preview['documents'],$preview['results'][4]['links']],[true,1,[(int)$db->query('SELECT MAX(id) FROM documents')->fetchColumn()]]);
+same($count(),$before+1);
+pass('incremental statements skip exact rows, block revisions atomically, detect moved tickets and show original refund candidates');

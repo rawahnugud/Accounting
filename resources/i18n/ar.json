@@ -1,4 +1,12 @@
 {
+  "New documents": "مستندات جديدة",
+  "Already imported": "سبق استيرادها",
+  "Needs review": "تحتاج إلى مراجعة",
+  "Nothing was saved. Resolve the flagged rows and check again.": "لم يُحفظ شيء. راجع الصفوف المحددة ثم أعد الفحص.",
+  "Nothing is saved until you press Import.": "لن يُحفظ شيء حتى تضغط على استيراد.",
+  "Same ticket number": "نفس رقم التذكرة",
+  "No matching ticket found": "لم يتم العثور على تذكرة مطابقة",
+  "Review existing entries before importing. Nothing was replaced.": "راجع القيود الموجودة قبل الاستيراد. لم يتم استبدال أي قيد.",
     "This is now above the approval limit. Save it again to send it for approval.": "تتجاوز العملية الآن حد الموافقة. احفظها مرة أخرى لإرسالها للموافقة.",
   "Upload at most 20 CSV files and 20 MB total.": "ارفع 20 ملف CSV كحد أقصى وبحجم إجمالي لا يتجاوز 20 ميغابايت.",
   "The checked files could not be saved. Try again.": "تعذر حفظ الملفات التي تم التحقق منها. حاول مرة أخرى.",
