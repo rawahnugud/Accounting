@@ -1194,6 +1194,84 @@ final class OfficeController extends AbstractController
             foreach ($accounts as $key=>$item) { $groups[$item['group']][$key]=$item; }
             if ($selected!=='' && !isset($accounts[$selected])) { throw $this->createNotFoundException(); }
             $statement=null; $error=null; $account=$accounts[$selected] ?? null; $balances=[];
+            $tab=$query->get('profit','');
+            if ($tab!=='') {
+                if (!$u['is_admin']) { throw $this->createAccessDeniedException(); }
+                if (!in_array($tab,['detail','summary'],true) || ($account['group'] ?? '')!=='Customer') { throw $this->createNotFoundException(); }
+                $service=trim($query->get('service',''));
+                $download=$query->get('download','');
+                $rtl=$r->getLocale()==='ar';
+                $tr=[$this->language,'label'];
+                $title=$tr($tab==='detail'?'Profitability statement':'Profitability summary');
+                $params=['branch'=>$link,'section'=>'statement','account'=>$selected,'from'=>$from,'to'=>$to,'in'=>$view];
+                $context=compact('info','account','selected','from','to','tab','service','params','title','rtl')+['branch'=>$link];
+                try {
+                    $result=(new \App\Accounting\CustomerProfit($books))->read($branch,$selected,$from,$to,$service,$view,$info['base'],$prec);
+                } catch (DomainException $e) {
+                    return $this->render('customer_profit.html.twig',$context+['error'=>$e->getMessage(),'services'=>[]]);
+                }
+                $headers=$tab==='detail'?['Date','Document','Service','Details']:['Service'];
+                $headers=[...$headers,'Sales','Supplier cost','Airline commission','Gross profit','Profit margin'];
+                if ($tab==='detail') { $headers[]='Running profit'; }
+                $format=static fn($n)=>Amounts::display($n,$prec[$view]);
+                $figures=static function(array $a) use ($format):array {
+                    $margin=$a['sales']>0 ? ($a['profit']<0?'-':'').Amounts::format(Amounts::ratio(abs($a['profit']),10000,$a['sales']),2).'%' : '—';
+                    return [...array_map($format,array_values($a)),$margin];
+                };
+                $lines=[];
+                if ($tab==='summary') {
+                    foreach ($result['groups'] as $name=>$a) {
+                        $lines[]=['cells'=>[$tr($name),...$figures($a)],'service'=>(string)$name];
+                    }
+                } else {
+                    foreach ($result['rows'] as $row) {
+                        $m=$row['meta'];
+                        $details=[$tr($row['operation']).($row['reversal']?' D-'.$row['reversal']:''),$row['reference']];
+                        foreach (['passenger'=>'Passenger name','pnr'=>'Booking reference (PNR)','ticket'=>'Ticket number','airline'=>'Airline','route'=>'Route','hotel'=>'Hotel','location'=>'Location','visa_type'=>'Visa type','check_in'=>'Check-in','check_out'=>'Check-out','note'=>'Notes'] as $key=>$label) {
+                            if (($m[$key] ?? '')!=='') { $details[]=$tr($label).' · '.$m[$key]; }
+                        }
+                        if ($row['reason']!=='') { $details[]=$tr('Reason for correction').' · '.$row['reason']; }
+                        if ($row['supplier']!=='') { $details[]=$tr('Supplier').' · '.$row['supplier']; }
+                        $details[]=$tr('Employee').' · '.$row['employee'];
+                        if (isset($m['service_fee'])) { $details[]=$tr('Service fee').' · '.$m['service_fee'].' '.($m['cost_currency'] ?: $m['source']); }
+                        if ($row['missing']) { $details[]=$tr('Supplier cost missing'); }
+                        foreach (['sales'=>'Sales','service_cost'=>'Supplier cost','commission'=>'Airline commission'] as $k=>$label) {
+                            if (isset($row['original'][$k]) && $row['values'][$k][0]!==$view) { $details[]=$tr($label).' · '.$row['original'][$k]; }
+                        }
+                        $lines[]=['doc'=>$row['id'],'cells'=>[$row['day'],'D-'.$row['id'],$tr($row['service']),implode("\n",$details),...$figures($row['amount']),$format($row['running'])]];
+                    }
+                }
+                $offset=$tab==='detail'?4:1;
+                $footer=[$tr('Total'),...array_fill(1,$offset-1,''),...$figures($result['total'])];
+                if ($tab==='detail') { $footer[]=$format($result['total']['profit']); }
+                $headers=array_map($tr,$headers);
+                $caption=$tr('Internal use only').' · '.$info['company'].' · '.$account['name'].' ('.$account['currency'].') · '.$from.' – '.$to.' · '.$view.($service!==''?' · '.$tr($service):'');
+                $notice=$tr('Opening balances and payments excluded.').($result['missing']?' '.$tr('Some sales have no recorded cost. Profit may be overstated.'):'');
+                $context+=compact('headers','lines','footer','caption','notice','offset')+['services'=>$result['services']];
+                if ($download==='excel') {
+                    $xml='<?xml version="1.0" encoding="UTF-8"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Profit"><Table>';
+                    foreach ([[$title],[$caption],[$notice],$headers,...array_column($lines,'cells'),$footer] as $i=>$cells) {
+                        $xml.='<Row>';
+                        foreach ($cells as $j=>$cell) {
+                            $numeric=$i>=4 && $j>=$offset && $j!==$offset+4;
+                            $value=$numeric?str_replace(',','',$cell):$cell;
+                            $xml.='<Cell><Data ss:Type="'.($numeric?'Number':'String').'">'.htmlspecialchars($value,ENT_XML1|ENT_QUOTES|ENT_DISALLOWED|ENT_SUBSTITUTE,'UTF-8').'</Data></Cell>';
+                        }
+                        $xml.='</Row>';
+                    }
+                    return new Response($xml.'</Table></Worksheet></Workbook>',200,['Content-Type'=>'application/vnd.ms-excel','Content-Disposition'=>'attachment; filename="profit-'.$tab.'-'.$to.'.xml"']);
+                }
+                if ($download==='pdf') {
+                    $pdf=$this->documentPdf();
+                    $pdf->AddPage('L');
+                    $pdf->SetDirectionality($rtl?'rtl':'ltr');
+                    $pdf->SetTitle($title);
+                    $pdf->setFooter($this->pageFooter());
+                    $pdf->WriteHTML($this->renderView('customer_profit_table.html.twig',$context+['pdf'=>true]));
+                    return new Response($pdf->Output('','S'),200,['Content-Type'=>'application/pdf','Content-Disposition'=>'attachment; filename="profit-'.$tab.'-'.$to.'.pdf"']);
+                }
+                return $this->render('customer_profit.html.twig',$context+['error'=>null]);
+            }
             $classificationParts=[];
             if ($account && ($row=$classified[$selected.'@'.$account['currency']] ?? null)) {
                 $sign=$row['side']==='liabilities'?-1:1;

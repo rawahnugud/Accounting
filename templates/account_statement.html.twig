@@ -65,6 +65,7 @@
 </div>{% endif %}
 {% if statement %}
 {% set q={branch:branch,section:'statement',account:selected,from:from,to:to}|merge(listParam) %}
+{% if info.role=='admin' and account.group=='Customer' %}{% include 'customer_profit_tabs.html.twig' with {params:q,tab:''} %}{% endif %}
 <div class="actions statement-actions"><a class="button" href="{{ path('office',q|merge({download:'pdf',preview:1})) }}" target="_blank" rel="noopener">{{ icon('statement') }}{{ 'View PDF'|ui }}</a>
 <details class="focus-disclosure statement-downloads"><summary>{{ icon('download') }} {{ 'Downloads and options'|ui }}</summary><div class="actions"><a href="{{ path('office',q|merge({download:'pdf'})) }}">{{ 'Download PDF'|ui }}</a>
 {% if ageing or classificationParts %}<a href="{{ path('office',q|merge({download:'pdf',analysis:1})) }}">{{ 'Download PDF with account analysis'|ui }}</a>{% endif %}
