@@ -74,11 +74,16 @@ with tempfile.TemporaryDirectory() as temp:
             assert "Staff sign in" in login and "/favicon.ico" in login
             assert 'class="guest login-page"' in login and 'class="login-form"' in login and 'class="login-recovery"' in login
             assert 'autocomplete="username"' in login and 'autocomplete="current-password"' in login
+            assert "Welcome back" in login and "/assets/login.css" in login and '/forgot-password' in login
+            arabic = call("/login?lang=ar")
+            assert 'dir="rtl"' in arabic and "مرحبًا بعودتك" in arabic and 'dir="ltr"' in arabic
+            login = call("/login?lang=en")
             creds = {"email":role+"@example.test","password":"wrong","_token":field(login,"_token")}
             assert "Unable to sign in" in call("/login",creds)
             creds["password"] = password
             assert "Staff sign in" not in call("/login",creds)
             home = call("/")
+            assert "/assets/login.css" not in home
             assert 'data-theme="light"' in home and 'class="theme-toggle" aria-pressed="true"' in home
             assert 'media="screen" href="/assets/glass.css?v=2"' in home
             # Retired feature cannot be opened or posted to by any member of staff.
