@@ -71,7 +71,7 @@
 <a href="{{ path('office',{branch:branch,section:'dashboard'}) }}#recent-transaction-title" {% if recentFilter=='all' %}aria-current="page"{% endif %}>{{ 'All transactions'|ui }}</a>
 <a href="{{ path('office',{branch:branch,section:'dashboard',recent:'sales'}) }}#recent-transaction-title" {% if recentFilter=='sales' %}aria-current="page"{% endif %}>{{ 'Sales'|ui }}</a>
 </nav><a href="{{ path('office',{branch:branch,section:'ledger'}) }}">{{ 'General ledger'|ui }} {{ icon('list') }}</a></header>
-<div class="scroll executive-register-table"><table>
+<div class="scroll executive-register-table"><table class="stack">
 {% if recentFilter=='sales' %}
 <thead><tr><th>{{ 'Document'|ui }}</th><th>{{ 'Customer'|ui }}</th><th>{{ 'Customer account movement'|ui }}</th><th>{{ 'Gross profit'|ui }} ({{ info.view }})</th>{% if info.role!='viewer' %}<th></th>{% endif %}</tr></thead>
 <tbody>{% for sale in recentSales %}<tr><td><a class="executive-doc-number" href="{{ path('office',{branch:branch,section:'d',doc:sale.id}) }}"><bdi>{{ sale.label ?: 'D-'~sale.id }}</bdi></a>{% if sale.reference %}<small><bdi>{{ sale.reference }}</bdi></small>{% endif %}<small><bdi>{{ sale.day }}</bdi></small></td><td>{{ sale.customer }}</td><td><bdi>{{ sale.price }}</bdi></td><td><strong class="signature-profit"><bdi>{{ sale.margin }}</bdi></strong></td>{% if info.role!='viewer' %}<td>{{ include('row_actions.html.twig',{id:sale.id}) }}</td>{% endif %}</tr>{% else %}<tr class="register-empty"><td colspan="{{ info.role!='viewer'?5:4 }}"><span>{{ icon('sale') }}{{ 'Saved sales will appear here.'|ui }}</span></td></tr>{% endfor %}</tbody>

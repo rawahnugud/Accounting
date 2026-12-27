@@ -658,7 +658,7 @@ main div.scroll table.activity:not(.stack) tr>:is(td,th):nth-child(4){text-align
   .view-currency{flex:none;margin-inline-start:auto}
 }
 /* Phones: a table wider than the screen (marked .stack by the layout script) shows one card per row, each value labelled with its column heading. */
-@media screen and (max-width:640px){
+@media screen and (max-width:650px){
   .scroll:has(>table.stack){overflow:visible}
   table.stack,.stack>tbody,.stack>tfoot,.stack tr,.stack td,.stack th{display:block;width:auto}
   .stack>thead,.stack tr.stack-head{display:none}
