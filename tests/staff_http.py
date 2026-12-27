@@ -59,7 +59,7 @@ with tempfile.TemporaryDirectory() as temp:
     def register(page):
         assert page.count('<section class="executive-register"') == 1
         panel=page.split('<section class="executive-register"',1)[1].split("</section>",1)[0]
-        assert panel.count("<table>")==1 and 'data-key="salesOpen"' not in page
+        assert panel.count('<table class="stack">')==1 and 'data-key="salesOpen"' not in page
         return panel
     def field(page, name):
         return re.search(r'name="'+name+r'"[^>]*value="([^"]+)"',page)[1]
