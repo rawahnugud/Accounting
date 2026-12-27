@@ -9,8 +9,10 @@ import sqlite3
 import subprocess
 import tempfile
 import time
+from datetime import datetime
 from pathlib import Path
 from urllib import error, parse, request
+from zoneinfo import ZoneInfo
 
 os.chdir(Path(__file__).resolve().parents[1])
 php=os.environ.get("PHP_BINARY","php")
@@ -80,7 +82,7 @@ with tempfile.TemporaryDirectory() as tmp:
             assert "Demo Laptop" in call("/asset-purchase?asset=1")
             post("asset-purchase","asset_purchase",asset=1,cash=1,amount="500")
             post("asset-depreciation","asset_depreciation",asset=1,amount="50",currency="USD")
-            today=time.strftime("%Y-%m-%d")
+            today=datetime.now(ZoneInfo("Africa/Khartoum")).strftime("%Y-%m-%d")
             page=call("/settings?setup=account%20maturity&branch=1&account=creditor%3A1&day="+today)
             assert 'value="creditor:1"' in page and 'name="amount"' in page
             saved=call("/settings?setup=account%20maturity",dict(_token=field(page,"_token"),action="account maturity",branch=1,account="creditor:1",day=today,amount="700",reason="Contract reviewed"))
