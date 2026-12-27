@@ -1,12 +1,42 @@
 {% extends 'layout.html.twig' %}
 {% set title = 'Staff sign in' %}
 {% set login_page = true %}
+{% block guest_brand %}
+<div class="brand">
+  <img src="{{ app.request.basePath }}/assets/midnight-travel.png" width="600" height="176" alt="Midnight Travel">
+  <span>{{ 'Accounting'|ui }}</span>
+</div>
+<svg class="flight" viewBox="0 0 410 80" aria-hidden="true">
+  <path d="M-5 41C130 112 198 10 366 14" stroke="currentColor" stroke-width="1.6" stroke-dasharray="5 6" fill="none"/>
+  <path fill="currentColor" d="M367 13l-3-5 3 0 6 4 9-1-10-10 5 0 15 10 7 0q10 2 0 5h-7l-15 11h-5l10-11-9-1-6 4h-3z"/>
+</svg>
+{% endblock %}
 {% block content %}
+<svg class="book" viewBox="0 0 24 24" aria-hidden="true">
+  <path d="M12 6Q11 3 8 3H2v17h6q3 0 4 2 1-2 4-2h6V3h-6q-3 0-4 3v16M5 8h4m-4 4h4m-4 4h4m6-8h4m-4 4h4m-4 4h4"/>
+</svg>
+<h1>{{ 'Welcome back'|ui }}</h1>
+<p>{{ 'Sign in to your accounting workspace.'|ui }}</p>
 {% if throttled %}<p class="login-alert" role="alert">{{ 'Too many sign-in attempts. Wait a minute and try again.'|ui }}</p>
 {% elseif failed %}<p class="login-alert" role="alert">{{ 'Unable to sign in with those details.'|ui }}</p>{% endif %}
-<form class="login-form" action="{{ path('login') }}" method="post">{{ include('csrf.html.twig') }}
-<p><label for="email">{{ 'Email'|ui }}</label><input id="email" name="email" type="email" autocomplete="username" value="{{ email }}" required></p>
-<p><label for="password">{{ 'Password'|ui }}</label><input id="password" name="password" type="password" autocomplete="current-password" required></p>
-<button>{{ icon('signin') }}{{ 'Sign in'|ui }}</button></form>
-<p class="login-recovery"><a href="{{ path('forgot_password') }}">{{ 'Forgot password?'|ui }}</a></p>
+<form class="login-form" action="{{ path('login') }}" method="post">
+  {{ include('csrf.html.twig') }}
+  <label for="email">{{ 'Email address'|ui }}</label>
+  <div class="field">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m3 6 9 7 9-7"/></svg>
+    <input id="email" name="email" type="email" autocomplete="username" placeholder="you@midnighttravel.net" dir="ltr" value="{{ email }}" required>
+  </div>
+  <div class="password-label">
+    <label for="password">{{ 'Password'|ui }}</label>
+    <a class="login-recovery" href="{{ path('forgot_password') }}">{{ 'Forgot password?'|ui }}</a>
+  </div>
+  <div class="field">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></svg>
+    <input id="password" name="password" type="password" autocomplete="current-password" placeholder="{{ 'Enter your password'|ui }}" required>
+  </div>
+  <button type="submit">{{ 'Sign in'|ui }}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h19m-8-8 8 8-8 8"/></svg></button>
+</form>
+{% endblock %}
+{% block guest_footer %}
+<footer>© {{ 'now'|date('Y') }} {{ 'Midnight Travel & Tourism'|ui }}</footer>
 {% endblock %}

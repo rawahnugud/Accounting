@@ -1,0 +1,98 @@
+* { box-sizing:border-box }
+body {
+  margin:0; color:#1c1b28; background:#f9e8e8;
+  font:16px/1.45 system-ui,sans-serif; --wine:#800536;
+}
+.shell {
+  display:flex; flex-direction:column; min-height:100vh; min-height:100svh;
+  padding:clamp(14px,1.3vw,32px) 2.6vw; gap:24px;
+  background:url(dawn.webp) left center/cover no-repeat;
+}
+[dir=rtl] .shell { background-position:25% center }
+.skip { position:absolute; top:-6em; background:white; padding:12px; z-index:2 }
+.skip:focus { top:0 }
+:focus-visible { outline:3px solid var(--wine); outline-offset:3px }
+.topbar, .brand, .language, .password-label { display:flex; align-items:center }
+.topbar, .password-label { justify-content:space-between; gap:10px; flex-wrap:wrap }
+.brand { gap:1.6vw; font-size:clamp(16px,1.45vw,25px) }
+.brand img { width:clamp(160px,17vw,285px); height:auto }
+.brand span { border-inline-start:1px solid; padding-inline-start:1.5vw }
+.language {
+  background:#ffffffa6; padding:4px; border-radius:14px;
+  box-shadow:0 6px 18px #56123114; font-weight:600; direction:ltr;
+}
+.language a { padding:8px clamp(12px,1.4vw,24px); color:inherit; text-decoration:none; border-radius:10px }
+.language [aria-current], button[type=submit] { background:linear-gradient(110deg,#8b0a3d,#71032d); color:white }
+.flight { position:absolute; left:0; top:22vh; width:24vw; color:var(--wine); pointer-events:none }
+.frame {
+  width:clamp(430px,39vw,630px); max-width:100%; margin:auto 5vw auto auto;
+  padding:clamp(32px,3vw,52px) clamp(34px,4vw,68px);
+  background:linear-gradient(135deg,#ffffffa8,#fff5f575);
+  border:2px solid #fffc; border-radius:clamp(22px,2vw,36px);
+  backdrop-filter:blur(22px); box-shadow:0 22px 46px #57203524;
+  font-size:clamp(16px,1.23vw,20px);
+}
+svg:not(.flight) { fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round }
+.book { display:block; width:3.5em; padding:.75em; border-radius:.85em; color:var(--wine); background:#f5d6df }
+h1 { font-size:2.03em; letter-spacing:-.035em; line-height:1.2; margin:.5em 0 .14em; font-weight:800 }
+[dir=rtl] h1 { letter-spacing:normal }
+p { margin:0; color:#514c59 }
+[role=alert], main [role=status] { margin:1em 0; padding:.6em; background:#fff9; border-inline-start:3px solid var(--wine); color:var(--wine) }
+form { margin-top:1.65em }
+label { font-weight:650 }
+.field { position:relative; margin:.46em 0 1.3em }
+.field svg { position:absolute; top:50%; transform:translateY(-50%); inset-inline-start:.95em; width:1.2em; pointer-events:none; color:#686571 }
+input, button { font:inherit }
+input {
+  display:block; width:100%; padding:.65em 2.7em; background:#fffffff2; color:inherit;
+  border:1px solid #bfbac1; border-radius:10px; min-height:48px;
+}
+[dir=rtl] #email { text-align:right }
+.login-recovery { color:var(--wine); font-size:.88em; text-underline-offset:3px }
+button { cursor:pointer; border:none }
+.pw button {
+  position:absolute; inset-inline-end:2px; top:0; height:100%; width:48px; font-size:0;
+  background:transparent; color:#615b68; border-radius:10px;
+}
+.pw button::before {
+  content:""; display:block; margin:auto; width:15px; height:15px;
+  border:1.7px solid; border-radius:80% 0; transform:rotate(45deg);
+  background:radial-gradient(circle,currentColor 3px,transparent 4px);
+}
+.pw input[type=text]+button::after {
+  content:""; position:absolute; top:50%; left:12px; width:24px; height:2px; background:currentColor; transform:rotate(45deg);
+}
+button[type=submit] {
+  width:100%; padding:.7em; border-radius:11px; font-size:1.12em; font-weight:650;
+  display:flex; align-items:center; justify-content:center; gap:.7em;
+}
+button[type=submit]:hover { filter:brightness(1.14) }
+button svg { width:1.2em }
+[dir=rtl] button svg { transform:scaleX(-1) }
+footer { font-size:clamp(13px,1vw,16px); font-weight:600; text-shadow:0 0 5px white; direction:inherit }
+@media(max-width:900px) {
+  .frame { margin-right:1vw; background:#fff9 }
+  .flight { top:18vh }
+}
+@media(max-width:760px) {
+  .shell, [dir=rtl] .shell {
+    padding:16px; gap:18px;
+    background:linear-gradient(transparent 160px,#faebef 450px),url(dawn.webp) left top/auto 450px no-repeat;
+  }
+  .brand { flex-direction:column; align-items:start; gap:3px }
+  .brand span { font-size:13px; padding:0; border:0 }
+  .brand img { width:clamp(124px,39vw,182px) }
+  .language { font-size:14px }
+  .language a { padding:7px 10px }
+  .flight { width:41vw; top:107px }
+  .frame { margin:auto; margin-top:max(140px,17svh); padding:26px 22px; background:#fffafaeb }
+  footer { text-align:center; margin-top:auto }
+  h1 { font-size:1.8em }
+  .book { width:3em; padding:.6em }
+  form { margin-top:1.25em }
+  .field { margin-bottom:1em }
+}
+@media(max-height:620px) {
+  .flight { display:none }
+  .frame { margin-top:auto; background:#fffc }
+}

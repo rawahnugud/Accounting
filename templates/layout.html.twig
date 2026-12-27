@@ -5,6 +5,9 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#85144b">
 <title>{{ title|ui }} · {{ 'Midnight Travel Accounting'|ui }}</title>
+{% if login_page|default(false) %}
+<link rel="stylesheet" href="{{ app.request.basePath }}/assets/login.css?v=1">
+{% else %}
 <link rel="stylesheet" href="{{ app.request.basePath }}/assets/accounting.css?v=63">
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/workspace.css?v=6">
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/desk.css?v=1">
@@ -16,6 +19,7 @@
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/form-studio.css?v=6">
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/account-directory.css?v=1">
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/glass.css?v=2">
+{% endif %}
 <link rel="icon" href="{{ app.request.basePath }}/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="{{ app.request.basePath }}/assets/favicon.png"><link rel="apple-touch-icon" href="{{ app.request.basePath }}/assets/apple-touch-icon.png">
 <script>try{if(localStorage.getItem('studio-sidebar-theme')==='dark')delete document.documentElement.dataset.theme}catch(e){}</script>
 </head>
@@ -127,9 +131,10 @@ document.addEventListener('keydown',e=>{
 </script>
 {% endif %}
 <div class="shell">
-{% if not app.user %}<header class="topbar">{{ workspaceControls }}</header>{% endif %}
+{% if not app.user %}<header class="topbar">{% block guest_brand %}{% endblock %}{{ workspaceControls }}</header>{% endif %}
 <main id="workspace" class="frame">
 {% if app.user %}<div class="document-brand print-only print-head financial-letterhead"><img src="{{ app.request.basePath }}/assets/midnight-travel.png" alt="Midnight Travel"><div><strong><span lang="ar" dir="rtl">وكالة ميد نايت للسفر و السياحة</span></strong>{% if profile.address|default('') %}<div>{{ profile.address }}</div>{% endif %}{% if profile.contact|default('') %}<div>{{ profile.contact }}</div>{% endif %}</div><div class="financial-title"><h2>{{ title|ui }}</h2><small>{{ 'Issued on'|ui }} <bdi>{{ 'now'|date('Y-m-d') }}</bdi></small></div></div>{% endif %}
+{% if not login_page|default(false) %}
 {% if not app.user %}<img class="login-logo" src="{{ app.request.basePath }}/assets/midnight-travel.png" alt="Midnight Travel">{% endif %}
 <div class="page-heading">
 {% block page_icon %}{% endblock %}
@@ -137,11 +142,12 @@ document.addEventListener('keydown',e=>{
 {% block page_context %}{% endblock %}
 {% block print_meta %}{% endblock %}
 </div>
+{% endif %}
 {% for error in app.flashes('error') %}<p class="no-print" role="alert">{{ error|ui }}</p>{% endfor %}
 {% for message in app.flashes('message') %}<p class="no-print" role="status">{{ message|ui }}</p>{% endfor %}
 {% block content %}{% endblock %}
 {% if app.user %}<footer class="print-only print-foot">{% if doc is defined and doc and doc.kind in ['sale','receipt','reissue','customer_refund'] %}<p class="thanks">{{ 'Thank you for travelling with Midnight Travel.'|ui }}</p>{% endif %}<p class="company">{{ info.company|default('') }}</p>{% if profile.address|default('') or profile.contact|default('') %}<p class="contact">{{ [profile.address|default(''),profile.contact|default('')]|filter(v=>v)|join(' · ') }}</p>{% endif %}<p class="contact">{{ 'Issued on'|ui }} <bdi>{{ 'now'|date('Y-m-d') }}</bdi>{% if profile.registration|default('') %} · {{ 'Registration / tax number'|ui }} <bdi>{{ profile.registration }}</bdi>{% endif %}</p></footer>{% endif %}
-</main></div>
+</main>{% block guest_footer %}{% endblock %}</div>
 <script>
 // On phones, a table wider than its box gets .stack (one card per row, see the stylesheet) and each value is labelled with its column heading.
 // The dashboard register is always cards on a phone, so it is not measured. Safari fires resize when its address bar moves: only a new width counts.
