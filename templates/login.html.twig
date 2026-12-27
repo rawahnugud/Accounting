@@ -4,17 +4,10 @@
 {% block guest_brand %}
 <div class="brand">
   <img src="{{ app.request.basePath }}/assets/midnight-travel.png" width="600" height="176" alt="Midnight Travel">
-  <span>{{ 'Accounting'|ui }}</span>
 </div>
-<svg class="flight" viewBox="0 0 410 80" aria-hidden="true">
-  <path d="M-5 41C130 112 198 10 366 14" stroke="currentColor" stroke-width="1.6" stroke-dasharray="5 6" fill="none"/>
-  <path fill="currentColor" d="M367 13l-3-5 3 0 6 4 9-1-10-10 5 0 15 10 7 0q10 2 0 5h-7l-15 11h-5l10-11-9-1-6 4h-3z"/>
-</svg>
 {% endblock %}
 {% block content %}
-<svg class="book" viewBox="0 0 24 24" aria-hidden="true">
-  <path d="M12 6Q11 3 8 3H2v17h6q3 0 4 2 1-2 4-2h6V3h-6q-3 0-4 3v16M5 8h4m-4 4h4m-4 4h4m6-8h4m-4 4h4m-4 4h4"/>
-</svg>
+<p class="product"><bdi>Midnight Travel</bdi> <span>/</span> {{ 'Accounting'|ui }}</p>
 <h1>{{ 'Welcome back'|ui }}</h1>
 <p>{{ 'Sign in to your accounting workspace.'|ui }}</p>
 {% if throttled %}<p class="login-alert" role="alert">{{ 'Too many sign-in attempts. Wait a minute and try again.'|ui }}</p>
