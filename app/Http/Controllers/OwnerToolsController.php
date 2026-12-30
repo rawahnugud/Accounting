@@ -43,6 +43,59 @@ final class OwnerToolsController extends AbstractController
         return true;
     }
 
+    public function backup(Request $r): Response
+    {
+        $actor=$this->administrator();
+        if (!$r->isSecure() && !(($_SERVER['APP_ENV'] ?? '')==='local' && PHP_SAPI==='cli-server' && $r->getClientIp()==='127.0.0.1')) {
+            throw $this->createNotFoundException();
+        }
+        if (!$this->isCsrfTokenValid('accounting-backup',$r->request->get('backup_token'))) {
+            throw new HttpException(419,'Form expired.');
+        }
+        if (!$this->reauthenticate($r,$actor,'accounting-backup')) {
+            return $this->redirectToRoute('control');
+        }
+
+        // Use the private database directory. Refuse tempnam's fallback to a shared directory.
+        $file=null;
+        try {
+            $source=$this->db->query('PRAGMA database_list')->fetch(PDO::FETCH_ASSOC);
+            $dir=dirname($source['file']);
+            $file=tempnam($dir,'.accounting-backup-');
+            if (!$file || dirname($file)!==$dir) { throw new \RuntimeException(); }
+            $this->db->exec('VACUUM main INTO '.$this->db->quote($file));
+            $copy=new PDO('sqlite:'.$file);
+            if ($copy->query('PRAGMA integrity_check')->fetchColumn()!=='ok') {
+                throw new \RuntimeException();
+            }
+            unset($copy);
+            clearstatcache(true,$file);
+            $length=filesize($file);
+            $stream=fopen($file,'rb');
+            // On the Linux host only the open handle remains, even if the download is cancelled.
+            if (!$length || !$stream || !unlink($file)) { throw new \RuntimeException(); }
+            $file=null;
+            $name=(SensitiveAction::sandbox()?'Sandbox-':'').'Midnight-Accounting-'.gmdate('Y-m-d-His').'-UTC.sqlite';
+            $this->db->prepare("INSERT INTO audit_events(user_id,action,detail) VALUES (?,'Database backup',?)")
+                ->execute([$actor['id'],$name]);
+            return new \Symfony\Component\HttpFoundation\StreamedResponse(static function () use ($stream): void {
+                try { fpassthru($stream); } finally { fclose($stream); }
+            },200,[
+                'Content-Type'=>'application/octet-stream',
+                'Content-Length'=>(string)$length,
+                'Content-Disposition'=>'attachment; filename="'.$name.'"',
+                'Cache-Control'=>'private, no-store',
+                'X-Content-Type-Options'=>'nosniff',
+            ]);
+        } catch (\Throwable $error) {
+            error_log('Accounting database backup failed: '.get_class($error).' '.$error->getCode());
+            $this->addFlash('error',$r->getLocale()==='ar'?'تعذر إنشاء نسخة احتياطية سليمة. تحقق من مساحة التخزين وحاول مجدداً.':'Could not create a verified backup. Check available disk space and try again.');
+            return $this->redirectToRoute('control');
+        } finally {
+            if ($file && is_file($file)) { unlink($file); }
+        }
+    }
+
     public function reset(Request $r): Response
     {
         $actor=$this->administrator();
