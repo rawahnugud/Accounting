@@ -479,6 +479,11 @@ final class Books
                 $supplier=$party($costKind);
                 $pair($credit?$supplier:$expense,$credit?$expense:$supplier,$cost,$costSource);
                 $meta['cost_rate']=$this->rate($costSource,$day)['rate'];
+            } elseif ($kind==='sale' && (in_array($meta['service'],['','Ticket'],true) || $meta['ticket']!=='')) {
+                if (empty($f[$costKind])) { throw new DomainException('Select a supplier or creditor for this ticket.'); }
+                // Preserve the validated selection for later edits without creating a zero-value payable.
+                $party($costKind);
+                $meta['supplier']=($costKind==='creditor'?'creditor:':'').$f[$costKind];
             }
             // Airline commission earned on the ticket: an amount or a percentage of the supplier cost, in the cost currency.
             // It reduces what the supplier is owed and is booked as commission income, so the sale keeps one supplier amount.

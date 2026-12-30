@@ -539,6 +539,8 @@
   "Register client": "تسجيل عميل",
   "Unfinished entries": "عمليات غير مكتملة",
   "Continue entry": "إكمال العملية",
+  "Select a supplier or creditor for this ticket.": "اختر المورد أو الدائن لهذه التذكرة.",
+  "Select a supplier or creditor for the cost.": "اختر المورد أو الدائن للتكلفة.",
   "Select a supplier for the cost, or add a new supplier.": "اختر المورد الذي تخصه التكلفة أو أضف مورداً جديداً.",
   "Record another sale": "تسجيل عملية بيع أخرى",
   "Generated if blank": "يُنشأ تلقائياً إذا تُرك فارغاً",

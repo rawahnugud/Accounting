@@ -90,7 +90,7 @@
 {% if legacyCost or legacyPrice %}<p role="alert">{{ arabic?'استخدمت هذه المسودة رسوماً تلقائية. أدخل المبالغ النهائية الناقصة وراجع العملة قبل الحفظ.':'This draft used automatic fees. Enter the missing final amounts and check the currencies before saving.' }}</p>{% endif %}
 {% set field='supplier' %}{{ include('account_field.html.twig') }}
 {% if saleEntry %}{{ amountField }}{% endif %}
-<label>{{ 'Supplier cost'|ui }}<span class="joined"><input name="cost"{{ legacyCost ? ' required' }} inputmode="decimal" placeholder="0.00" value="{{ f.cost|default('') }}"><select name="cost_currency" aria-label="{{ 'Supplier cost currency'|ui }}">{% for code,n in prec %}<option {{ f.cost_currency|default(f.currency|default(info.base))==code?'selected' }}>{{ code }}</option>{% endfor %}</select></span><small>{{ arabic?'اختر المورد أو الدائن عند إدخال التكلفة.':'Select a supplier or creditor when entering a cost.' }}</small></label>{% if saleEntry %}<div class="studio-currency-guide" data-currency-guide hidden role="status"><span>{{ icon('info') }} {{ 'Customer statement currency'|ui }}: <strong style="white-space:nowrap;flex:none" data-customer-statement-currency></strong></span><p>{{ 'The selling price is converted to the customer’s account currency during review. The supplier cost stays separate.'|ui }}</p></div>{% endif %}</div>
+<label>{{ 'Supplier cost'|ui }}<span class="joined"><input name="cost"{{ legacyCost ? ' required' }} inputmode="decimal" placeholder="0.00" value="{{ f.cost|default('') }}"><select name="cost_currency" aria-label="{{ 'Supplier cost currency'|ui }}">{% for code,n in prec %}<option {{ f.cost_currency|default(f.currency|default(info.base))==code?'selected' }}>{{ code }}</option>{% endfor %}</select></span><small>{{ arabic?'اختر المورد أو الدائن لكل تذكرة أو عند إدخال تكلفة الخدمة.':'Required for all tickets and for any service with a cost.' }}</small></label>{% if saleEntry %}<div class="studio-currency-guide" data-currency-guide hidden role="status"><span>{{ icon('info') }} {{ 'Customer statement currency'|ui }}: <strong style="white-space:nowrap;flex:none" data-customer-statement-currency></strong></span><p>{{ 'The selling price is converted to the customer’s account currency during review. The supplier cost stays separate.'|ui }}</p></div>{% endif %}</div>
 {% set extraFields=['reference','commission'] %}
 {% set extraOpen=false %}
 {% for name in extraFields %}{% if f[name]|default('') is not same as('') %}{% set extraOpen=true %}{% endif %}{% endfor %}
@@ -299,8 +299,16 @@ document.querySelectorAll('[data-new-account]').forEach(function(row) {
     select.addEventListener('change',sync); sync();
 });
 const sale=document.querySelector('.task-form');
-function checkSupplier(){sale.elements.supplier.required=Number(sale.elements.cost.value)>0;}
-sale.elements.cost.addEventListener('input',checkSupplier);checkSupplier();
+function checkSupplier(){
+    const service=sale.elements.service.value;
+    sale.elements.supplier.required=!service || service==='Ticket' ||
+        Array.from(sale.querySelectorAll('input[name^="ticket"],input[name^="cost"]')).some(input=>
+            !input.disabled && /^(ticket|cost)\d*$/.test(input.name) && input.value.trim()!=='' &&
+            (input.name.startsWith('ticket') || /[1-9١-٩]/.test(input.value)));
+}
+sale.addEventListener('input',checkSupplier);
+sale.addEventListener('change',checkSupplier);
+checkSupplier();
 // Add passenger copies an empty row numbered after the last one; the server saves one sale per row.
 const passengers=sale.querySelector('[data-passengers]');
 if (passengers) {
