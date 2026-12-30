@@ -2,10 +2,12 @@
 {% set title=scopeLabel ? scopeLabel : 'Account statements' %}
 {% import 'statement_macros.html.twig' as m %}
 {% block page_icon %}<span class="workspace-icon no-print" aria-hidden="true">{{ icon('statement') }}</span>{% endblock %}
-{% block page_context %}{% if statement %}<div class="statement-screen-context no-print"><strong>{{ account.name }}</strong> <bdi class="work-currency">{{ account.currency }}</bdi><span><bdi>{{ from }}</bdi> – <bdi>{{ to }}</bdi></span></div>{% endif %}{% endblock %}
+{% block page_intro %}{% if statement %}<div class="statement-screen-context no-print"><strong dir="auto">{{ account.name }}</strong> <bdi class="work-currency">{{ account.currency }}</bdi><span><bdi>{{ from }}</bdi> – <bdi>{{ to }}</bdi></span></div>{% endif %}{% endblock %}
+{% block page_context %}{% if statement %}{{ block('statement_scope') }}{% endif %}{% endblock %}
 {% block content %}
 {% set here=app.request.pathInfo~(app.request.queryString?'?'~app.request.queryString:'') %}
 {% set listParam=balanceList?{list:balanceList}:{} %}
+{% if not statement %}{% block statement_scope %}
 {% if selected %}<div class="statement-scope-tools no-print">{% endif %}
 {{ include('quick_add.html.twig',{quickPage:'statement'}) }}
 {% if selected %}<details class="focus-disclosure statement-filters"{{ error?' open' }}><summary>{{ icon('filter') }} {{ 'Change account or dates'|ui }}</summary>{% endif %}
@@ -52,6 +54,7 @@
 <a href="{{ path('office',{branch:branch,section:'statement'}) }}">{{ 'All account statements'|ui }}</a>
 </nav>{% endif %}
 {% if selected %}</div>{% endif %}
+{% endblock %}{% endif %}
 {% if error %}<p role="alert">{{ error|ui }}</p>{% endif %}
 {% if not selected and balanceList in ['customer','supplier','bank','safe','cash'] and not balances %}<p>{{ 'No accounts or balances to show in this section.'|ui }}</p>{% endif %}
 {% if not statement and balances %}<div class="statement-balances">
@@ -65,22 +68,52 @@
 </div>{% endif %}
 {% if statement %}
 {% set q={branch:branch,section:'statement',account:selected,from:from,to:to}|merge(listParam) %}
-{% if info.role=='admin' and account.group=='Customer' %}{% include 'customer_profit_tabs.html.twig' with {params:q,tab:''} %}{% endif %}
-<div class="actions statement-actions"><a class="button" href="{{ path('office',q|merge({download:'pdf',preview:1})) }}" target="_blank" rel="noopener">{{ icon('statement') }}{{ 'View PDF'|ui }}</a>
-<details class="focus-disclosure statement-downloads"><summary>{{ icon('download') }} {{ 'Downloads and options'|ui }}</summary><div class="actions"><a href="{{ path('office',q|merge({download:'pdf'})) }}">{{ 'Download PDF'|ui }}{% if account.group=='Customer' %} · {{ 'Customer copy'|ui }}{% endif %}</a>
-{% if account.group=='Customer' %}<a href="{{ path('office',q|merge({download:'pdf',internal:1})) }}">{{ 'Download internal PDF'|ui }}</a>{% endif %}
-{% if ageing or classificationParts %}<a href="{{ path('office',q|merge({download:'pdf',analysis:1})) }}">{{ 'Download PDF with account analysis'|ui }}{% if account.group=='Customer' %} · {{ 'Internal only'|ui }}{% endif %}</a>{% endif %}
-<a href="{{ path('office',q|merge({download:'csv'})) }}">{{ 'Download CSV'|ui }}{% if account.group=='Customer' %} · {{ 'Internal only'|ui }}{% endif %}</a>
-
+<link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/statement-toolbar.css?v=1">
 {% set party=selected|split(':') %}
-{% if info.role=='admin' and party[0] in ['cash','customer','supplier','creditor','employee','advance'] %}<a href="{{ path('control',{setup:'account maturity',branch:info.workspace_id,account:selected,day:to}) }}">{{ 'Review account maturity'|ui }}</a>{% endif %}
-{% if info.role!='viewer' and party[0] in ['customer','supplier','creditor','employee'] %}<a href="{{ path('task',{branch:branch,task:'balance-transfer',from:party[0]~':'~party[1],back:here}) }}">{{ 'Journal transfer'|ui }}</a>{% endif %}
-{% if info.role=='admin' and account.currency!=info.base and (selected starts with 'customer:' or selected starts with 'supplier:') %}<a href="{{ path('control',{setup:'rerate',branch:branch,account:selected,currency:account.currency,from:from,to:to}) }}#setup-rerate">{{ 'Re-rate this account'|ui }}</a>{% endif %}
-</div></details>
-{% if statement.lines|length>1 %}<input type="search" id="line-search" class="statement-find" autocomplete="off" aria-label="{{ 'Find in this statement'|ui }}" placeholder="{{ 'Find in this statement'|ui }}" title="{{ 'Passenger, PNR, ticket, reference or amount'|ui }}">{% endif %}
-{% set party=selected|split(':') %}
-{% if info.role!='viewer' and party[0] in ['customer','supplier'] %}<span class="push"></span><a class="button secondary" href="{{ path('task',{branch:branch,task:party[0]=='customer'?'receipt':'supplier-payment',(party[0]):party[1],back:here}) }}">{{ icon(party[0]=='customer'?'receipt':'supplier_payment') }}{{ (party[0]=='customer'?'Record receipt':'Pay supplier')|ui }}</a>{% endif %}
+{% set tabs=info.role=='admin' and account.group=='Customer' %}
+{% set payment=info.role!='viewer' and party[0] in ['customer','supplier'] %}
+<section class="no-print stmt-bar" aria-label="{{ 'Account statement'|ui }}">
+{% if tabs or payment %}
+<div class="stmt-nav">
+{% if tabs %}{% include 'customer_profit_tabs.html.twig' with {params:q,tab:''} %}{% endif %}
+{% if payment %}<a class="button secondary" href="{{ path('task',{branch:branch,task:party[0]=='customer'?'receipt':'supplier-payment',(party[0]):party[1],back:here}) }}">{{ icon(party[0]=='customer'?'receipt':'supplier_payment') }}{{ (party[0]=='customer'?'Record receipt':'Pay supplier')|ui }}</a>{% endif %}
 </div>
+{% endif %}
+<div class="stmt-row">
+{% if statement.lines|length>1 %}<div class="stmt-search">{{ icon('search') }}<input type="search" id="line-search" class="statement-find" autocomplete="off" aria-label="{{ 'Find in this statement'|ui }}" placeholder="{{ 'Find in this statement'|ui }}" title="{{ 'Passenger, PNR, ticket, reference or amount'|ui }}"></div>{% endif %}
+<div class="stmt-buttons">
+<a class="button secondary" href="{{ path('office',q|merge({download:'pdf',preview:1})) }}" target="_blank" rel="noopener">{{ icon('statement') }}{{ 'View PDF'|ui }}</a>
+<a class="button" href="{{ path('office',q|merge({download:'pdf'})) }}">{{ icon('download') }}{{ 'Download PDF'|ui }}</a>
+<details class="stmt-more">
+<summary>{{ 'More actions'|ui }}</summary>
+<div class="stmt-panel">
+<h3>{{ icon('lock') }}{{ arabic?'تصدير للاستخدام الداخلي':'Internal exports' }}</h3>
+{% if account.group=='Customer' %}<a href="{{ path('office',q|merge({download:'pdf',internal:1})) }}">{{ icon('statement') }}{{ arabic?'ملف PDF داخلي':'Internal PDF' }}</a>{% endif %}
+{% if ageing or classificationParts %}<a href="{{ path('office',q|merge({download:'pdf',analysis:1})) }}">{{ icon('chart') }}{{ arabic?'ملف PDF مع تحليل الحساب':'PDF with account analysis' }}</a>{% endif %}
+<a href="{{ path('office',q|merge({download:'csv'})) }}">{{ icon('list') }}{{ arabic?'جدول بيانات CSV':'CSV spreadsheet' }}</a>
+{% set accountTools %}
+{% if info.role=='admin' and party[0] in ['cash','customer','supplier','creditor','employee','advance'] %}<a href="{{ path('control',{setup:'account maturity',branch:info.workspace_id,account:selected,day:to}) }}">{{ icon('chart') }}{{ 'Review account maturity'|ui }}</a>{% endif %}
+{% if info.role!='viewer' and party[0] in ['customer','supplier','creditor','employee'] %}<a href="{{ path('task',{branch:branch,task:'balance-transfer',from:party[0]~':'~party[1],back:here}) }}">{{ icon('receipt') }}{{ 'Journal transfer'|ui }}</a>{% endif %}
+{% if info.role=='admin' and account.currency!=info.base and (selected starts with 'customer:' or selected starts with 'supplier:') %}<a href="{{ path('control',{setup:'rerate',branch:branch,account:selected,currency:account.currency,from:from,to:to}) }}#setup-rerate">{{ icon('settings') }}{{ 'Re-rate this account'|ui }}</a>{% endif %}
+{% endset %}
+{% if accountTools|trim %}<h3>{{ arabic?'أدوات الحساب':'Account tools' }}</h3>{{ accountTools }}{% endif %}
+</div>
+</details>
+</div>
+</div>
+</section>
+<script>
+(() => {
+ const menu=document.querySelector('.stmt-more');
+ document.addEventListener('click',e=>{
+   if(!menu.contains(e.target)||e.target.closest('a')) menu.open=false;
+ });
+ document.addEventListener('focusin',e=>{if(!menu.contains(e.target)) menu.open=false;});
+ menu.addEventListener('keydown',e=>{
+   if(e.key==='Escape' && menu.open){menu.open=false;menu.querySelector('summary').focus();}
+ });
+})();
+</script>
 {# Daily statement and default PDF show only the account's actual movements; internal analysis is optional. #}
 {% set customer=account.group=='Customer' %}{% set cashBook=account.group in ['Bank','Safe'] %}
 {% set inLabel=(cashBook?'Money in':(customer?'Charges':'Debit'))|ui %}{% set outLabel=(cashBook?'Money out':(customer?'Payments / credits':'Credit'))|ui %}
