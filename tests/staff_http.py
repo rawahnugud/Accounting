@@ -903,6 +903,26 @@ with tempfile.TemporaryDirectory() as temp:
             assert "<small>SDG</small> <span>1,300,000.00</span>" in dashboard and "<small>AED</small> <span>3,670.00</span>" in dashboard
             assert "1 USD = 13000 SDG" in dashboard and "USD: 1,301,250.00" in dashboard
         assert conn.execute("SELECT * FROM entries ORDER BY id").fetchall()==before
+        # A paid-ahead supplier and an overdrawn creditor must not affect available funds.
+        for kind,name,ccy,n in [('creditor','Available AED','AED',36700),('creditor','Available USD','USD',2500),
+                                ('creditor','Owed USD','USD',-7500),('supplier','Not a creditor','USD',50000)]:
+            pid=conn.execute("INSERT INTO parties(branch_id,kind,name,currency) VALUES(99,?,?,?)",(kind,name,ccy)).lastrowid
+            key=str(uuid.uuid4())
+            doc=conn.execute("""INSERT INTO documents(branch_id,user_id,kind,day,due,reference,details,request_key,fingerprint)
+                VALUES(99,1,'opening_party','2026-01-01','2026-01-01','CREDITOR-TEST','{}',?,?)""",(key,key)).lastrowid
+            conn.executemany("INSERT INTO entries(document_id,account,currency,native_minor,base_minor,rate) VALUES(?,?,?,?,?,?)",
+                [(doc,f"{kind}:{pid}",ccy,n,n,"1"),(doc,"equity","USD",-n,-n,"1")])
+        conn.commit()
+        for currency,credit,total in [('USD','125.00','1,475.00'),('AED','458.75','5,413.25')]:
+            page=call(f"/dashboard?branch=99&in={currency}&lang=en")
+            cards=page.split('class="finance-cards"',1)[1].split('</div>',1)[0]
+            assert f'{credit} <small>{currency}' in cards and f'{total} <small>{currency}' in cards
+            rows=page.split('id="creditor-balances"',1)[1].split('</section>',1)[0]
+            assert 'Available AED' in rows and 'Owed USD' in rows and 'Not a creditor' not in rows
+            assert f'0.00 {currency}' in rows.split('Owed USD')[1].split('</a>')[0]
+        listing=call('/statement?branch=99&list=creditor')
+        assert 'Available AED' in listing and 'Owed USD' in listing
+        print("PASS creditor funds exclude suppliers and amounts owed in USD and AED")
         call("/dashboard?branch=1&in=USD")
         print("PASS dashboard currency switching preserves native and booked amounts, using saved rates and excluding future entries")
         # Used legacy account can be corrected from the directory without recalculating its values.

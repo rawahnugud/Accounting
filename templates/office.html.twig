@@ -12,7 +12,7 @@
 {% set title=section=='dashboard'?'Financial workspace':(section=='post'?(preview?'Review transaction':(chosen?:'Choose a task')):(doc?((types[doc.kind]|default(doc.kind))|ui)~' '~(doc.label ?: 'D-'~doc.id):'General ledger')) %}
 {% set choosing=section=='post' and not chosen and not payment %}
 {% block page_icon %}{% if section=='dashboard' %}
-<link rel="stylesheet" href="{{ app.request.basePath }}/assets/dashboard.css?v=1">
+<link rel="stylesheet" href="{{ app.request.basePath }}/assets/dashboard.css?v=2">
 <script>
 document.body.classList.add('finance-home');
 
@@ -40,15 +40,34 @@ document.body.classList.add('finance-home');
 {% for r in drafts %}<div class="actions"><a href="{{ path('office',{branch:branch,section:'new',draft:r.id}) }}">{{ (types[r.values.kind]|default(r.values.kind))|ui }} · {{ r.values.reference }} · {{ r.values.amount|default('') }} {{ r.values.currency|default('') }} — {{ 'Continue entry'|ui }}</a> <form method="post" action="{{ path('office',{branch:branch,section:'new'}) }}">{{ include('csrf.html.twig') }}<input type="hidden" name="draft" value="{{ r.id }}"><button class="secondary" name="mode" value="discard">{{ icon('close') }}{{ 'Discard'|ui }}</button></form></div>{% endfor %}</section>{% endif %}
 {% if info.role=='admin' and not cash %}<p class="setup-note">{{ 'To record money coming in or going out,'|ui }} <a href="{{ path('control',{setup:'cash',branch:branch}) }}#setup-cash">{{ 'add the first bank or safe'|ui }}</a>.</p>{% endif %}
 <div class="executive-dashboard studio-dashboard"><section class="finance-overview no-print" aria-label="{{ 'Business figures'|ui }}">
+{% set creditorList=path('office',{branch:branch,section:'statement',list:'creditor'}) %}
 <div class="finance-cards">
 {% for key,card in {
- 'Cash':['cash',arabic?'النقد والبنوك':'Cash & banks',path('office',{branch:branch,section:'statement',list:'cash'})],
- 'Receivables':['receipt','Receivables'|ui,path('office',{branch:branch,section:'statement',list:'customer'})],
- 'Supplier payables':['supplier_payment','Supplier payables'|ui,path('office',{branch:branch,section:'statement',list:'supplier'})],
- 'Sales this month':['chart','Sales this month'|ui,monthly]
+ 'Cash':['cash',arabic?'النقد والبنوك':'Cash & banks',path('office',{branch:branch,section:'statement',list:'cash'}),'Banks and safes'],
+ 'Creditors Balance':['receipt','Creditors Balance'|ui,creditorList,'Available with creditors'],
+ 'Total operational funds':['chart','Total operational funds'|ui,'#creditor-balances','Cash and banks plus available creditor balances']
 } %}
-<a href="{{ card[2] }}"><span>{{ icon(card[0]) }}{{ card[1] }}</span><strong{{ metrics[key]|length>12?' class="wide-value"' }}><bdi>{{ metrics[key] }} <small>{{ info.view }}</small></bdi></strong></a>
+<a href="{{ card[2] }}"><span>{{ icon(card[0]) }}{{ card[1] }}</span><strong{{ metrics[key]|length>12?' class="wide-value"' }}><bdi>{{ metrics[key] }} <small>{{ info.view }}</small></bdi></strong><small>{{ card[3]|ui }}</small></a>
 {% endfor %}
+</div>
+<section id="creditor-balances" class="fund-list">
+<div class="fund-title"><h2>{{ 'Creditors'|ui }}</h2><span>{{ creditorFunds|length }}</span><a href="{{ creditorList }}">{{ 'View statements'|ui }}</a></div>
+{% if creditorFunds %}
+<div class="fund-row fund-head"><span>{{ 'Account'|ui }}</span><span>{{ 'Balance status'|ui }}</span><span>{{ 'Account balance'|ui }}</span><span>{{ 'Included in funds'|ui }}</span></div>
+{% for row in creditorFunds %}
+<a class="fund-row" href="{{ path('office',{branch:branch,section:'statement',list:'creditor',account:row.account}) }}">
+<strong dir="auto">{{ row.name }}</strong><span><em class="{{ row.native>0?'available':'owed' }}">{{ (row.native>0?'Available':'We owe')|ui }}</em></span>
+<span><small>{{ 'Account balance'|ui }}</small><bdi dir="ltr">{{ row.amount }} {{ row.currency }}</bdi></span><strong><small>{{ 'Included in funds'|ui }}</small><bdi dir="ltr">{{ row.included }} {{ info.view }}</bdi></strong></a>
+{% endfor %}
+{% else %}<p>{{ 'No creditor balances yet.'|ui }}</p>{% endif %}
+<div class="fund-note">{{ 'Only positive creditor balances count toward operational funds. Suppliers are excluded.'|ui }}</div>
+</section>
+<div class="fund-other">
+{% for key,card in {
+ 'Receivables':['receipt',path('office',{branch:branch,section:'statement',list:'customer'})],
+ 'Supplier payables':['supplier_payment',path('office',{branch:branch,section:'statement',list:'supplier'})],
+ 'Sales this month':['chart',monthly]
+} %}<a href="{{ card[1] }}">{{ icon(card[0]) }}{{ key|ui }} <strong><bdi>{{ metrics[key] }} {{ info.view }}</bdi></strong></a>{% endfor %}
 </div><div class="studio-currency-context">
 {% if pulse.currencies|length>0 %}<div class="studio-native-balances"><span>{{ 'Cash in original currencies'|ui }}</span>{% for currency,amount in dual.Cash %}{% if currency in pulse.currencies %}<bdi><small>{{ currency }}</small> <span>{{ amount }}</span></bdi>{% endif %}{% endfor %}</div>{% endif %}
 <details class="studio-rate-detail"><summary>{{ icon('info') }} {{ 'Currency basis'|ui }}</summary>
