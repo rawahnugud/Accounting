@@ -1118,9 +1118,21 @@ final class OfficeController extends AbstractController
         $view=$info['view']=in_array($pick,$info['views'],true) ? $pick : $info['base'];
         if ($session && $r->query->has('in')) { $session->set('view_currency',$view); }
         $asOf=date('Y-m-d');
-        $inView=static function(string $currency,int $native,int $base) use ($books,$view,$info,&$asOf):int {
+        $viewFailed=false;
+        $inView=static function(string $currency,int $native,int $base) use ($books,$view,$info,&$asOf,&$viewFailed):int {
             if ($currency===$view) { return $native; }
-            return $view===$info['base'] ? $base : $books->fromBase($base,$view,$asOf);
+            if ($view===$info['base']) { return $base; }
+            try { return $books->fromBase($base,$view,$asOf,displayOnly:true); }
+            catch (DomainException) {
+                // Never render a partial report. Rebuild the entire screen in the reporting currency.
+                $viewFailed=true;
+                return 0;
+            }
+        };
+        $retryView=function() use ($r,$info):Response {
+            $this->addFlash('error','Unable to display these totals in the selected currency. Showing the reporting currency instead.');
+            return $this->redirectToRoute($r->attributes->get('_route'),
+                ['in'=>$info['base']]+$r->attributes->get('_route_params',[])+$r->query->all());
         };
         $names=['sales'=>'Sales revenue','service_cost'=>'Supplier costs','commission'=>'Airline commission','salary_expense'=>'Payroll expense','depreciation_expense'=>'Depreciation expense','expense'=>'Other expenses','equity'=>'Owner equity','fx'=>'Exchange differences'];
         $names=array_map([$this->language,'label'],$names);
@@ -1413,6 +1425,7 @@ final class OfficeController extends AbstractController
             $filter=(string)$query->get('account','');
             if ($filter!=='' && (!str_contains($filter,':') || !isset($names[$filter]))) { $filter=''; }
             $report=(new Reports($this->db))->statements($branch,$from,$to,$query->get('group','service'),$inView,$filter)+['today'=>date('Y-m-d')];
+            if ($viewFailed) { return $retryView(); }
             $report['aging']=(new Reports($this->db))->aging($branch,$report['today']);
             $netProfit=Amounts::display(array_sum($report['profit']),$prec[$view]);
             // The total currency first, then the other currencies in use; ?cols[]= keeps only the ticked ones (none ticked: totals only).
@@ -1872,6 +1885,7 @@ final class OfficeController extends AbstractController
             $doc['book_profit']=Amounts::display(-array_sum(array_map(fn($t)=>in_array($t['account'],['sales','service_cost','commission'],true) ? (int)$t['base'] : 0,$totals)),$prec[$info['base']]);
             $doc['profit']=Amounts::display(-array_sum(array_map(fn($t)=>in_array($t['account'],['sales','service_cost','commission'],true) ? $inView($t['currency'],(int)$t['native'],(int)$t['base']) : 0,$totals)),$prec[$view]);
         }
+        if ($viewFailed) { return $retryView(); }
         if ($doc && in_array($query->get('download'),['invoice','document'],true)) {
             if ($doc['kind']==='sale' && !$doc['voided'] && !$doc['reversal_of']) { return $this->invoice($branch,$doc,$info,$prec,$r); }
             if ($query->get('download')==='invoice') { throw $this->createNotFoundException(); }
