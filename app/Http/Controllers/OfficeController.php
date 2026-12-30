@@ -7,6 +7,7 @@ use App\Accounting\Classification;
 use App\Accounting\WorkspaceReadModel;
 use App\Accounting\Corrections;
 use App\Accounting\AccountStatement;
+use App\Accounting\StatementFilename;
 use App\Accounting\AccountTypeCorrection;
 use App\Accounting\StaffPermissions;
 use App\Language;
@@ -1205,6 +1206,7 @@ final class OfficeController extends AbstractController
             foreach ($accounts as $key=>$item) { $groups[$item['group']][$key]=$item; }
             if ($selected!=='' && !isset($accounts[$selected])) { throw $this->createNotFoundException(); }
             $statement=null; $error=null; $account=$accounts[$selected] ?? null; $balances=[];
+            $filename = new StatementFilename($account['name'] ?? '', $from, $to, $r->getLocale()==='ar');
             $tab=$query->get('profit','');
             if ($tab!=='') {
                 if (!$u['is_admin']) { throw $this->createAccessDeniedException(); }
@@ -1270,7 +1272,7 @@ final class OfficeController extends AbstractController
                         }
                         $xml.='</Row>';
                     }
-                    return new Response($xml.'</Table></Worksheet></Workbook>',200,['Content-Type'=>'application/vnd.ms-excel','Content-Disposition'=>'attachment; filename="profit-'.$tab.'-'.$to.'.xml"']);
+                    return new Response($xml.'</Table></Worksheet></Workbook>',200,['Content-Type'=>'application/vnd.ms-excel','Content-Disposition'=>$filename->disposition($tab, 'xml')]);
                 }
                 if ($download==='pdf') {
                     $pdf=$this->documentPdf();
@@ -1279,7 +1281,7 @@ final class OfficeController extends AbstractController
                     $pdf->SetTitle($title);
                     $pdf->setFooter($this->pageFooter());
                     $pdf->WriteHTML($this->renderView('customer_profit_table.html.twig',$context+['pdf'=>true]));
-                    return new Response($pdf->Output('','S'),200,['Content-Type'=>'application/pdf','Content-Disposition'=>'attachment; filename="profit-'.$tab.'-'.$to.'.pdf"']);
+                    return new Response($pdf->Output('','S'),200,['Content-Type'=>'application/pdf','Content-Disposition'=>$filename->disposition($tab, 'pdf')]);
                 }
                 return $this->render('customer_profit.html.twig',$context+['error'=>null]);
             }
@@ -1332,7 +1334,7 @@ final class OfficeController extends AbstractController
                 }
                 $write([$to,'',$tr('Closing balance'),'','','','',$statement['debits'],$statement['credits'],$statement['closing']['amount'],$tr($statement['closing']['side'])]);
                 rewind($file);
-                return new Response(stream_get_contents($file),200,['Content-Type'=>'text/csv; charset=utf-8','Content-Disposition'=>'attachment; filename="statement-'.$from.'-'.$to.'.csv"']);
+                return new Response(stream_get_contents($file),200,['Content-Type'=>'text/csv; charset=utf-8','Content-Disposition'=>$filename->disposition($account['group']==='Supplier' ? 'supplier' : 'internal', 'csv')]);
             }
             // Customers owing money get an ageing strip on screen and in the PDF.
             $ageing=$statement && $account['group']==='Customer' && $statement['closing_minor']>0
@@ -1349,7 +1351,13 @@ final class OfficeController extends AbstractController
                 $footer['odd']['C']['content']=($internal ? $this->language->label('Internal only').' · ' : '').$statement['reference'].' · '.$footer['odd']['C']['content'];
                 $pdf->setFooter($footer);
                 $pdf->WriteHTML($this->renderView('account_statement_pdf.html.twig',compact('info','account','from','to','today','statement','profile','rtl','ageing','classificationParts','includeAnalysis','internal')+['logo'=>$this->getParameter('kernel.project_dir').'/public/assets/midnight-travel.png']));
-                return new Response($pdf->Output('','S'),200,['Content-Type'=>'application/pdf','Content-Disposition'=>($query->get('preview')?'inline':'attachment').'; filename="statement-'.($internal?'internal-':'').$statement['reference'].'-'.$r->getLocale().'.pdf"']);
+                $kind = match (true) {
+                    $includeAnalysis => 'analysis',
+                    $account['group']==='Supplier' => 'supplier',
+                    $internal => 'internal',
+                    default => 'customer',
+                };
+                return new Response($pdf->Output('','S'),200,['Content-Type'=>'application/pdf','Content-Disposition'=>$filename->disposition($kind, 'pdf', (bool)$query->get('preview'))]);
             }
             $quickScope=$balanceList ?: (isset($scopeGroups[strtolower($account['group'] ?? '')]) ? strtolower($account['group']) : '');
             return $this->render('account_statement.html.twig',['branch'=>$link,'quickKinds'=>self::quickKinds('statement',$quickScope)]+compact('info','groups','account','selected','from','to','today','statement','profile','error','balances','ageing','balanceList','scopeLabel','prec','quickScope','classificationParts')+['totals'=>$totals ?? []]);
