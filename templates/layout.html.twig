@@ -21,8 +21,40 @@
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/glass.css?v=2">
 {% endif %}
 <link rel="icon" href="{{ app.request.basePath }}/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="{{ app.request.basePath }}/assets/favicon.png"><link rel="apple-touch-icon" href="{{ app.request.basePath }}/assets/apple-touch-icon.png">
-<script>try{if(localStorage.getItem('studio-sidebar-theme')==='dark')delete document.documentElement.dataset.theme}catch(e){}</script>
 {% if app.user %}
+<script>
+(() => {
+    const key = 'accounting-theme:' + '{{ app.user.userIdentifier|default("")|e("js") }}';
+    const root = document.documentElement;
+    const apply = mode => {
+        root.dataset.theme = mode;
+        const toggle = document.querySelector('.theme-toggle');
+        if (toggle) toggle.setAttribute('aria-pressed', mode === 'light');
+    };
+    try {
+        let saved = localStorage.getItem(key);
+        if (!saved && localStorage.getItem('studio-sidebar-theme')) {
+            saved = localStorage.getItem('studio-sidebar-theme');
+            localStorage.setItem(key, saved);
+            localStorage.removeItem('studio-sidebar-theme');
+        }
+        apply(saved === 'dark' ? 'dark' : 'light');
+    } catch (_) {}
+    window.addEventListener('storage', e => {
+        if (e.key === key) apply(e.newValue === 'dark' ? 'dark' : 'light');
+    });
+    document.addEventListener('DOMContentLoaded', () => {
+        apply(root.dataset.theme);
+        document.querySelectorAll('.theme-toggle').forEach(button => {
+            button.addEventListener('click', () => {
+                apply(root.dataset.theme === 'light' ? 'dark' : 'light');
+                try { localStorage.setItem(key, root.dataset.theme); } catch (_) {}
+            });
+        });
+    });
+})();
+</script>
+<link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/midnight-dark.css?v=1">
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/office-ui.css?v=1">
 <script defer src="{{ app.request.basePath }}/assets/office-ui.js?v=1"></script>
 {% endif %}
@@ -33,8 +65,7 @@
 <form method="post" action="{{ path('staff_view_exit') }}" style="display:inline"><input type="hidden" name="_token" value="{{ csrf_token('staff-view-exit') }}"><button type="submit">{{ 'Exit staff view'|ui }}</button></form></div>{% endif %}
 <a class="skip" href="#workspace">{{ 'Skip to content'|ui }}</a>
 {% set workspaceControls %}
-{% if app.user %}<button type="button" class="theme-toggle" aria-pressed="true" title="{{ 'Light sidebar'|ui }}" aria-label="{{ 'Light sidebar'|ui }}" onclick="var h=document.documentElement,l=h.dataset.theme!=='light';if(l)h.dataset.theme='light';else delete h.dataset.theme;this.setAttribute('aria-pressed',l);try{localStorage.setItem('studio-sidebar-theme',l?'light':'dark')}catch(e){}"></button>
-<script>document.querySelector('.theme-toggle').setAttribute('aria-pressed',document.documentElement.dataset.theme==='light')</script>{% endif %}
+{% if app.user %}<button type="button" class="theme-toggle" aria-pressed="true" title="{{ arabic?'تبديل المظهر':'Switch theme' }}" aria-label="{{ arabic?'المظهر الفاتح':'Light mode' }}"></button>{% endif %}
 {% if info.views is defined and info.views|length>1 and app.request.query.get('view')!='statement' %}<form class="view-currency" method="get">{% for k,v in app.request.query.all|filter((v,k)=>k!='in') %}{% if v is iterable %}{% for item in v %}{% if item is not iterable %}<input type="hidden" name="{{ k }}[]" value="{{ item }}">{% endif %}{% endfor %}{% else %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}<label><span>{{ 'Total in'|ui }}</span> <select name="in" aria-label="{{ 'Total in'|ui }}" onchange="this.form.submit()">{% for c in info.views %}<option {{ info.view==c?'selected' }}>{{ c }}</option>{% endfor %}</select></label><noscript><button>{{ 'Show'|ui }}</button></noscript></form>{% endif %}
 <nav class="language" aria-label="English / العربية">{% for code,label in {'en':'English','ar':'العربية'} %}
 <a lang="{{ code }}" hreflang="{{ code }}" href="?{{ app.request.query.all|merge({lang:code})|url_encode }}" {% if app.request.locale==code %}aria-current="true"{% endif %}>{{ label }}</a>
