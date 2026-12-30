@@ -1,4 +1,5 @@
 {
+  "Unable to display these totals in the selected currency. Showing the reporting currency instead.": "تعذر عرض هذه الإجماليات بالعملة المختارة. تُعرض الآن بعملة التقارير.",
   "Against": "مقابل",
   "Rate basis": "أساس سعر الصرف",
   "Enter how many units of the chosen currency one {base} buys.": "أدخل عدد وحدات العملة المختارة مقابل وحدة واحدة من {base}.",

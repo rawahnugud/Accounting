@@ -54,18 +54,18 @@ final class Books
             [$this->branch,$currency,$day,$day])[0] ?? throw new DomainException("No exchange rate for $currency yet. An administrator can add one in the control panel under Set exchange rate.");
         return $row+$rate;
     }
-    private function convert(int $amount,array $rate,bool $toBase): int
+    private function convert(int $amount,array $rate,bool $toBase,bool $displayOnly=false): int
     {
         $scaled=Amounts::parse($rate['rate'],6);
         if (!$scaled || $scaled>1000000000000) { throw new DomainException('Rate must be positive and at most one million.'); }
         $factor=10**(6+$rate['base_places']-$rate['places']);
-        return $toBase ? Amounts::ratio($amount,$factor,$scaled) : Amounts::ratio($amount,$scaled,$factor);
+        return $toBase ? Amounts::ratio($amount,$factor,$scaled) : Amounts::ratio($amount,$scaled,$factor,$displayOnly);
     }
     /** A reporting-currency amount shown in another currency at the rate on the day. Read only; nothing is posted. */
-    public function fromBase(int $base,string $currency,string $day): int
+    public function fromBase(int $base,string $currency,string $day,bool $displayOnly=false): int
     {
         if (!$base) { return 0; }
-        return ($base<0?-1:1)*$this->convert(abs($base),$this->displayRate($currency,$day),false);
+        return ($base<0?-1:1)*$this->convert(abs($base),$this->displayRate($currency,$day),false,$displayOnly);
     }
 
     /** Saved rate used for display, not a transaction-level override. */

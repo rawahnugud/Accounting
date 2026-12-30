@@ -937,8 +937,22 @@ with tempfile.TemporaryDirectory() as temp:
             page=call('/dashboard?branch=99'+suffix)
             assert '1,681,972,276.97 <small>SDG' in page and '1,683,597,276.97 <small>SDG' in page
             assert '21,637,489,600,610.00' in page
+        rates_before=conn.execute("SELECT * FROM rates ORDER BY branch_id,currency,effective").fetchall()
+        ledger=call('/ledger?branch=99&in=SDG&search=SDG-VIEW')
+        assert '1,664,422,276.97 SDG' in ledger and '21,637,489,600,610.00' in ledger
+        report=call('/reports?branch=99&in=SDG')
+        assert '1,681,972,276.97' in report and '21,654,417,446,610.00' in report
+        for path in ('/export','/workbook'):
+            export=call(path+'?branch=99&in=SDG&search=SDG-VIEW')
+            assert '1664422276.97' in export and '21637489600610.00' not in export
+        assert conn.execute("SELECT * FROM rates ORDER BY branch_id,currency,effective").fetchall()==rates_before
         conn.execute("INSERT INTO rates VALUES(99,'SDG',date('now'),'999999')")
         conn.commit()
+        for url in ('/reports?branch=99&focus=sheet','/ledger?branch=99&search=SDG-VIEW'):
+            fallback=call(url+'&in=SDG')
+            assert 'Unable to display these totals' in fallback and 'USD' in fallback
+            assert ('SDG-VIEW' if 'ledger' in url else 'Total assets') in fallback
+        print("PASS SDG report and ledger display, safe fallback, unchanged rates and booked exports")
         fallback=call('/dashboard?branch=99&in=SDG')
         assert 'Showing the reporting currency instead' in fallback and '2,915.72 <small>USD' in fallback
         assert '2,915.72 <small>USD' in call('/dashboard?branch=99')
