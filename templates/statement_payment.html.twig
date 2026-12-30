@@ -1,0 +1,68 @@
+{# Keep unrecognised instructions intact. Never convert an account number to a number. #}
+{% set primary=profile.payment|default('')|trim %}
+{% set secondary=profile.statement_payment|default('')|trim %}
+{% set banks=[] %}
+{% if primary matches '/^[^,\\r\\n]+, *[0-9]+ *- *[^,\\r\\n]+, *current account, *branch +[^,\\r\\n]+$/i' %}
+    {% set fields=primary|split(',') %}
+    {% set pair=fields[1]|split('-',2) %}
+    {% set banks=[{bank:fields[0]|trim,number:pair[0]|trim,holder:pair[1]|trim,type:fields[2]|trim,branch:fields[3]|trim|slice(6)|trim}] %}
+{% elseif primary %}
+    {% set banks=[{text:primary}] %}
+{% endif %}
+{% if secondary %}
+    {% set fields=secondary|split('|')|map(v=>v|trim) %}
+    {% if fields|length==5 and fields|filter(v=>v=='')|length==0 %}
+        {% set banks=banks|merge([{bank:fields[0],holder:fields[1],number:fields[2],currency:fields[3],iban:fields[4]}]) %}
+    {% else %}
+        {% set banks=banks|merge([{text:secondary}]) %}
+    {% endif %}
+{% endif %}
+{% if banks %}
+{% if not printPdf %}
+<style>
+.staff main .statement-paper .bank-box{border:1px solid #dedde0;border-inline-start:3px solid #801747;padding:12px 16px;margin-block:14px;border-radius:7px;break-inside:avoid}
+.bank-box .bank-heading{display:flex;align-items:center;gap:7px;font-weight:700;color:var(--wine);margin-bottom:8px}
+.bank-box .bank-row{display:grid;grid-template-columns:30% 39% 31%;font-size:.9em;break-inside:avoid;overflow-wrap:anywhere}
+.bank-box .bank-row+.bank-row{margin-top:10px;border-top:1px solid #dedde0;padding-top:10px}
+.bank-box .bank-row>div+div{padding-inline-start:14px;border-inline-start:1px solid #dedde0}
+.bank-box small{display:block;color:var(--muted);font-size:.85em}
+.bank-box strong{font-size:1.38em;letter-spacing:.03em}
+.bank-box .bank-raw{grid-column:1/-1}
+@media screen and (max-width:760px){
+ .bank-box .bank-row{grid-template-columns:1fr;gap:6px}
+ .bank-box .bank-row>div+div{padding:0;border:0}
+}
+@media print{.bank-box{font-size:9pt}.bank-box .bank-heading{color:#801747}}
+</style>
+<div class="bank-box">
+<div class="bank-heading"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 8L12 2l10 6H2ZM5 11v7m5-7v7m4-7v7m5-7v7M2 21h20"/></svg> {{ 'Payment details'|ui }}</div>
+{% else %}
+<div style="page-break-inside:avoid;margin-top:4mm;padding:3mm;border:.6pt solid #dedde0;border-{{ ar?'right':'left' }}:2pt solid #801747">
+<div style="font-size:10pt;color:#801747;font-weight:bold"><img style="width:3.6mm;vertical-align:middle" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEgAAABICAIAAADajyQQAAACBklEQVRo3u2aMUjDQBSGk7aKo07FQZQKHRyEulQQKgidHQRdFFdHwUUFIZO6CI4dXEQXBYdugiAYEOxiwMFBMAhO3RxFhzgE5HptL5fLy50vvm9q6HF53+W/S5uLHQSBlUVypgsgMRLTKhYEge9613sN3/X0zGpbw2k+3tvNzaO3+6fwcGJuevF4a3isiFjs+/ProXF1e3ja/dXC9vrsxtLA0CAysTB75yu74marF/ulWsW2bRxiXPbEpJRMYLHI7GlLJpiYIHvcNRFcT8BkwojFrVV+FIyJJVn3Ul0z1cWgRj2lZCqKwVaTRjJji6WXH9ieY4hpmPEWXBZkxfSs0YAjGC1m6vdewvOKxPRkT4xyUvqK6cyeGLXx7SFm8L+GgLhV8WKvd4/9xqY4VdLv00372e+Xo8n5md5ivuudLe+YrlydtcuDUq0Sfu545vFy0zJdWyLY+jvEyvWq6doSwdbPzzHf9ZBet3K9+ptDS89TKiPQA1NsZFYs7ziOZFPf9VonzVwhPzI+CtIYvEMW2cWDvXez90HlxuAdcshGkb0HRN4PZBqDd6gohg4SwwaJYYPEsEFi2CAxbJAYNkgMGySGDRLDBolhQ1aM3ciI3JSRaQzeIUeMTYlwI4bb1EjSGLxDRTFc/Ps5ho7MihW442xu1dLrEH8Ueh0CFfQ6BHJIDBskho0fXQv+tDOQk10AAAAASUVORK5CYII="> {{ 'Payment details'|ui }}</div>
+{% endif %}
+{% for item in banks %}
+{% if printPdf %}<table style="width:100%;font-size:8.5pt;margin-top:1.5mm;page-break-inside:avoid;{{ not loop.first?'border-top:.6pt solid #dedde0' }}"><tr>
+{% else %}<div class="bank-row">{% endif %}
+{% if item.text is defined %}
+{% if printPdf %}<td>{% else %}<div class="bank-raw">{% endif %}{{ item.text|nl2br }}{% if printPdf %}</td>{% else %}</div>{% endif %}
+{% else %}
+{% if printPdf %}<td style="width:29%;padding:1mm;vertical-align:middle">{% else %}<div>{% endif %}
+<small>{{ ar?'رقم الحساب':'Account number' }}</small>{% if printPdf %}<br>{% endif %}
+<strong style="font-size:1.38em" dir="ltr">{{ item.number }}</strong>
+{% if printPdf %}</td><td style="width:38%;padding:1mm 2mm">{% else %}</div><div>{% endif %}
+<small>{{ ar?'البنك':'Bank' }}</small>{% if printPdf %}<br>{% endif %}{{ item.bank }}<br>
+<small>{{ ar?'اسم صاحب الحساب':'Account holder' }}</small>{% if printPdf %}<br>{% endif %}{{ item.holder }}
+{% if printPdf %}</td><td style="width:33%;padding:1mm">{% else %}</div><div>{% endif %}
+{% if item.iban is defined %}
+<small>{{ ar?'العملة':'Currency' }}</small>{% if printPdf %}<br>{% endif %}{{ item.currency }}<br>
+<small>IBAN</small>{% if printPdf %}<br>{% endif %}<span dir="ltr">{{ item.iban }}</span>
+{% else %}
+<small>{{ ar?'الفرع':'Branch' }}</small>{% if printPdf %}<br>{% endif %}{{ item.branch }}<br>
+<small>{{ ar?'نوع الحساب':'Account type' }}</small>{% if printPdf %}<br>{% endif %}{{ item.type }}
+{% endif %}
+{% if printPdf %}</td>{% else %}</div>{% endif %}
+{% endif %}
+{% if printPdf %}</tr></table>{% else %}</div>{% endif %}
+{% endfor %}
+</div>
+{% endif %}

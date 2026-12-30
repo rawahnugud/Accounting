@@ -140,7 +140,9 @@
 <tbody><tr id="no-match" hidden><td colspan="{{ edit?6:5 }}" class="label">{{ 'No lines match your search.'|ui }}</td></tr>
 <tr class="closing"><td>{{ m.day(to) }}</td><th>{{ 'Closing balance'|ui }}</th><td class="num" data-label="{{ inLabel }}"><bdi>{{ statement.debits }}</bdi></td><td class="num" data-label="{{ outLabel }}"><bdi>{{ statement.credits }}</bdi></td><td class="num" data-label="{{ 'Balance'|ui }}">{{ _self.bal(statement.closing,customer) }}</td>{% if edit %}<td class="no-print"></td>{% endif %}</tr></tbody></table></div>
 {% if account.group=='Supplier' %}<p class="balance-note">{{ m.closing_note(account,statement) }}</p>{% endif %}
-{% if customer and profile.payment|default('') %}<div class="statement-pay"><small>{{ 'Payment details'|ui }}</small>{{ profile.payment|nl2br }}</div>{% endif %}
+{% if customer and (profile.payment|default('') or profile.statement_payment|default('')) %}
+{% include 'statement_payment.html.twig' with {profile:profile, printPdf:false, ar:arabic} only %}
+{% endif %}
 <footer class="print-foot">{% if customer %}<p class="thanks">{{ 'Thank you for travelling with Midnight Travel.'|ui }}</p>{% endif %}<p class="company">{{ info.company }}</p>{% if profile.address|default('') or profile.contact|default('') %}<p class="contact">{{ [profile.address|default(''),profile.contact|default('')]|filter(v=>v)|join(' · ') }}</p>{% endif %}<p class="contact">{{ 'Issued on'|ui }} {{ m.day(today) }}{% if profile.registration|default('') %} · {{ 'Registration / tax number'|ui }} {{ profile.registration }}{% endif %}</p></footer>
 </article>
 {% if classificationParts or ageing %}<details class="studio-statement-analysis no-print"><summary>{{ icon('chart') }} {{ 'Account analysis'|ui }}</summary>
