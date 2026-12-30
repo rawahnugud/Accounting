@@ -175,19 +175,42 @@
 }
 
 /* Account statements only. The browser prints the same customer fields as the PDF. */
-.staff main article.statement-paper:has(.copy-strip){border-top:3px solid #761439}
 .statement-paper :is(.copy-strip,.activity-caption){display:flex;align-items:center;justify-content:space-between;gap:.5em;flex-wrap:wrap;margin:.8em 0;break-after:avoid}
-.statement-paper .copy-strip{font-size:.85em;color:#761439}
-.statement-paper :is(.copy-strip bdi,.activity-caption small){color:#69616b}
-.staff main .statement-paper .statement-overview{background:#f8f3f5;border:0}
-.staff main .statement-paper .statement-overview .statement-hero-balance{background:#761439;color:white;border:0;print-color-adjust:exact}
-.staff main .statement-paper .statement-overview .statement-hero-balance :is(small,strong,bdi){color:inherit}
-.staff main .statement-paper .statement-figures.statement-totals{border:0}
-.staff main .statement-paper .statement-pay{background:#faf7f8;border:0}
-.staff main .statement-paper .statement-table thead th{background:#f6f3f5!important}
-.staff main .statement-paper .statement-table .opening td{background:white!important}
-.staff main .statement-paper .statement-table tr[data-line] td:nth-child(4){color:#006c55}
-.staff main .statement-paper .statement-table .closing>*{background:#f5e9ef!important;color:#761439!important}
+.statement-paper .copy-strip{font-size:.85em}
+.staff main .statement-paper .financial-letterhead:not(.print-head){border-block-end:1px solid #ddd}
+.staff main .statement-paper .print-foot .thanks{color:inherit}
+.staff main .statement-paper .statement-overview{border:0;background:none}
+.staff main .statement-overview>div{padding-inline:0}
+.staff main .statement-overview .statement-period{text-align:end}
+.staff main .statement-overview .statement-period strong{font-size:1.1em}
+.staff main .statement-paper .statement-figures.statement-totals{grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid #e6e6e6}
+.staff main .statement-paper .statement-totals>div:last-child{border-inline-end:0}
+@media screen and (max-width:760px){
+ .staff main .statement-paper .statement-figures.statement-totals{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .staff main .statement-paper .statement-totals>div:nth-child(even){border-inline-end:0}
+ .staff main .statement-paper .statement-totals>div:nth-child(n+3){border-top:1px solid #e6e6e6}
+ .staff main .statement-overview .statement-period{text-align:start}
+}
+@media screen{
+ html[data-theme=light] .staff main .statement-paper,
+ html[data-theme=light] .staff main .statement-paper :is(.statement-totals,.statement-totals>div,.statement-pay){background:white;color:#29292c}
+ html[data-theme=light] .staff main .statement-paper :is(.statement-totals strong,.statement-overview strong,.financial-title h2,.statement-ageing bdi){color:#29292c}
+ html[data-theme=light] .staff main .statement-paper .statement-table tr.opening td{background:white!important}
+ html[data-theme=light] .staff main .statement-paper .statement-table tbody.month>tr[data-line]:nth-child(odd)>td{background:#f8f8f8}
+ html[data-theme=light] .staff main .statement-paper .statement-table tbody.month>tr[data-line]:nth-child(even)>td{background:white}
+}
+.staff main .statement-paper .statement-table thead tr:first-child>th{background:#801747!important;color:white!important;border-color:#801747;print-color-adjust:exact}
+.staff main .statement-paper .statement-table .closing>*{background:transparent!important;color:#801747!important;border-top:1.5px solid #801747}
+@media screen and (max-width:640px){
+ .staff main .statement-paper .statement-table .closing>:not(:first-child){border-top:0}
+}
+@media screen{
+ html[data-theme=dark] .staff main .statement-paper .statement-table .closing>*{color:var(--ink)!important}
+}
+@media print{
+ .staff main .statement-paper .statement-table tbody.month>tr[data-line]:nth-child(odd)>td{background:#f8f8f8!important;print-color-adjust:exact}
+ .staff main .statement-paper .statement-pay{background:white;border-color:#e6e6e6}
+}
 .customer-summary{white-space:normal;overflow-wrap:anywhere}
 @media screen{
  .statement-table td.details:not(.open) .customer-summary+.line :is(.what,.ticket-meta),
