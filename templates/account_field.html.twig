@@ -6,8 +6,9 @@
 {% if isCash and desk in ['bank','safe'] and app.request.query.get('desk_field')==field %}
 {% set options=options|filter(a=>a.kind==desk) %}
 {% endif %}
-{% set optional=kind=='opening_party' or (travel and field=='supplier') %}
-<label{% if kind=='sale' and field=='supplier' %} class="entry-supplier-account"{% endif %}>{% if ticketCost %}{{ arabic?'المورد أو الدائن':'Supplier / Creditor' }}{% else %}{{ (isCash?(field=='destination'?'To bank or safe':(kind=='transfer'?'From bank or safe':'Bank or safe')):(field=='asset'?'Fixed asset':field|capitalize))|ui }}{% endif %}{{ (optional?' (optional)')|ui }}
+{% set ticketSale=kind=='sale' and ticketCost and (f.service|default('') in ['','Ticket'] or f.ticket|default('')|trim!='') %}
+{% set optional=kind=='opening_party' or (ticketCost and not ticketSale) %}
+<label{% if kind=='sale' and field=='supplier' %} class="entry-supplier-account"{% endif %}>{% if ticketCost %}{{ arabic?'المورد أو الدائن':'Supplier / Creditor' }}{% else %}{{ (isCash?(field=='destination'?'To bank or safe':(kind=='transfer'?'From bank or safe':'Bank or safe')):(field=='asset'?'Fixed asset':field|capitalize))|ui }}{% endif %}{% if not (ticketCost and kind=='sale') %}{{ (optional?' (optional)')|ui }}{% endif %}
 <select name="{{ field }}" {{ optional?'':'required' }}><option value="">{{ 'Choose an account'|ui }}</option>{% if ticketCost %}<optgroup label="{{ 'Suppliers'|ui }}">{% endif %}{% for a in options %}<option value="{{ a.id }}" data-currency="{{ a.currency }}"{% if a.fee|default('') %} data-fee="{{ a.fee }}"{% endif %} {{ f[field]|default('')==a.id?'selected' }}>{{ a.name }} · {{ a.currency }}</option>{% endfor %}
 {% if ticketCost %}</optgroup>
 <optgroup label="{{ 'Creditors'|ui }}">

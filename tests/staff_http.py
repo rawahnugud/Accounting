@@ -337,8 +337,12 @@ with tempfile.TemporaryDirectory() as temp:
         assert conn.execute("SELECT COUNT(*) FROM rates WHERE currency='USD'").fetchone()==(0,)
         post = call("/sale")
         data = {"_token":token,"request_key":field(post,"request_key"),"day":"2026-01-01","kind":"sale",
-                "reference":"Test sale","passenger":"Test passenger","customer":1,"amount":"15.25","currency":"USD","mode":"preview"}
+                "service":"Visa","reference":"Test sale","passenger":"Test passenger","customer":1,"amount":"15.25","currency":"USD","mode":"preview"}
         assert "Enter the passenger name." in call("/new",{**data,"passenger":""})
+        assert '<select name="supplier" required>' in post and 'Supplier / Creditor (optional)' not in post
+        for svc in ('','Ticket'):
+            assert 'Select a supplier or creditor for this ticket.' in call('/new',{**data,'service':svc,'mode':'save'})
+        assert not conn.execute('SELECT id FROM documents').fetchone()
         review=call("/new",data)
         assert "Confirm posting" in review and 'class="card entry-review"' in review
         sale_page=call("/sale")
@@ -490,7 +494,8 @@ with tempfile.TemporaryDirectory() as temp:
         entry("fee",cash="1",amount="1")
         assert conn.execute("SELECT label FROM document_numbers").fetchone()==("MT-000100",)
         call("/reports?group=customer&from=2026-01-01&to=2026-12-31")
-        entry("sale",customer="1",amount="10",passenger="محمد أحمد",route="KRT/JED")
+        ticket_supplier=conn.execute("SELECT id FROM parties WHERE name='Supplier One' AND branch_id=1").fetchone()[0]
+        entry("sale",supplier=ticket_supplier,customer="1",amount="10",passenger="محمد أحمد",route="KRT/JED")
         travel=conn.execute("SELECT MAX(id) FROM documents WHERE kind='sale'").fetchone()[0]
         for term in ["محمد","KRT/JED"]:
             assert f"D-{travel}" in call("/ledger?search="+parse.quote(term))
@@ -650,7 +655,7 @@ with tempfile.TemporaryDirectory() as temp:
         call(endpoint,dict(_token=token,mode="discard",draft=stale_id))
         assert conn.execute("SELECT state FROM requests WHERE id=?",(stale_id,)).fetchone()==("discarded",)
         # A general account in a second currency is named once in the statement picker, with its currency after it.
-        entry("sale",customer="1",amount="100000",currency="GBP",passenger="Picker test")
+        entry("sale",supplier=ticket_supplier,customer="1",amount="100000",currency="GBP",passenger="Picker test")
         picker=call("/statement")
         assert ">Sales revenue · GBP</option>" in picker and "· GBP · GBP" not in picker
         print("PASS amendments, failed correction rollback, repeat submission, legacy amount, void, directory deletion and audit")
@@ -658,7 +663,7 @@ with tempfile.TemporaryDirectory() as temp:
         print("PASS staff login, logout, branch isolation, viewer restrictions, cashier posting, CSRF, retry and revocation")
         post = call("/sale")
         sale = {"_token":token,"request_key":field(post,"request_key"),"day":"2026-01-01","kind":"sale",
-                "reference":"Comma sale","passenger":"Test passenger","customer":1,"amount":"1,234.50","currency":"USD","mode":"preview"}
+                "supplier":ticket_supplier,"reference":"Comma sale","passenger":"Test passenger","customer":1,"amount":"1,234.50","currency":"USD","mode":"preview"}
         assert "Confirm posting" in call("/new",sale)
         assert "Use at most 2 decimal places." in call("/new",{**sale,"amount":"١٫٢٣٤"})
         assert "Confirm posting" in call("/new",{**sale,"amount":"١٬٢٣٤٫٥"})
@@ -667,7 +672,7 @@ with tempfile.TemporaryDirectory() as temp:
         assert expired.status == 200 and "This form expired." in expired.read().decode() and expired.url.endswith("/sale")
         # Duplicate tickets, approvals, the and activity log.
         def sale_form(page, **values):
-            return {"_token":field(page,"_token"),"request_key":field(page,"request_key"),"day":"2026-01-02","kind":"sale","reference":"Dup",
+            return {"_token":field(page,"_token"),"request_key":field(page,"request_key"),"day":"2026-01-02","kind":"sale","reference":"Dup","supplier":ticket_supplier,
                     "passenger":"Test passenger","customer":1,"amount":"20","currency":"USD","mode":"save",**values}
         assert "Saved to the ledger." in call("/new",sale_form(call("/sale"),ticket="071-555"))
         twin = sale_form(call("/sale"),ticket="071-555")
