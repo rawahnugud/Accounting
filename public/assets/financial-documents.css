@@ -180,8 +180,8 @@
 .statement-paper .copy-strip{font-size:.85em;color:#761439}
 .statement-paper :is(.copy-strip bdi,.activity-caption small){color:#69616b}
 .staff main .statement-paper .statement-overview{background:#f8f3f5;border:0}
-.staff main .statement-paper .statement-hero-balance{background:#761439;color:white;border:0;print-color-adjust:exact}
-.staff main .statement-paper .statement-hero-balance :is(small,strong,bdi){color:inherit}
+.staff main .statement-paper .statement-overview .statement-hero-balance{background:#761439;color:white;border:0;print-color-adjust:exact}
+.staff main .statement-paper .statement-overview .statement-hero-balance :is(small,strong,bdi){color:inherit}
 .staff main .statement-paper .statement-figures.statement-totals{border:0}
 .staff main .statement-paper .statement-pay{background:#faf7f8;border:0}
 .staff main .statement-paper .statement-table thead th{background:#f6f3f5!important}
@@ -190,8 +190,9 @@
 .staff main .statement-paper .statement-table .closing>*{background:#f5e9ef!important;color:#761439!important}
 .customer-summary{white-space:normal;overflow-wrap:anywhere}
 @media screen{
- .statement-table td.details:not(.open) .customer-summary+.line .what,
+ .statement-table td.details:not(.open) .customer-summary+.line :is(.what,.ticket-meta),
  .statement-table td.details.open .customer-summary{display:none}
+ .staff main .statement-table td.details.open .line .what{white-space:normal;overflow-wrap:anywhere}
 }
 @media print{
  .statement-paper .copy-strip{margin:0 0 3mm;font-size:8pt}
