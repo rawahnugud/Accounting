@@ -22,6 +22,10 @@
 {% endif %}
 <link rel="icon" href="{{ app.request.basePath }}/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="{{ app.request.basePath }}/assets/favicon.png"><link rel="apple-touch-icon" href="{{ app.request.basePath }}/assets/apple-touch-icon.png">
 <script>try{if(localStorage.getItem('studio-sidebar-theme')==='dark')delete document.documentElement.dataset.theme}catch(e){}</script>
+{% if app.user %}
+<link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/office-ui.css?v=1">
+<script defer src="{{ app.request.basePath }}/assets/office-ui.js?v=1"></script>
+{% endif %}
 </head>
 <body class="{{ app.user ? 'staff' : 'guest' }}{% if login_page|default(false) %} login-page{% endif %}">
 {% if app.request.server.get('ACCOUNTING_SANDBOX')=='1' %}<div role="status" style="background:#ffdf87;color:#342800;padding:8px;text-align:center;font-weight:bold">{{ 'SANDBOX — TEST DATA ONLY'|ui }}</div>{% endif %}
@@ -47,12 +51,33 @@
 {% set mobileSubmenuActive=(route=='work_area' and routeSection in ['staff-salaries','services']) or routeSection=='statements' or route=='daily_review' %}
 {% set submenuActive=
     ((route in ['office','task']) and routeSection not in ['dashboard','statements']) or (route in ['control','activity','migration'] and not (route=='control' and app.request.query.get('directory')=='1')) %}
+<script>
+try {
+ document.body.classList.toggle('rail-small',localStorage.getItem('compactRail')==='1');
+ document.body.classList.toggle('amounts-hidden',sessionStorage.getItem('hideDashboardAmounts')==='1');
+} catch (_) {}
+</script>
 <aside class="sidebar">
 <a class="studio-brand" href="{{ path('home') }}"><img class="studio-logo-dark" src="{{ app.request.basePath }}/assets/midnight-travel-light.png" width="600" height="176" alt="Midnight Travel"><img class="studio-logo-light" src="{{ app.request.basePath }}/assets/midnight-travel.png" width="600" height="176" alt="Midnight Travel"><span>{{ 'Accounting'|ui }}</span></a>
 <p class="studio-nav-label">{{ 'Financial workspace'|ui }}</p>
 <div class="tabos-masthead">
+<button type="button" class="rail-toggle" aria-label="{{ arabic?'تبديل القائمة الجانبية':'Toggle sidebar' }}" aria-expanded="true">{{ icon('list') }}</button>
 <a class="tabos-topbrand" href="{{ path('home') }}"><img src="{{ app.request.basePath }}/assets/midnight-travel.png" width="600" height="176" alt="Midnight Travel"><span>{{ 'Accounting'|ui }}</span><span class="studio-date"><bdi>{{ 'now'|date('Y-m-d') }}</bdi></span></a>
-<div class="tabos-mast-actions">{% if hasWorkspace and (not custom or 'search' in info.permissions) %}<button type="button" class="command-trigger" aria-label="{{ 'Find anything'|ui }}" aria-haspopup="dialog" data-workspace-command>{{ icon('search') }}<span>{{ 'Find anything'|ui }}</span><kbd>Ctrl K</kbd></button>{% endif %}<div class="workspace-tools">{{ workspaceControls }}</div>
+<div class="tabos-mast-actions">{% if hasWorkspace and (not custom or 'search' in info.permissions) %}<button type="button" class="command-trigger" aria-label="{{ 'Find anything'|ui }}" aria-haspopup="dialog" data-workspace-command>{{ icon('search') }}<span>{{ 'Find anything'|ui }}</span><kbd>Ctrl K</kbd></button>{% endif %}{% if section|default('')!='dashboard' %}{% include 'privacy_switch.html.twig' %}{% endif %}
+{% if section|default('')=='dashboard' %}
+{% set overdue=aging|default([])|filter(o=>o.account starts with 'customer:' and o.outstanding_minor>0 and o.due and o.due<today)|length %}
+{% set flags=overdue+pending|default([])|length+missingRates|default([])|length %}
+<details class="desk-alerts">
+<summary aria-label="{{ arabic?'التنبيهات':'Notifications' }}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.7" aria-hidden="true"><path d="M5 10a7 7 0 0 1 14 0v5l2 3H3l2-3zM10 21h4"/></svg>{% if flags %}<b>{{ flags }}</b>{% endif %}</summary>
+<div><strong>{{ arabic?'التنبيهات':'Notifications' }}</strong>
+{% if pending %}<p>{{ arabic?'مسودات وطلبات معلقة':'Drafts and pending requests' }} · {{ pending|length }}</p>{% endif %}
+{% if overdue %}<p>{{ arabic?'بنود عملاء متأخرة':'Overdue customer items' }} · {{ overdue }}</p>{% endif %}
+{% if missingRates %}<p>{{ arabic?'أسعار صرف مفقودة':'Missing rates' }} · {{ missingRates|join(', ') }}</p>{% endif %}
+{% if not flags %}<p>{{ arabic?'لا توجد تنبيهات حالياً':'No current alerts' }}</p>{% endif %}
+{% if not custom or 'daily' in info.permissions %}<a href="{{ path('daily_review',{branch:navBranch}) }}">{{ 'Daily review'|ui }}</a>{% endif %}
+</div></details>
+{% endif %}
+<div class="workspace-tools">{{ workspaceControls }}</div>
 {% if not is_granted('IS_IMPERSONATOR') %}<form class="logout" action="{{ path('logout') }}" method="post">{{ include('csrf.html.twig') }}<button>{{ 'Sign out'|ui }}</button></form>{% endif %}
 </div>
 </div>
@@ -87,6 +112,12 @@
 </div>
 </details>
 </nav>
+{% set operator=app.user.userIdentifier|default('')|split('@')|first %}
+<div class="rail-profile">
+<span class="rail-initials" aria-hidden="true">{{ operator|slice(0,2)|upper }}</span>
+<div><strong dir="auto">{{ operator }}</strong><small>{{ (admin?'Administrator':info.role|default('Staff')|capitalize)|ui }}</small></div>
+{% if not is_granted('IS_IMPERSONATOR') %}<form action="{{ path('logout') }}" method="post">{{ include('csrf.html.twig') }}<button title="{{ 'Sign out'|ui }}" aria-label="{{ 'Sign out'|ui }}">{{ icon('signin') }}</button></form>{% endif %}
+</div>
 </aside>
 <script>
 (()=>{
