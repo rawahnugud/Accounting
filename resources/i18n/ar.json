@@ -1,4 +1,10 @@
 {
+  "Against": "مقابل",
+  "Rate basis": "أساس سعر الصرف",
+  "Enter how many units of the chosen currency one {base} buys.": "أدخل عدد وحدات العملة المختارة مقابل وحدة واحدة من {base}.",
+  "Enter the SDG value of one unit. The saved equivalent uses the SDG rate on the effective date.": "أدخل قيمة وحدة واحدة بالجنيه السوداني. يُحسب السعر المحفوظ باستخدام سعر الجنيه في تاريخ السريان.",
+  "Set an SDG rate on or before the selected date first.": "حدّد سعر الجنيه السوداني في تاريخ السريان أو قبله أولاً.",
+  "Choose a different currency for the SDG rate.": "اختر عملة أخرى مقابل الجنيه السوداني.",
   "The selected currency could not be used for dashboard totals. Showing the reporting currency instead. Check the saved rate.": "تعذر عرض إجماليات لوحة التحكم بالعملة المختارة. تم العرض بعملة التقارير. يرجى مراجعة سعر الصرف المحفوظ.",
   "Creditors Balance": "رصيد الدائنين",
   "Available with creditors": "المتاح لدى الدائنين",

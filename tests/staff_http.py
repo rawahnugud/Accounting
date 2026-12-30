@@ -1083,6 +1083,24 @@ with tempfile.TemporaryDirectory() as temp:
         assert conn.execute('SELECT native_minor FROM entries WHERE document_id=? AND account=?',(new_id,new_account)).fetchone()==(-475000,)
         submit_ticket('refund',customer=buyer,related=new_id,passenger='EGP test',void='1',reference='EGP void')
         assert conn.execute('SELECT SUM(native_minor) FROM ledger WHERE account=?',(new_account,)).fetchone()==(0,)
+        # SDG quotes use the rate in effect on the chosen date, even after a later rate is saved.
+        conn.execute("INSERT OR IGNORE INTO currencies VALUES ('EGP',2)")
+        conn.commit()
+        rate_url='/settings?setup=rate&lang=en'
+        form=dict(_token=field(call(rate_url),'_token'),action='rate',branch=1,day='2026-12-23',currency='SDG',rate='13100')
+        before=conn.execute('SELECT * FROM entries ORDER BY id').fetchall()
+        assert 'Saved.' in call(rate_url,form)
+        assert 'Saved.' in call(rate_url,dict(form,day='2099-01-01',rate='14500'))
+        quote=dict(form,currency='EGP',day='2026-12-30',rate='241')
+        assert 'Saved.' in call(rate_url,quote)
+        result=call(rate_url,dict(quote,rate_basis='SDG',rate='٢٤١'))
+        assert '1 USD = 54.356846 EGP' in result and '1 EGP = 241 SDG' in result
+        assert 'name="rate_basis"' in result and 'Against SDG' in result
+        assert 'Set an SDG rate on or before' in call(rate_url,dict(quote,day='1999-01-01',rate_basis='SDG'))
+        assert 'Choose a different currency' in call(rate_url,dict(form,rate_basis='SDG'))
+        assert conn.execute("SELECT rate FROM rates WHERE branch_id=1 AND currency='EGP' AND effective='2026-12-30'").fetchall()==[('54.356846',)]
+        assert conn.execute('SELECT * FROM entries ORDER BY id').fetchall()==before
+        print("PASS direct SDG quote, dated conversion, same-day correction and unchanged ledger")
 
         client = request.build_opener(request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         page = call("/login")
