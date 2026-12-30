@@ -85,7 +85,7 @@ final class Books
         if (!$a || !$b || max($a,$b)>1000000000000) { throw new DomainException('Rate must be positive and at most one million.'); }
         $delta=$target['places']-$source['places'];
         if ($delta>0) { $b*=10**$delta; } elseif ($delta<0) { $a*=10**(-$delta); }
-        return ($native<0?-1:1)*Amounts::ratio(abs($native),$b,$a);
+        return ($native<0?-1:1)*Amounts::ratio(abs($native),$b,$a,displayOnly:true);
     }
 
     /**
