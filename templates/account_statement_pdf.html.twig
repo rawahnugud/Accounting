@@ -25,7 +25,7 @@ body{color:#292431;line-height:1.4}
 <td style="width:52%"><img src="{{ logo }}" style="width:44mm"></td>
 <td style="text-align:{{ end }}"><div class="title" style="font-size:21pt;font-weight:bold;color:#332a2e;line-height:1.35">{{ 'Account statement'|ui }}</div><div class="issue">{{ 'Issued on'|ui }} {{ m.day(today) }}</div></td>
 </tr></table>
-<table class="caption"><tr><td><strong>{{ (internal?'Internal only':'Customer copy')|ui }}</strong></td><td style="text-align:{{ end }};color:#675e67" dir="ltr">{{ statement.reference }}</td></tr></table>
+<table class="caption"><tr>{% if internal %}<td><strong>{{ 'Internal only'|ui }}</strong></td>{% endif %}<td style="text-align:{{ end }};color:#675e67" dir="ltr">{{ statement.reference }}</td></tr></table>
 <table class="overview"><tr>
 <td class="identity" style="width:59%"><span class="label">{{ account.group|ui }} · {{ 'Account currency'|ui }} <bdi>{{ account.currency }}</bdi></span><br><strong style="font-size:15pt">{{ account.name }}</strong><br><span class="muted">{{ 'Statement period'|ui }}: {{ m.day(from) }} – {{ m.day(to) }}</span></td>
 <td class="balance-panel" style="width:41%"><span style="color:white">{{ (customer and statement.closing_minor>0?'Amount due':'Closing balance')|ui }}</span><br><strong style="font-size:17pt;color:white">{{ s.bal(statement.closing,customer) }}</strong> {{ account.currency }}</td>
