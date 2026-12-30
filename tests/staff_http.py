@@ -816,7 +816,7 @@ with tempfile.TemporaryDirectory() as temp:
         with client.open(origin+f"/d/{receipt_id}?download=document") as pdf:
             assert pdf.headers["Content-Type"]=="application/pdf" and pdf.read(5)==b"%PDF-"
         assert 'Use the dedicated document PDF' in receipt_page
-        assert 'window.print()' not in call(f"/statement?account=customer:{customer_id}").split('<div class="actions statement-actions">',1)[1].split('<article class="statement-paper">',1)[0]
+        assert 'window.print()' not in call(f"/statement?account=customer:{customer_id}").split('<section class="no-print stmt-bar"',1)[1].split('<article class="statement-paper">',1)[0]
         print("PASS dedicated PDF buttons for invoices, receipts and statements")
         # Whole-document pagination: matching entries, not just the most recent 500 lines.
         perf_ids=[]
