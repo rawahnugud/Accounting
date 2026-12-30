@@ -338,10 +338,15 @@ with tempfile.TemporaryDirectory() as temp:
         assert '<details class="form-section focus-disclosure optional-notes">' in sale_page
         assert 'class="entry-heading"' in sale_page and 'with-summary entry-form' in sale_page
         pricing = sale_page.split('<details class="entry-options">',1)[1].split('</details>',1)[0]
-        assert "Pricing details and reference" in pricing
-        assert all(f'name="{name}"' in pricing for name in ('reference','service_fee','system_price','supplier_fee','commission'))
+        assert "Airline commission" in pricing and "Reference" in pricing
+        for form in (sale_page,call("/reissue")):
+            assert not any(f'name="{name}"' in form for name in ('service_fee','system_price','supplier_fee'))
+            assert 'name="cost"' in form and 'name="amount"' in form and 'data-fee-caption' not in form
+        assert all(f'name="{name}"' in pricing for name in ('reference','commission'))
         assert ' required' not in pricing and 'name="cost"' not in pricing
-        reopened = call("/new",{**data,"mode":"edit","service_fee":"3%"})
+        legacy = call("/new",{**data,"mode":"edit","system_price":"100","service_fee":"3%","amount":""})
+        assert "This draft used automatic fees" in legacy and 'name="cost" required' in legacy and 'name="service_fee"' not in legacy
+        reopened = call("/new",{**data,"mode":"edit","commission":"3%"})
         assert '<details class="entry-options" open>' in reopened and 'value="3%"' in reopened
         for path in ('/receipt','/transfer','/payroll','/fee'):
             assert 'with-summary entry-form' in call(path)
@@ -566,7 +571,7 @@ with tempfile.TemporaryDirectory() as temp:
 
         assert 'تحصيل دفعة من عميل' in call("/dashboard")
         form_ar = call("/sale")
-        assert 'تفاصيل التسعير والمرجع' in form_ar and 'سعر البيع' in form_ar and 'name="kind" value="sale"' in form_ar
+        assert 'المرجع · عمولة شركة الطيران' in form_ar and 'سعر البيع' in form_ar and 'name="kind" value="sale"' in form_ar
         assert 'لوحة الإدارة' in call("/settings")
         assert 'القيمة' in call("/reports")
         assert 'lang="en" dir="ltr"' in call("/?lang=en")
