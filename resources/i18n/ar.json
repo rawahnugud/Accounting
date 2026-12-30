@@ -210,6 +210,8 @@
   "Issue a customer credit": "إصدار إشعار دائن للعميل",
   "Money in and out": "المقبوضات والمدفوعات",
   "Receive a customer payment": "تحصيل دفعة من عميل",
+  "Pay a supplier or creditor": "سداد دفعة لمورد أو دائن",
+  "Amount paid on creditor account": "المبلغ المسدد لحساب الدائن",
   "Pay a supplier": "سداد دفعة لمورد",
   "Transfer between accounts": "تحويل بين الحسابات",
   "Record a fee or expense": "تسجيل رسوم أو مصروف",

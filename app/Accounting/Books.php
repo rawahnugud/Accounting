@@ -193,6 +193,12 @@ final class Books
         $admin=(bool)$access['is_admin'];
         if (!$admin && $access['role']!=='cashier') { throw new DomainException('Posting permission required.'); }
         $kind=$f['kind'] ?? '';
+        // Use the existing repayment rules, including journal access and linked obligation checks.
+        if ($kind==='supplier_payment' && preg_match('/^creditor:([1-9][0-9]*)$/D',(string)($f['supplier'] ?? ''),$payee)) {
+            $kind=$f['kind']='repayment';
+            $f['creditor']=$payee[1];
+            unset($f['supplier']);
+        }
         if ($kind==='profit_share_credit') throw new DomainException('This historical profit-sharing entry is locked.');
         if (!$admin && !StaffPermissions::operation(StaffPermissions::read($this->db,$this->actor,$this->branch),$kind==='reverse'?($this->rows('SELECT kind FROM documents WHERE branch_id=? AND id=?',[$this->branch,(int)($f['related'] ?? 0)])[0]['kind'] ?? ''):$kind)) { throw new DomainException('Posting permission required.'); }
         if (!isset(self::TYPES[$kind])) { throw new DomainException('Choose an operation.'); }
@@ -224,7 +230,7 @@ final class Books
             $a=$this->one('SELECT id,currency FROM cash_accounts WHERE branch_id=? AND id=?',[$this->branch,$f[$field]]);
             return ['cash:'.$a['id'],$a['currency']];
         };
-        // Preserve existing numeric supplier IDs. Only travel entries may use a tagged creditor.
+        // Preserve existing numeric supplier IDs. Tagged payments were normalized above.
         $costKind='supplier';
         if (in_array($kind,['sale','reissue','refund'],true) && preg_match('/^creditor:([1-9][0-9]*|new)$/D',(string)($f['supplier'] ?? ''),$choice)) {
             $costKind='creditor';

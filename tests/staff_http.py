@@ -971,9 +971,9 @@ with tempfile.TemporaryDirectory() as temp:
         account=f'creditor:{lender}'
         sale_form=call('/sale?lang=en')
         assert f'value="{account}" data-currency="EGP"' in sale_form
-        assert 'Ticket creditor' not in call('/supplier-payment')
+        assert 'Ticket creditor' in call('/supplier-payment')
         def submit_ticket(kind, **values):
-            page=call('/'+kind)
+            page=call('/'+kind.replace('_','-'))
             return call('/new',dict(dict(kind=kind,mode='confirm',_token=field(page,'_token'),request_key=field(page,'request_key'),
                 currency='EGP',day='2026-12-30'),**values))
         submit_ticket('deposit',cash=wallet,amount='6000')
@@ -986,7 +986,18 @@ with tempfile.TemporaryDirectory() as temp:
         assert '5,000.00' in call(f'/statement?account={account}&from=2026-12-30&to=2026-12-30')
         assert f'value="{account}" data-currency="EGP" selected' in call(f'/edit/{doc}')
         assert 'EGP ticket' in call('/repayment')
-        submit_ticket('repayment',cash=wallet,creditor=lender,amount='5000',related=doc)
+        pay=call(f'/supplier-payment?creditor={lender}&cash={wallet}')
+        assert 'Pay a supplier or creditor' in pay and f'value="{account}" data-currency="EGP" selected' in pay
+        assert f'data-account="{account}"' in pay and 'EGP ticket' in pay
+        assert 'Repay a creditor' in call(f'/statement?account={account}&from=2026-12-30&to=2026-12-30')
+        values=dict(cash=wallet,supplier=account,amount='4000',related=doc,reference='EGP combined payment')
+        preview=submit_ticket('supplier_payment',mode='preview',**values)
+        assert 'Ticket creditor (creditor)' in preview and '4,000.00' in preview and 'Egypt safe' in preview
+        submit_ticket('supplier_payment',**values)
+        paid=conn.execute("SELECT id FROM documents WHERE kind='repayment' AND reference='EGP combined payment'").fetchone()[0]
+        assert dict(conn.execute('SELECT account,native_minor FROM entries WHERE document_id=?',(paid,)))=={account:400000,f'cash:{wallet}':-400000}
+        assert conn.execute("SELECT outstanding_minor FROM open_items WHERE id=? AND account=?",(doc,account)).fetchone()==(-100000,)
+        submit_ticket('repayment',cash=wallet,creditor=lender,amount='1000',related=doc)
         assert conn.execute("SELECT outstanding_minor FROM open_items WHERE id=? AND account=?",(doc,account)).fetchone()==(0,)
         print("PASS EGP creditor ticket, preview, statement, amendment and repayment")
         submit_ticket('sale',**{**ticket,'supplier':'creditor:new','new_supplier':'New EGP creditor','reference':'New EGP ticket','commission':'5%'})

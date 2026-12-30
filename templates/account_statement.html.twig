@@ -71,12 +71,12 @@
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/statement-toolbar.css?v=1">
 {% set party=selected|split(':') %}
 {% set tabs=info.role=='admin' and account.group=='Customer' %}
-{% set payment=info.role!='viewer' and party[0] in ['customer','supplier'] %}
+{% set payment=info.role!='viewer' and (info.permissions is null or 'payments' in info.permissions) and (party[0] in ['customer','supplier'] or (party[0]=='creditor' and (info.permissions is null or 'journal' in info.permissions))) %}
 <section class="no-print stmt-bar" aria-label="{{ 'Account statement'|ui }}">
 {% if tabs or payment %}
 <div class="stmt-nav">
 {% if tabs %}{% include 'customer_profit_tabs.html.twig' with {params:q,tab:''} %}{% endif %}
-{% if payment %}<a class="button secondary" href="{{ path('task',{branch:branch,task:party[0]=='customer'?'receipt':'supplier-payment',(party[0]):party[1],back:here}) }}">{{ icon(party[0]=='customer'?'receipt':'supplier_payment') }}{{ (party[0]=='customer'?'Record receipt':'Pay supplier')|ui }}</a>{% endif %}
+{% if payment %}<a class="button secondary" href="{{ path('task',{branch:branch,task:party[0]=='customer'?'receipt':'supplier-payment',(party[0]):party[1],back:here}) }}">{{ icon(party[0]=='customer'?'receipt':'supplier_payment') }}{{ (party[0]=='customer'?'Record receipt':(party[0]=='creditor'?'Repay a creditor':'Pay supplier'))|ui }}</a>{% endif %}
 </div>
 {% endif %}
 <div class="stmt-row">

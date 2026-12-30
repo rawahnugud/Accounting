@@ -1,5 +1,6 @@
 {# One account picker on the operation form; expects field, kind, travel, cash, parties, f. #}
 {% set ticketCost=travel and field=='supplier' %}
+{% set showCreditors=ticketCost or (field=='supplier' and kind=='supplier_payment' and (info.permissions is null or 'journal' in info.permissions)) %}
 {% set isCash=field in ['cash','destination'] %}
 {% set options=isCash?cash:(field=='asset'?fixedAssets:parties|filter(p=>p.kind==field)) %}
 {% set desk=app.request.query.get('desk','') %}
@@ -8,9 +9,9 @@
 {% endif %}
 {% set ticketSale=kind=='sale' and ticketCost and (f.service|default('') in ['','Ticket'] or f.ticket|default('')|trim!='') %}
 {% set optional=kind=='opening_party' or (ticketCost and not ticketSale) %}
-<label{% if kind=='sale' and field=='supplier' %} class="entry-supplier-account"{% endif %}>{% if ticketCost %}{{ arabic?'المورد أو الدائن':'Supplier / Creditor' }}{% else %}{{ (isCash?(field=='destination'?'To bank or safe':(kind=='transfer'?'From bank or safe':'Bank or safe')):(field=='asset'?'Fixed asset':field|capitalize))|ui }}{% endif %}{% if not (ticketCost and kind=='sale') %}{{ (optional?' (optional)')|ui }}{% endif %}
-<select name="{{ field }}" {{ optional?'':'required' }}><option value="">{{ 'Choose an account'|ui }}</option>{% if ticketCost %}<optgroup label="{{ 'Suppliers'|ui }}">{% endif %}{% for a in options %}<option value="{{ a.id }}" data-currency="{{ a.currency }}"{% if a.fee|default('') %} data-fee="{{ a.fee }}"{% endif %} {{ f[field]|default('')==a.id?'selected' }}>{{ a.name }} · {{ a.currency }}</option>{% endfor %}
-{% if ticketCost %}</optgroup>
+<label{% if kind=='sale' and field=='supplier' %} class="entry-supplier-account"{% endif %}>{% if showCreditors %}{{ arabic?'المورد أو الدائن':'Supplier / Creditor' }}{% else %}{{ (isCash?(field=='destination'?'To bank or safe':(kind=='transfer'?'From bank or safe':'Bank or safe')):(field=='asset'?'Fixed asset':field|capitalize))|ui }}{% endif %}{% if not (ticketCost and kind=='sale') %}{{ (optional?' (optional)')|ui }}{% endif %}
+<select name="{{ field }}" {{ optional?'':'required' }}><option value="">{{ 'Choose an account'|ui }}</option>{% if showCreditors %}<optgroup label="{{ 'Suppliers'|ui }}">{% endif %}{% for a in options %}<option value="{{ a.id }}" data-currency="{{ a.currency }}"{% if a.fee|default('') %} data-fee="{{ a.fee }}"{% endif %} {{ f[field]|default('')==a.id?'selected' }}>{{ a.name }} · {{ a.currency }}</option>{% endfor %}
+{% if showCreditors %}</optgroup>
 <optgroup label="{{ 'Creditors'|ui }}">
 {% for a in parties|filter(p=>p.kind=='creditor') %}
 <option value="creditor:{{ a.id }}" data-currency="{{ a.currency }}" {{ f.supplier|default('')==('creditor:'~a.id)?'selected' }}>{{ a.name }} · {{ a.currency }}</option>
@@ -18,7 +19,7 @@
 </optgroup>
 {% endif %}
 {% if kind=='sale' and field in ['customer','supplier'] %}<option value="new" {{ f[field]|default('')=='new'?'selected' }}>{{ (field=='customer'?'Add a new client':'Add a new supplier')|ui }}</option>
-{% if ticketCost %}<option value="creditor:new" {{ f.supplier|default('')=='creditor:new'?'selected' }}>{{ 'Add a creditor'|ui }}</option>{% endif %}
+{% if showCreditors %}<option value="creditor:new" {{ f.supplier|default('')=='creditor:new'?'selected' }}>{{ 'Add a creditor'|ui }}</option>{% endif %}
 {% endif %}</select>
 
 {% if options is empty and not (ticketCost and parties|filter(p=>p.kind=='creditor')|length) and not (kind=='sale' and field in ['customer','supplier']) %}<small>{% if info.role=='admin' %}<a href="{{ path('control',{setup:isCash?'cash':(field=='asset'?'fixed asset':'party'),branch:branch,kind:field}) }}#setup-{{ isCash?'cash':'party' }}">{{ 'Add'|ui }} {{ (isCash?'a bank or safe':'a '~field)|ui }}</a>{% else %}{{ 'Ask your administrator to add'|ui }} {{ (isCash?'a bank or safe':'a '~field)|ui }}.{% endif %}</small>{% endif %}</label>
