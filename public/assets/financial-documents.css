@@ -173,3 +173,27 @@
  .staff .document-print-instruction {display:block!important; padding:15mm 0;color:#332a2e}
  .staff .document-print-instruction h2 {font-size:15pt;color:#781943}
 }
+
+/* Account statements only. The browser prints the same customer fields as the PDF. */
+.staff main article.statement-paper:has(.copy-strip){border-top:3px solid #761439}
+.statement-paper :is(.copy-strip,.activity-caption){display:flex;align-items:center;justify-content:space-between;gap:.5em;flex-wrap:wrap;margin:.8em 0;break-after:avoid}
+.statement-paper .copy-strip{font-size:.85em;color:#761439}
+.statement-paper :is(.copy-strip bdi,.activity-caption small){color:#69616b}
+.staff main .statement-paper .statement-overview{background:#f8f3f5;border:0}
+.staff main .statement-paper .statement-overview .statement-hero-balance{background:#761439;color:white;border:0;print-color-adjust:exact}
+.staff main .statement-paper .statement-overview .statement-hero-balance :is(small,strong,bdi){color:inherit}
+.staff main .statement-paper .statement-figures.statement-totals{border:0}
+.staff main .statement-paper .statement-pay{background:#faf7f8;border:0}
+.staff main .statement-paper .statement-table thead th{background:#f6f3f5!important}
+.staff main .statement-paper .statement-table .opening td{background:white!important}
+.staff main .statement-paper .statement-table tr[data-line] td:nth-child(4){color:#006c55}
+.staff main .statement-paper .statement-table .closing>*{background:#f5e9ef!important;color:#761439!important}
+.customer-summary{white-space:normal;overflow-wrap:anywhere}
+@media screen{
+ .statement-table td.details:not(.open) .customer-summary+.line :is(.what,.ticket-meta),
+ .statement-table td.details.open .customer-summary{display:none}
+ .staff main .statement-table td.details.open .line .what{white-space:normal;overflow-wrap:anywhere}
+}
+@media print{
+ .statement-paper .copy-strip{margin:0 0 3mm;font-size:8pt}
+}

@@ -1,4 +1,10 @@
 {
+  "Internal only": "للاستخدام الداخلي فقط",
+  "Customer copy": "نسخة العميل",
+  "Download internal PDF": "تنزيل النسخة الداخلية PDF",
+  "Ticket payment": "دفعة تذاكر",
+  "Passenger and ticket details": "المسافر وتفاصيل التذكرة",
+  "Credits": "الدائن",
   "Review revised supplier history": "مراجعة كشف مورّد محدّث",
   "Current balance": "الرصيد الحالي",
   "Revised balance": "الرصيد بعد التصحيح",

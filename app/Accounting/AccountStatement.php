@@ -47,7 +47,14 @@ final class AccountStatement
             $details=json_decode($row['details'] ?? '{}',true) ?: [];
             // A receipt or payment linked to a sale shows that sale's PNR and ticket when it has none of its own.
             $related=json_decode($row['related_details'] ?? '{}',true) ?: [];
-            $lines[]=['day'=>$row['day'],'number'=>$row['label'] ?: $row['document'],'reference'=>$row['reference'],
+            // Only expose an itinerary, never a raw legacy description, on a customer copy.
+            $route=($details['route'] ?? '') ?: ($related['route'] ?? '');
+            if (!$route && $row['kind']==='opening_party') {
+                preg_match('/(?:الوجه[هة]|route)\s*:?\s*([A-Z]{3}(?:\s*[-–]\s*[A-Z]{3}){1,10})(?![A-Z])/u',$details['note'] ?? '',$match);
+                $route=$match[1] ?? '';
+            }
+            $lines[]=['kind'=>$row['kind'],'route'=>preg_match('/^[A-Z]{3}(?:\s*[-–]\s*[A-Z]{3}){1,10}$/Du',$route) ? preg_replace('/\s*[-–]\s*/u','–',$route) : '',
+                'day'=>$row['day'],'number'=>$row['label'] ?: $row['document'],'reference'=>$row['reference'],
                 'doc'=>$row['doc_id'] && !$row['reversed'] && !in_array($row['kind'],['reverse','allocation_fx','revaluation'],true) ? (int)$row['doc_id'] : 0,
                 'operation'=>!empty($details['void']) ? 'Ticket void' : Books::TYPES[$row['kind']] ?? ucfirst(str_replace('_',' ',$row['kind'])),
                 'pnr'=>($details['pnr'] ?? '') ?: ($related['pnr'] ?? ''), 'ticket'=>($details['ticket'] ?? '') ?: ($related['ticket'] ?? ''),
@@ -56,7 +63,8 @@ final class AccountStatement
                 'debit'=>$format($debit),'credit'=>$format($credit),'balance'=>$signed($balance)];
         }
         $months=array_map(static fn(array $m):array=>['debit'=>$format($m['debit']),'credit'=>$format($m['credit']),'balance'=>$signed($m['balance']),'count'=>$m['count']],$months);
-        return ['lines'=>$lines,'months'=>$months,'opening'=>$signed($opening),'closing'=>$signed($balance),
+        $ref='MT-'.str_replace('-','',$to).'-'.strtoupper(substr(hash('sha256',serialize([$branch,$account,$currency,$from,$to,$opening,$lines])),0,12));
+        return ['reference'=>$ref,'lines'=>$lines,'months'=>$months,'opening'=>$signed($opening),'closing'=>$signed($balance),
             'closing_minor'=>$balance,'debits'=>$format($debits),'credits'=>$format($credits)];
     }
 
