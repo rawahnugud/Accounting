@@ -1,84 +1,48 @@
-/* Loaded for screen only. Keep financial document print colours independent. */
+/* Hybrid only changes navigation. The masthead, workspace and printed pages stay light. */
 @media screen {
-html[data-theme=dark] body.staff {
- color-scheme:dark;
- --canvas:#141519;--page:var(--canvas);--paper:#1e2026;--thead:#272a32;
- --line:#363943;--line-2:#484c59;--ink:#f1f3f5;--body:#e0e3e9;--muted:#aeb6c2;
- --wine:#ef9ebe;--wine-2:#ffc1d9;--deep:#f2aecb;--night:#291522;--rose:#432537;--rose-2:#583148;--soft:#392632;
- --ok:#65c49b;--ok-bg:#18382f;--warn:#f5cc85;--warn-bg:#392e20;--info:#91c6e6;
- --glass-edge:var(--line);--glass-surface:var(--paper);--glass-shadow:none;--shadow:none;
- --form-help:var(--muted);--shadow-lg:0 14px 38px #0006;
- background:var(--canvas);color:var(--ink)
+ html[data-sidebar=hybrid] .staff .theme-toggle::before {
+   mask:none; -webkit-mask:none; box-sizing:border-box; border-radius:50%;
+   border:1.5px solid currentColor; background:linear-gradient(90deg,currentColor 50%,transparent 50%);
+ }
+ html[data-sidebar=hybrid] .staff .sidebar {
+   --menu-bg:#291522; --menu-selected:#50273a; --menu-text:#fbf5f8; --menu-muted:#dac2cf;
+ }
 }
-html[data-theme=dark] body.staff :is(.shell,.frame,.entry-form,.dashboard,.studio-dashboard){background:var(--canvas)!important}
-html[data-theme=dark] body.staff :is(.card,dialog,.tabos-masthead,.tabos-options,.nav-options,.desk-alerts>div,.workspace-command,.command-results,.account-tools-menu>div,.doc-menu>div,.row-actions>div,.stmt-panel,.work-list,.work-account,.work-directory,.work-card,.workspace-filter,.form-section,.entry-step,.studio-entry-summary,.form-summary,.statement-paper,.statement-totals,.studio-account-balance,.account-directory,.ledger-search-bar,.office-list,.finance-cards>a,.daily>a,.finance-trends,.executive-register,.executive-panel-head,.tabs,.report-tabs,.statement-tools,.stmt-bar,.scroll,table,.tiles>a,.kpi,.entry-review,.account-totals){
- background:var(--paper)!important;color:var(--ink)!important;border-color:var(--line)!important;box-shadow:none!important
+@media screen and (min-width:1061px) {
+ html[data-sidebar=hybrid] body.staff .sidebar,
+ html[data-sidebar=hybrid] body.staff .sidebar .tabos-nav {
+   background:var(--menu-bg)!important;color:var(--menu-text);border-color:#492d3e;box-shadow:none;
+ }
+ html[data-sidebar=hybrid] body.staff .sidebar :is(.studio-brand,.rail-profile,.tabos-menu[data-section=users]){
+   border-color:#503346;
+ }
+ html[data-sidebar=hybrid] body.staff .sidebar .studio-brand img{filter:brightness(0) invert(1)}
+ html[data-sidebar=hybrid] body.staff .sidebar :is(.studio-brand span,.studio-nav-label,.rail-profile small){
+   color:var(--menu-muted);opacity:1;
+ }
+ html[data-sidebar=hybrid] body.staff .sidebar .rail-initials{background:#49263b;color:#ffd4e8!important}
+ html[data-sidebar=hybrid] body.staff .sidebar .rail-profile button{color:var(--menu-text);border-color:#724961}
+ html[data-sidebar=hybrid] body.staff .sidebar .tabos-nav :is(.tabos-menu>summary,.tabos-dashboard){
+   color:var(--menu-text);background:transparent;border-color:transparent;
+ }
+ html[data-sidebar=hybrid] body.staff .sidebar .tabos-nav :is(.tabos-menu>summary,.tabos-dashboard) .icon{
+   color:var(--menu-muted)!important
+ }
+ html[data-sidebar=hybrid] body.staff .sidebar .tabos-nav :is(.tabos-menu[data-current]>summary,.tabos-menu[open]>summary,.tabos-dashboard[aria-current],.tabos-menu>summary:hover,.tabos-dashboard:hover),
+ html[data-sidebar=hybrid] body.staff .sidebar .rail-profile button:hover{
+   background:var(--menu-selected);border-color:#74495f;color:#fff;
+ }
+ html[data-sidebar=hybrid] body.staff .sidebar .tabos-nav :is(.tabos-menu[data-current]>summary,.tabos-dashboard[aria-current]){
+   border-inline-start:3px solid #e7a3c4;
+ }
+ html[data-sidebar=hybrid] body.staff .sidebar .tabos-options{color:var(--ink)}
 }
-html[data-theme=dark] body.staff :is(h1,h2,h3,h4,legend,label,dt,dd,summary,strong,b,bdi,.account-name,.tabos-topbrand span,.tabos-dashboard,.finance-cards>a>span,.daily>a,.rail-profile,.work-account,.studio-native-balances span,.nav-entry,.command-group a,.tabs a,.history-tabs a,.report-tabs a,.tabos-options a,.statement-paper p,.work-list a,.account-navigation a,.studio-movement){
- color:var(--ink)!important
-}
-html[data-theme=dark] body.staff :is(small,.muted,.context,.studio-date,.account-currency,.page-heading-text p,.required-hint,.studio-summary-empty,.studio-summary-header p,.statement-screen-context,.entry-keyboard-hint,.studio-nav-label,.studio-brand span,.command-foot,.command-head p,.studio-native-balances>span,.rail-profile small,.command-group h3,.command-group a span,.entry-fields p){color:var(--muted)!important}
-html[data-theme=dark] body.staff :is(.studio-summary-header,.command-foot,.command-head,.command-field,.entry-options,.register-filters,.entry-totals .total,.statement-overview,.balance-head,.journal-doc,.directory-row,.account-register-columns,.work-card-head,.statement-periods,kbd,.ledger-search-bar summary,.stmt-panel header){
- background:var(--thead)!important;color:var(--ink)!important;border-color:var(--line)!important
-}
-html[data-theme=dark] body.staff :is(.entry-form,.studio-entry-summary,.form-section,.office-list,.executive-register,.statement-paper,.account-directory,.workspace-command,.sidebar,.work-list,.studio-dashboard,.ledger-search-bar,.finance-trends,.work-directory) :is(div,section,header,footer,form,summary,details,h2,dl,p,li,hr,nav){border-color:var(--line)!important}
-html[data-theme=dark] body.staff .sidebar{background:#291522!important}
-html[data-theme=dark] body.staff .sidebar .tabos-nav :is(.tabos-menu[data-current]>summary,.tabos-dashboard[aria-current],.tabos-menu[open]>summary){
- background:#50273a!important;border-color:#673249!important;box-shadow:inset 3px 0 #df8cac!important
-}
-html[data-theme=dark] body.staff :is(.tabos-options,.nav-options,.stmt-panel,.desk-alerts>div,dialog){box-shadow:var(--shadow-lg)!important}
-html[data-theme=dark] body.staff dialog::backdrop{background:#050609bf}
-html[data-theme=dark] body.staff :is(button,.button,.studio-new){
- background:#921c50!important;color:white!important;border-color:#ac3569!important;box-shadow:none!important
-}
-html[data-theme=dark] body.staff :is(.secondary,.button.secondary,.command-trigger,.theme-toggle,.rail-toggle,.rail-profile button,.desk-alerts summary,.logout button,.entry-heading-meta a,.stmt-buttons summary,.account-toolbar a,.back-link,.row-actions summary,.doc-menu summary,.command-head button,.studio-native-balances,.account-tools-menu summary){
- background:var(--paper)!important;color:var(--ink)!important;border-color:var(--line)!important;box-shadow:none!important
-}
-html[data-theme=dark] body.staff :is(.finance-cards svg,.rail-initials,.register-filters [aria-current],.studio-summary-badge,.entry-heading-icon,.workspace-icon,.account-initials,.history-tabs [aria-current],.tabs [aria-current],.report-tabs [aria-current],.work-currency,.bank-name svg,.command-group [aria-selected=true]),
-html[data-theme=dark] body.staff #workspace .entry-step h2:before{
- background:var(--rose)!important;color:#f5aecb!important;border-color:var(--rose-2)!important
-}
-html[data-theme=dark] body.staff :is(.daily svg,.finance-trends svg,.executive-doc-number bdi,.review-shortcut,.executive-panel-head>a,.studio-rate-detail summary,.entry-options summary,.privacy-switch svg,.daily-work summary,.signature-balances svg,.account-register-action,.work-actions a,.stmt-panel a,.register-filters a,.entry-heading-meta a,.history-tabs [aria-current],.journal-doc a bdi){
- color:var(--wine)!important
-}
-html[data-theme=dark] body.staff :is(input:not([type=checkbox],[type=radio],[type=submit]),select,textarea,option,.joined,.command-field input){
- background-color:#17191f!important;border-color:#484c59!important;color:var(--ink)!important;box-shadow:none!important
-}
-html[data-theme=dark] body.staff :is(input,textarea)::placeholder{color:#a5adba!important;opacity:1}
-html[data-theme=dark] body.staff :is(input,button,textarea,select):disabled{opacity:.68}
-html[data-theme=dark] body.staff #workspace :is(tbody,tr,td,tfoot){background:var(--paper)!important;color:var(--body)!important;border-color:var(--line)!important}
-html[data-theme=dark] body.staff #workspace :is(th,.journal-doc>td,.closing>td,.opening>td,tfoot td){background:var(--thead)!important;color:var(--ink)!important;border-color:var(--line)!important}
-html[data-theme=dark] body.staff #workspace :is(.positive,.success,.entry-totals .total dd,.positive bdi){color:var(--ok)!important}
-html[data-theme=dark] body.staff #workspace :is(.negative,.negative bdi,.entry-totals .total dd.negative,.danger,.loss,.error){color:#ff9fa7!important}
-html[data-theme=dark] body.staff #workspace :is(.warning,.studio-rate-warning,.studio-loss-warning,[role=alert]){background:var(--warn-bg)!important;color:var(--warn)!important;border-color:#755636!important}
-html[data-theme=dark] body.staff #workspace p[role=status]{background:var(--ok-bg)!important;color:var(--ok)!important}
-html[data-theme=dark] body.staff :is(button,.button,.work-account,.finance-cards>a,.daily>a,.tabos-nav summary,.tabos-options a,.command-group a,summary,.history-tabs a):hover,
-html[data-theme=dark] body.staff #workspace tbody tr:hover>td{background:#32313e!important;color:white!important}
-html[data-theme=dark] body.staff :focus-visible{outline:2px solid #f0a3c5!important;outline-offset:2px}
-html[data-theme=dark] body.staff .sidebar .tabos-nav>.tabos-menu{background:transparent!important;border-color:transparent!important}
-html[data-theme=dark] body.staff .sidebar .tabos-nav>.tabos-menu:not([open]):not([data-current])>summary:not(:hover){background:transparent!important;border-color:transparent!important}
-html[data-theme=dark] body.staff :is(.executive-doc-type,.rail-initials){color:var(--ink)!important}
-html[data-theme=dark] body.staff .command-group svg{background:var(--rose)!important;color:var(--wine)!important}
-html[data-theme=dark] body.staff .sidebar .tabos-nav{background:#291522!important}
-html[data-theme=dark] body.staff :is(.tabos-topbrand img,.document-brand img){filter:brightness(0) invert(1)}
-html[data-theme=dark] body.staff :is(.language,.ticket-operation-switch,.account-navigation,.directory-search,.directory-header,.directory-jump,.directory-inline-link,.day-checks>div,.statement-figures>div,.report-controls summary,.board-more summary,.page-links a,.skip,.review-note,.statement-balances,.balance-row,.balance-total,.account-toolbar,.stmt-panel a,.report-tabs a,.tabs a,.tabos-sub>summary,.account-register-columns,.entry-review dl,.command-group a,.work-actions a,.day-rollforward td span,.day-rollforward td bdi){
- background:var(--paper)!important;color:var(--ink)!important;border-color:var(--line)!important;box-shadow:none!important
-}
-html[data-theme=dark] body.staff :is(.language a,.ticket-operation-switch a,.studio-account-balance span,.ticket-operation-hint,.studio-entry-summary .entry-keyboard-hint,.account-register-columns span,.entry-step label small,.work-currency,.studio-native-balances small,.statement-period,.daily-currency-table td small,.tabos-options small,.tabs a:not([aria-current]),.row-actions summary){
- color:var(--muted)!important;background:transparent!important
-}
-html[data-theme=dark] body.staff :is(.now span,.context span,.record-count,.check-icon,.language a[aria-current],.ticket-operation-switch a[aria-current],.report-tabs a[aria-current],.tabs a[aria-current],.tabos-options a:hover,.tabos-options summary:hover,.command-group a:hover,.command-group a:focus,.command-group a[aria-selected=true],.stmt-panel a:hover,.work-actions a:hover){
- background:var(--rose)!important;color:#ffc2dc!important;border-color:var(--rose-2)!important
-}
-html[data-theme=dark] body.staff #workspace .desk-alerts summary{padding:0!important}
-html[data-theme=dark] body.staff .desk-alerts summary svg{flex:none;width:18px;height:18px;color:var(--ink)!important;stroke:currentColor!important}
-html[data-theme=dark] body.staff #workspace :is(.statement-figures>div,.statement-figures>div:last-child){background:var(--thead)!important;color:var(--ink)!important}
-html[data-theme=dark] body.staff .studio-entry-summary .entry-totals .total dd.negative{color:#ff9fa7!important}
-html[data-theme=dark] body.staff .day-rollforward header bdi,
-html[data-theme=dark] body.staff .day-rollforward h2 bdi{background:var(--thead)!important;color:var(--ink)!important}
-html[data-theme=dark] body.staff :is(input[type=checkbox],input[type=radio]){accent-color:#a8205b;background-color:var(--thead)!important;border-color:var(--line-2)!important}
-@media (min-width:1061px) {
- html[data-theme=dark] body.staff .sidebar .studio-brand .studio-logo-light{display:block;filter:brightness(0) invert(1)}
- html[data-theme=dark] body.staff .sidebar .studio-brand .studio-logo-dark{display:none}
-}
+@media screen and (max-width:1060px) {
+ html[data-sidebar=hybrid] body.staff .sidebar .compact-nav{background:var(--menu-bg);border-color:var(--menu-bg)}
+ html[data-sidebar=hybrid] body.staff .sidebar .compact-nav>.nav-entry,
+ html[data-sidebar=hybrid] body.staff .sidebar .compact-nav>.nav-more>summary{color:var(--menu-text);background:transparent}
+ html[data-sidebar=hybrid] body.staff .sidebar .compact-nav>.nav-entry[aria-current],
+ html[data-sidebar=hybrid] body.staff .sidebar .compact-nav>.nav-more>summary:is([data-current],[data-mobile-current]){
+   background:var(--menu-selected);color:white;border-color:#74495f;
+ }
 }
