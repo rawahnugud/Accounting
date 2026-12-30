@@ -123,6 +123,7 @@ with tempfile.TemporaryDirectory() as temp:
             call("/banks?branch=2",status=404)
             call("/services?branch=2",status=404)
             call("/settings?directory=1",status=403)
+            call("/settings/backup",{},404)
             services = call("/services")
             taskhub = services.split('<main id="workspace"',1)[1]
             assert ('href="/sale"' in taskhub and 'href="/refund"' in taskhub) == (role != "viewer")
@@ -217,6 +218,24 @@ with tempfile.TemporaryDirectory() as temp:
         control = call("/settings")
         token = field(control,"_token")
         assert "Admin control panel" in control
+        assert 'Download backup' in control
+        backup_token=field(control,'backup_token')
+        assert 'This form expired.' in call('/settings/backup',dict(backup_token='bad',password=password))
+        assert 'Password confirmation failed' in call('/settings/backup',dict(backup_token=backup_token,password='wrong'))
+        with client.open(origin+'/settings/backup',parse.urlencode(dict(backup_token=backup_token,password=password)).encode()) as result:
+            assert 'no-store' in result.headers['Cache-Control']
+            assert result.headers.get_filename().endswith('-UTC.sqlite')
+            restored=Path(temp)/'restored.sqlite'
+            restored.write_bytes(result.read())
+            assert restored.stat().st_size==int(result.headers['Content-Length'])
+        with sqlite3.connect(restored) as copy:
+            assert copy.execute('PRAGMA integrity_check').fetchone()==('ok',)
+            for table in ('users','branches','cash_accounts','entries','documents','parties','treasury_transfers'):
+                sql='SELECT * FROM '+table+' ORDER BY rowid'
+                assert copy.execute(sql).fetchall()==conn.execute(sql).fetchall()
+        assert not list(Path(temp).glob('.accounting-backup-*'))
+        assert conn.execute("SELECT user_id FROM audit_events WHERE action='Database backup'").fetchone()==(2,)
+        print('PASS restricted backup download, database integrity, restored records and cleanup')
         # The feature must be absent even for administrators and historical delegates.
         conn.execute("INSERT INTO profit_share_access VALUES (1,2,1)")
         conn.commit()

@@ -90,6 +90,7 @@ final class Kernel extends BaseKernel
         $routes->add('overview','/overview')->controller([OfficeController::class,'overview'])->methods(['GET']);
         $routes->add('migration','/settings/import')->controller([OfficeController::class,'migration'])->methods(['GET','POST']);
         $routes->add('activity','/settings/activity')->controller([OfficeController::class,'activity'])->methods(['GET']);
+        $routes->add('accounting_backup','/settings/backup')->controller([\App\Http\Controllers\OwnerToolsController::class,'backup'])->methods(['POST']);
         $routes->add('owner_reset','/settings/owner-maintenance')->controller([\App\Http\Controllers\OwnerToolsController::class,'reset'])->methods(['GET','POST']);
         $routes->add('staff_view','/settings/staff-view')->controller([\App\Http\Controllers\OwnerToolsController::class,'impersonate'])->methods(['GET','POST']);
         $routes->add('staff_view_exit','/settings/staff-view/exit')->controller([\App\Http\Controllers\OwnerToolsController::class,'leave'])->methods(['POST']);
