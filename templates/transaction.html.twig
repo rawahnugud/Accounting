@@ -22,6 +22,7 @@
 {% if previewImpact.loss and kind=='sale' %}<p class="studio-loss-warning" role="alert">{{ icon('info') }} {{ 'This sale records a loss. Check the selling price, its currency and the exchange rate before confirming.'|ui }}</p>{% endif %}
 {% endif %}
 
+{% if preview[0].rounding|default('') %}<p><strong>{{ 'Rounding adjustment'|ui }}</strong> <bdi dir="ltr">{{ preview[0].rounding }}</bdi></p>{% endif %}
 {% set hasFx=preview|filter(e=>e.currency!=info.base)|length>0 %}
 <div class="scroll"><table><tr><th>{{ 'Account'|ui }}</th><th>{{ 'Account movement'|ui }}</th><th>{{ 'Value in'|ui }} <bdi>{{ info.base }}</bdi></th>{% if hasFx %}<th>{{ 'Rate used in this review'|ui }}</th>{% endif %}</tr>{% for e in preview %}<tr><td>{{ names[e.account]|default(e.account) }}</td><td><bdi>{{ e.native }}</bdi> {{ e.currency }}</td><td><bdi>{{ e.base }}</bdi></td>{% if hasFx %}<td>{% if e.currency!=info.base %}<bdi>1 {{ info.base }} = {{ e.rate }} {{ e.currency }}</bdi>{% endif %}</td>{% endif %}</tr>{% endfor %}</table></div>
 <form class="actions review-actions" method="post">{{ include('csrf.html.twig') }}{% for k,v in f %}{% if k not in ['_token','mode'] %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
@@ -107,6 +108,10 @@
 {% endif %}
 {% if not travel and kind not in ['reverse','transfer','balance_transfer','asset_opening','asset_depreciation'] %}<label data-rate>{{ 'Exchange rate'|ui }} ({{ 'units per 1'|ui }} <bdi>{{ info.base }}</bdi>) {{ '(optional)'|ui }}<input name="override" inputmode="decimal" value="{{ f.override|default('') }}"><small>{{ 'Enter the agreed rate when the bank or safe and the account use different currencies. Leave blank to use the saved rate.'|ui }}</small></label><label data-pair hidden>{{ 'Agreed rate'|ui }} <bdi data-pair-text></bdi> {{ '(optional)'|ui }}<input name="pair" inputmode="decimal" value="{{ f.pair|default('') }}"><small>{{ 'For two foreign currencies: what one unit of the first is worth in the second. The account is charged at exactly this rate; the saved rates are not changed.'|ui }}</small></label>{% elseif kind in ['transfer','balance_transfer'] %}<label data-rate>{{ 'Exchange rate'|ui }} ({{ 'units per 1'|ui }} <bdi>{{ info.base }}</bdi>) {{ '(optional)'|ui }}<input name="override" inputmode="decimal" value="{{ f.override|default('') }}"><small>{{ 'Only needed between accounts in different currencies.'|ui }}</small></label>{% endif %}
 {% if kind in ['fee','liability'] %}<label>{{ 'Expense category'|ui }}<select name="category"><option value="">{{ 'Other expenses'|ui }}</option>{% for c in expenseCategories %}<option value="{{ c }}" {{ f.category|default('')==c?'selected' }}>{{ c|ui }}</option>{% endfor %}</select></label>{% endif %}
+{% if kind in ['supplier_payment','repayment'] %}
+<div class="wide"><label class="check"><input type="checkbox" name="round_payment" value="1" {{ f.round_payment|default('')?'checked' }}> {{ 'Round the supplier or creditor amount to the nearest whole unit'|ui }}</label>
+<small>{{ 'The bank or safe amount stays unchanged. Review amounts to see the difference.'|ui }}</small></div>
+{% endif %}
 {% if not travel %}{{ dateField }}{{ referenceField }}{% endif %}
 {% if travel %}<label>{{ 'Passenger name'|ui }}<input name="passenger" value="{{ f.passenger|default('') }}" {{ kind=='sale'?'required' }}></label>{% if saleEntry %}{{ dateField }}{% endif %}
 {# Each detail shows only for the services listed; Other also covers services an admin adds. A field can carry a different label per service. #}
