@@ -1345,8 +1345,9 @@ final class OfficeController extends AbstractController
                 $pdf->SetTitle($this->language->label('Account statement').' · '.$account['name']);
                 $pdf->setFooter($this->pageFooter());
                 $includeAnalysis=$query->getBoolean('analysis');
-                $pdf->WriteHTML($this->renderView('account_statement_pdf.html.twig',compact('info','account','from','to','today','statement','profile','rtl','ageing','classificationParts','includeAnalysis')+['logo'=>$this->getParameter('kernel.project_dir').'/public/assets/midnight-travel.png']));
-                return new Response($pdf->Output('','S'),200,['Content-Type'=>'application/pdf','Content-Disposition'=>($query->get('preview')?'inline':'attachment').'; filename="statement-'.$from.'-'.$to.'.pdf"']);
+                $internal=$account['group']!=='Customer' || $includeAnalysis || $query->getBoolean('internal');
+                $pdf->WriteHTML($this->renderView('account_statement_pdf.html.twig',compact('info','account','from','to','today','statement','profile','rtl','ageing','classificationParts','includeAnalysis','internal')+['logo'=>$this->getParameter('kernel.project_dir').'/public/assets/midnight-travel.png']));
+                return new Response($pdf->Output('','S'),200,['Content-Type'=>'application/pdf','Content-Disposition'=>($query->get('preview')?'inline':'attachment').'; filename="statement-'.($internal?'internal-':'').$statement['reference'].'-'.$r->getLocale().'.pdf"']);
             }
             $quickScope=$balanceList ?: (isset($scopeGroups[strtolower($account['group'] ?? '')]) ? strtolower($account['group']) : '');
             return $this->render('account_statement.html.twig',['branch'=>$link,'quickKinds'=>self::quickKinds('statement',$quickScope)]+compact('info','groups','account','selected','from','to','today','statement','profile','error','balances','ageing','balanceList','scopeLabel','prec','quickScope','classificationParts')+['totals'=>$totals ?? []]);

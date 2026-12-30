@@ -11,3 +11,16 @@
 {% macro customer_balance(item) %}<bdi>{{ item.amount }}</bdi>{% if item.side=='Cr' %} {{ 'In credit'|ui }}{% endif %}{% endmacro %}
 {# On A4 keep the operation recognizable, even when a custom note is present. #}
 {% macro print_details(line) %}<div class="what">{{ line.operation|ui }}</div><div class="refs"><bdi class="code">{{ line.number }}</bdi>{% if line.reference %} · <bdi class="code">{{ line.reference }}</bdi>{% endif %}{% if line.passenger %} · {{ line.passenger }}{% endif %}{% if line.ticket %} · {{ 'Ticket'|ui }} <bdi>{{ line.ticket }}</bdi>{% endif %}{% if line.pnr %} · PNR <bdi>{{ line.pnr }}</bdi>{% endif %}</div>{% if line.note %}<div class="line-note">{{ line.note }}</div>{% endif %}{% endmacro %}
+
+{# Allow only known labels, passenger data and generated references. #}
+{% macro customer_details(line) %}
+{% set ticketSale=line.kind in ['opening_party','sale'] and line.ticket and line.passenger and line.operation!='Ticket void' %}
+{% set payment=line.kind=='balance_transfer' and line.credit matches '/[1-9]/' and line.note|trim|lower in ['tickets payment','ticket payment','دفعة تذاكر'] %}
+<strong>{{ ticketSale ? line.passenger : (payment?'Ticket payment':line.operation)|ui }}</strong>
+{% set showRef=line.reference matches '/^MT-[A-Z0-9]{6,16}$/D' %}
+{% if line.ticket or line.passenger or showRef %}<br><small class="refs">
+{% if not ticketSale and line.passenger %}<bdi>{{ line.passenger }}</bdi>{% if line.ticket or showRef %} · {% endif %}{% endif %}
+{% if line.ticket %}{{ 'Ticket'|ui }} <span dir="ltr">{{ line.ticket }}{% if line.route %} · {{ line.route }}{% endif %}</span>
+{% elseif showRef %}<span dir="ltr">{{ line.reference }}</span>{% endif %}
+</small>{% endif %}
+{% endmacro %}
