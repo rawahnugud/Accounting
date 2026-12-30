@@ -1666,12 +1666,23 @@ final class OfficeController extends AbstractController
                 if ($r['account']==='sales') { $trend[$r['m']]['sales']-=$v; }
                 $trend[$r['m']]['profit']-=$v;
             }
+            // Net posted movement in bank and safe accounts, including opening entries.
+            foreach ($this->rows("SELECT substr(day,1,7) AS m,SUM(base_minor) AS net FROM ledger
+                WHERE branch_id=? AND day BETWEEN ? AND ? AND account LIKE 'cash:%' GROUP BY 1",
+                [$branch,array_key_first($trend).'-01',date('Y-m-d')]) as $row) {
+                $trend[$row['m']]['net']=$bookView((int)$row['net']);
+            }
             $top=max(1,...array_column($trend,'sales'));
+            $scale=max(1,...array_map(static fn($t)=>max(abs($t['sales']),abs($t['net'] ?? 0)),array_values($trend)));
             $short=function(int $minor) use ($prec,$view):string {
                 $n=$minor/10**$prec[$view];
                 return abs($n)>=1e6 ? round($n/1e6,1).'M' : (abs($n)>=1e3 ? round($n/1e3,1).'K' : (string)round($n));
             };
             foreach ($trend as $m=>&$t) {
+                $net=$t['net'] ?? 0;
+                $t['netAmount']=Amounts::display($net,$prec[$view]);
+                $t['salesWidth']=round(abs($t['sales'])*100/$scale,2);
+                $t['netWidth']=round(abs($net)*100/$scale,2);
                 $t+=['month'=>date('M',strtotime("$m-01")),'height'=>round(max(0,$t['sales'])*100/$top),'inner'=>round(max(0,min($t['sales'],$t['profit']))*100/$top),
                     'label'=>$short($t['sales']),'amount'=>Amounts::display($t['sales'],$prec[$view]),'gain'=>Amounts::display($t['profit'],$prec[$view])];
             } unset($t);
