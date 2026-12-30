@@ -38,6 +38,7 @@ $cli->register('migrate')->setDescription('Apply pending Accounting schema migra
             '2026_12_23_000019_reset_revocation' => '019_reset_revocation.sql',
             '2026_12_24_000020_account_archive_permissions' => '020_account_archive_permissions.sql',
             '2026_12_30_000021_statement_payment' => '021_statement_payment.sql',
+            '2026_12_30_000022_statement_checks' => '022_statement_checks.sql',
         ];
         $db->exec('BEGIN IMMEDIATE');
         try {

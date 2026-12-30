@@ -61,5 +61,14 @@ body{color:#29292c;line-height:1.4}
 {% if customer and (profile.payment|default('') or profile.statement_payment|default('')) %}
 {% include 'statement_payment.html.twig' with {profile:profile, printPdf:true, ar:rtl} only %}
 {% endif %}
+{% if not internal and customer and verification|default(null) %}
+<table style="width:100%;page-break-inside:avoid;margin-top:4mm;border-top:.5pt solid #dedde0"><tr>
+<td style="width:32mm;vertical-align:middle"><a href="{{ verification.url }}"><img src="{{ verification.image }}" style="width:30mm;height:30mm"></a></td>
+<td style="vertical-align:middle;text-align:{{ start }};font-size:9pt">
+<a style="color:#801747;font-weight:bold;font-size:11pt" href="{{ verification.url }}">{{ rtl?'تحقق من رصيد الكشف':'Verify statement balance' }}</a><br>
+{{ rtl?'امسح الرمز أو اضغط عليه وأدخل الرصيد الختامي للتحقق منه.':'Scan or tap the code and enter the closing balance to check it.' }}<br>
+<bdi dir="ltr">{{ statement.reference }}</bdi>
+</td></tr></table>
+{% endif %}
 <div class="issued">{% if customer %}<div class="thanks">{{ 'Thank you for travelling with Midnight Travel.'|ui }}</div>{% endif %}<div class="co">{{ info.company }}</div>{% if profile.address|default('') or profile.contact|default('') %}<div>{{ [profile.address|default(''),profile.contact|default('')]|filter(v=>v)|join(' · ') }}</div>{% endif %}{% if profile.registration|default('') %}{{ 'Registration / tax number'|ui }} <bdi>{{ profile.registration }}</bdi>{% endif %}</div>
 </body></html>

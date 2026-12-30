@@ -1389,7 +1389,11 @@ final class OfficeController extends AbstractController
                 $footer=$this->pageFooter();
                 $footer['odd']['C']['content']=($internal ? $this->language->label('Internal only').' · ' : '').$statement['reference'].' · '.$footer['odd']['C']['content'];
                 $pdf->setFooter($footer);
-                $pdf->WriteHTML($this->renderView('account_statement_pdf.html.twig',compact('info','account','from','to','today','statement','profile','rtl','ageing','classificationParts','includeAnalysis','internal')+['logo'=>$this->getParameter('kernel.project_dir').'/public/assets/midnight-travel.png']));
+                $verification=null;
+                if (!$internal && !\App\Security\SensitiveAction::sandbox() && !$this->isGranted('IS_IMPERSONATOR')) {
+                    $verification=StatementVerificationController::issue($this->db,$branch,$selected,$account,$from,$to,$statement['reference']);
+                }
+                $pdf->WriteHTML($this->renderView('account_statement_pdf.html.twig',compact('info','account','from','to','today','statement','profile','rtl','ageing','classificationParts','includeAnalysis','internal','verification')+['logo'=>$this->getParameter('kernel.project_dir').'/public/assets/midnight-travel.png']));
                 $kind = match (true) {
                     $includeAnalysis => 'analysis',
                     $account['group']==='Supplier' => 'supplier',

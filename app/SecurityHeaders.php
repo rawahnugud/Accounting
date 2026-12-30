@@ -20,7 +20,7 @@ final class SecurityHeaders implements EventSubscriberInterface
         $headers = $event->getResponse()->headers;
         $headers->set('X-Frame-Options', 'SAMEORIGIN');
         $headers->set('X-Content-Type-Options', 'nosniff');
-        $headers->set('Referrer-Policy', str_starts_with($event->getRequest()->getPathInfo(),'/reset-password/') ? 'no-referrer' : 'same-origin');
+        $headers->set('Referrer-Policy', preg_match('~^/(?:verify|reset-password)/~',$event->getRequest()->getPathInfo()) ? 'no-referrer' : 'same-origin');
         // Dynamic accounting pages, statements, exports and credentials must never be cached.
         $headers->set('Cache-Control','private, no-store, max-age=0');
         $headers->set('Pragma','no-cache');

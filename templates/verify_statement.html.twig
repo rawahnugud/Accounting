@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="{{ ar?'ar':'en' }}" dir="{{ ar?'rtl':'ltr' }}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ ar?'التحقق من الكشف':'Statement verification' }} · Midnight Travel</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5f7;color:#24232b;font:16px/1.55 system-ui,Arial,sans-serif}
+main{width:min(94%,440px);margin:6vh auto;background:white;border:1px solid #e8e4e7;padding:clamp(20px,6vw,34px);border-radius:20px;text-align:center;box-shadow:0 8px 28px #30132b09}
+header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #eee;padding-bottom:20px}
+img{width:157px;max-width:72%}a{color:#811446;font-weight:600}h1{font-size:1.48rem;line-height:1.3;margin:24px 0 12px}
+p,small,dt{color:#595663}p{margin:0 0 20px}form{text-align:start}label{display:block;font-weight:600;font-size:.92rem}
+input,select,button{width:100%;background:white;margin:6px 0 16px;border:1px solid #cfc8ce;border-radius:9px;padding:13px;font:inherit;color:inherit}button{border:0;background:#811446;color:white;font-weight:bold;cursor:pointer}
+:focus-visible{outline:3px solid #bd7197;outline-offset:2px}small{display:block;margin-top:12px}.ok{background:#e5f5ee;color:#11654d;margin:25px auto 0;width:60px;border-radius:50%;font:bold 32px/60px system-ui}
+dl{display:grid;grid-template-columns:auto 1fr;gap:14px;text-align:start;font-size:.92rem}dd{margin:0;text-align:end;font-weight:600}
+strong{display:block;background:#faf2f6;color:#811446;border-radius:9px;font-size:.9rem;padding:14px 4px;overflow-wrap:anywhere}
+</style></head><body><main>
+<header><img src="/assets/midnight-travel.png" alt="Midnight Travel"><a href="?lang={{ ar?'en':'ar' }}">{{ ar?'English':'العربية' }}</a></header>
+{% if state=='verified' %}
+<div class="ok" aria-hidden="true">✓</div>
+<h1>{{ ar?'تم التحقق من الرصيد':'Balance verified' }}</h1>
+<p>{{ ar?'الرصيد مطابق. قارن الرقم المرجعي والفترة والعملة بالكشف لديك.':'The balance matches. Compare the reference, period and currency with your PDF.' }}</p>
+<dl><dt>{{ ar?'الحساب':'Account' }}</dt><dd>{{ details.initial }}</dd>
+<dt>{{ ar?'الفترة':'Period' }}</dt><dd><bdi dir="ltr">{{ details.period }}</bdi></dd>
+<dt>{{ ar?'العملة':'Currency' }}</dt><dd>{{ details.currency }}</dd></dl>
+<strong dir="ltr">{{ details.reference }}</strong>
+<small>{{ ar?'هذا التحقق يخص الرصيد الختامي فقط.':'This check covers the closing balance only.' }}</small>
+{% else %}
+{% set messages={
+form:['Verify your balance','تحقق من رصيدك','Enter the closing balance printed on your statement, without the currency.','أدخل الرصيد الختامي كما يظهر في كشف الحساب دون رمز العملة.'],
+mismatch:['Balance does not match','الرصيد غير مطابق','Check the amount and balance type. If they are correct, contact Midnight Travel.','تحقق من المبلغ ونوع الرصيد. إذا كانا صحيحين فتواصل مع ميد نايت للسفر.'],
+format:['Check the amount','راجع المبلغ','Use digits and a decimal point, for example 125.50.','استخدم الأرقام والفاصلة العشرية، مثلاً ١٢٥٫٥٠.'],
+updated:['Statement updated','تم تحديث الكشف','Please request the latest statement from Midnight Travel.','يرجى طلب أحدث كشف من ميد نايت للسفر.'],
+invalid:['Link unavailable','الرابط غير متاح','Scan the code on your latest statement or contact Midnight Travel.','امسح رمز أحدث كشف أو تواصل مع ميد نايت للسفر.'],
+expired:['Session expired','انتهت الجلسة','Scan your statement again to continue.','امسح الرمز مرة أخرى للمتابعة.'],
+locked:['Attempt limit reached','بلغت الحد المسموح للمحاولات','Try again in 15 minutes.','حاول مرة أخرى بعد ١٥ دقيقة.']
+} %}
+<h1>{{ messages[state][ar?1:0] }}</h1><p>{{ messages[state][ar?3:2] }}</p>
+{% if state in ['form','mismatch','format'] %}
+<form method="post" autocomplete="off">
+<input type="hidden" name="_token" value="{{ csrf_token('verify-balance') }}">
+<label>{{ ar?'الرصيد الختامي':'Closing balance' }}<input name="amount" dir="ltr" maxlength="64" required inputmode="decimal" placeholder="0.00"></label>
+<label>{{ ar?'نوع الرصيد':'Balance type' }}<select name="side">
+<option value="due">{{ ar?'مستحق أو صفر':'Amount due or zero' }}</option>
+<option value="credit">{{ ar?'رصيد دائن':'In credit' }}</option></select></label>
+<button>{{ ar?'تحقق من الرصيد':'Verify balance' }}</button></form>
+<small>{{ ar?'٥ محاولات كل ١٥ دقيقة. لا نعرض رصيدك أو حركاتك.':'5 checks per 15 minutes. Your balance and transactions stay private.' }}</small>
+{% endif %}{% endif %}
+</main></body></html>

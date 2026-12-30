@@ -65,7 +65,7 @@ final class Kernel extends BaseKernel
                     'enable_csrf' => true, 'csrf_parameter' => '_token', 'csrf_token_id' => 'staff'],
             ]],
             'access_control' => [
-                ['path' => '^/(login|up|forgot-password|reset-password/[0-9a-f]{64})$', 'roles' => 'PUBLIC_ACCESS'],
+                ['path' => '^/(verify/[a-f0-9]{32}|login|up|forgot-password|reset-password/[0-9a-f]{64})$', 'roles' => 'PUBLIC_ACCESS'],
                 ['path' => '^/', 'roles' => 'ROLE_STAFF'],
             ],
         ]);
@@ -78,6 +78,7 @@ final class Kernel extends BaseKernel
         $services->set(StaffProvider::class);
         $services->set(\App\Security\StaffViewGuard::class);
         $services->set(\App\Http\Controllers\OwnerToolsController::class)->public();
+        $services->set(\App\Http\Controllers\StatementVerificationController::class)->public();
         $services->set(OfficeController::class)->public();
         $services->set(Staff::class)->public();
     }
@@ -85,6 +86,8 @@ final class Kernel extends BaseKernel
     protected function configureRoutes(RoutingConfigurator $routes): void
     {
         // Short single-branch paths; ?branch=N only appears for a branch other than the user's main one.
+        $routes->add('verify_statement','/verify/{token}')->requirements(['token'=>'[a-f0-9]{32}'])
+            ->controller([\App\Http\Controllers\StatementVerificationController::class,'check'])->methods(['GET','POST']);
         $routes->add('workspace_search','/workspace/search')->controller([OfficeController::class,'workspaceSearch'])->methods(['POST']);
         $routes->add('daily_review','/daily-review')->controller([OfficeController::class,'dailyReview'])->methods(['GET']);
         $routes->add('overview','/overview')->controller([OfficeController::class,'overview'])->methods(['GET']);
