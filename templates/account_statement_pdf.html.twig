@@ -45,6 +45,8 @@ body{color:#29292c;line-height:1.4}
 <tr class="closing"><td>{{ m.day(to) }}</td><td>{{ 'Closing balance'|ui }}</td><td class="num"><bdi>{{ statement.debits }}</bdi></td><td class="num"><bdi>{{ statement.credits }}</bdi></td><td class="num balance">{{ s.bal(statement.closing,customer) }}</td></tr>
 </tbody></table>
 {% if account.group=='Supplier' %}<div class="document-note">{{ m.closing_note(account,statement) }}</div>{% endif %}
-{% if customer and profile.payment|default('') %}<div class="pay"><span class="label">{{ 'Payment details'|ui }}</span><br>{{ profile.payment|nl2br }}</div>{% endif %}
+{% if customer and (profile.payment|default('') or profile.statement_payment|default('')) %}
+{% include 'statement_payment.html.twig' with {profile:profile, printPdf:true, ar:rtl} only %}
+{% endif %}
 <div class="issued">{% if customer %}<div class="thanks">{{ 'Thank you for travelling with Midnight Travel.'|ui }}</div>{% endif %}<div class="co">{{ info.company }}</div>{% if profile.address|default('') or profile.contact|default('') %}<div>{{ [profile.address|default(''),profile.contact|default('')]|filter(v=>v)|join(' · ') }}</div>{% endif %}{% if profile.registration|default('') %}{{ 'Registration / tax number'|ui }} <bdi>{{ profile.registration }}</bdi>{% endif %}</div>
 </body></html>

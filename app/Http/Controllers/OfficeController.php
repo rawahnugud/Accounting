@@ -658,8 +658,14 @@ final class OfficeController extends AbstractController
             if (strlen($registration)>200) { throw new DomainException('Check registration.'); }
             $payment=trim(str_replace("\r",'',$f['payment'] ?? ''));
             if (strlen($payment)>600) { throw new DomainException('Check payment details.'); }
+            $extra = isset($f['statement_payment']) ? trim(str_replace("\r", '', $f['statement_payment'])) : null;
+            if (strlen($extra ?? '') > 600) { throw new DomainException('Check payment details.'); }
             $run('INSERT INTO company_profiles(company_id,address,contact,registration,payment) VALUES (?,?,?,?,?) ON CONFLICT(company_id) DO UPDATE SET address=excluded.address,contact=excluded.contact,registration=excluded.registration,payment=excluded.payment',
-                [$f['company'],$this->field($f,'address'),$this->field($f,'contact'),$registration,$payment]); break;
+                [$f['company'],$this->field($f,'address'),$this->field($f,'contact'),$registration,$payment]);
+            if ($extra !== null) {
+                $run('UPDATE company_profiles SET statement_payment=? WHERE company_id=?', [$extra,$f['company']]);
+            }
+            break;
         case 'numbering':
             $prefix=strtoupper($this->field($f,'prefix'));
             $next=filter_var($f['next'] ?? '',FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>999999999]]);
