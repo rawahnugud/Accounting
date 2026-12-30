@@ -61,7 +61,9 @@
 {% set dateField %}<label>{{ 'Transaction date'|ui }}<input type="date" name="day" value="{{ f.day|default(today) }}" required></label>{% endset %}
 {% set referenceField %}<label>{{ 'Reference'|ui }}<input name="reference" maxlength="160" placeholder="{{ 'Generated if blank'|ui }}" value="{{ f.reference|default('') }}"></label>{% endset %}
 {% set currencyPicker=kind not in ['reverse','balance_transfer','asset_opening','asset_depreciation'] and 'cash' not in accounts %}
-{% set amountField %}<label>{{ (kind=='sale'?'Selling price (quote currency)':(kind=='reissue'?'Additional selling price':(kind=='refund'?'Refund before deductions':'Amount')))|ui }}{% if 'cash' in accounts or kind=='balance_transfer' %} <bdi data-cash-currency></bdi>{% elseif kind in ['asset_opening','asset_depreciation'] %} <bdi>{{ info.base }}</bdi>{% endif %}{% if currencyPicker %}<span class="joined">{% endif %}<input name="amount" inputmode="decimal" placeholder="0.00" value="{{ f.amount|default('') }}" {{ not travel and kind!='payroll'?'required' }}>{% if currencyPicker %}<select name="currency" aria-label="{{ 'Amount currency'|ui }}">{% for code,n in prec %}<option {{ f.currency|default(info.base)==code?'selected' }}>{{ code }}</option>{% endfor %}</select></span>{% endif %}{% if saleEntry %}<small data-quote-hint>{{ 'Choose the currency of the quoted selling price, not the customer’s account currency.'|ui }}</small>{% endif %}{% if kind=='payroll' %}<small>{{ 'Leave blank to use the employee’s saved salary.'|ui }}</small>{% endif %}</label>
+{% set legacyCost=kind in ['sale','reissue'] and f.system_price|default('')|trim!='' and f.cost|default('')|trim=='' %}
+{% set legacyPrice=kind in ['sale','reissue'] and f.service_fee|default('')|trim!='' and f.amount|default('')|trim=='' and f.converted|default('')|trim=='' %}
+{% set amountField %}<label>{{ (kind=='sale'?'Selling price (quote currency)':(kind=='reissue'?'Additional selling price':(kind=='refund'?'Refund before deductions':'Amount')))|ui }}{% if 'cash' in accounts or kind=='balance_transfer' %} <bdi data-cash-currency></bdi>{% elseif kind in ['asset_opening','asset_depreciation'] %} <bdi>{{ info.base }}</bdi>{% endif %}{% if currencyPicker %}<span class="joined">{% endif %}<input name="amount" inputmode="decimal" placeholder="0.00" value="{{ f.amount|default('') }}" {{ (legacyPrice or (not travel and kind!='payroll'))?'required' }}>{% if currencyPicker %}<select name="currency" aria-label="{{ 'Amount currency'|ui }}">{% for code,n in prec %}<option {{ f.currency|default(info.base)==code?'selected' }}>{{ code }}</option>{% endfor %}</select></span>{% endif %}{% if saleEntry %}<small data-quote-hint>{{ 'Choose the currency of the quoted selling price, not the customer’s account currency.'|ui }}</small>{% endif %}{% if kind=='payroll' %}<small>{{ 'Leave blank to use the employee’s saved salary.'|ui }}</small>{% endif %}</label>
 {% endset %}
 <section id="entry-details" class="form-section entry-step" aria-labelledby="entry-details-title" tabindex="-1">
 <h2 id="entry-details-title">{{ detailTitle|ui }}</h2>
@@ -85,19 +87,17 @@
 {% if travel %}</div></div></section>
 {% set pricingSection %}<section id="entry-supplier" class="form-section entry-step" aria-labelledby="entry-supplier-title" tabindex="-1">
 <h2 id="entry-supplier-title">{{ (saleEntry?'Price and supplier':'Supplier')|ui }}</h2><div class="entry-fields"><div class="grid">
+{% if legacyCost or legacyPrice %}<p role="alert">{{ arabic?'استخدمت هذه المسودة رسوماً تلقائية. أدخل المبالغ النهائية الناقصة وراجع العملة قبل الحفظ.':'This draft used automatic fees. Enter the missing final amounts and check the currencies before saving.' }}</p>{% endif %}
 {% set field='supplier' %}{{ include('account_field.html.twig') }}
 {% if saleEntry %}{{ amountField }}{% endif %}
-<label>{{ 'Supplier cost'|ui }}<span class="joined"><input name="cost" inputmode="decimal" placeholder="0.00" value="{{ f.cost|default('') }}"><select name="cost_currency" aria-label="{{ 'Supplier cost currency'|ui }}">{% for code,n in prec %}<option {{ f.cost_currency|default(f.currency|default(info.base))==code?'selected' }}>{{ code }}</option>{% endfor %}</select></span><small>{{ 'Select the supplier when entering a cost.'|ui }}</small></label>{% if saleEntry %}<div class="studio-currency-guide" data-currency-guide hidden role="status"><span>{{ icon('info') }} {{ 'Customer statement currency'|ui }}: <strong data-customer-statement-currency></strong></span><p>{{ 'The selling price is converted to the customer’s account currency during review. The supplier cost stays separate.'|ui }}</p></div>{% endif %}</div>
-{% set extraFields=['reference','service_fee','system_price','supplier_fee','commission'] %}
+<label>{{ 'Supplier cost'|ui }}<span class="joined"><input name="cost"{{ legacyCost ? ' required' }} inputmode="decimal" placeholder="0.00" value="{{ f.cost|default('') }}"><select name="cost_currency" aria-label="{{ 'Supplier cost currency'|ui }}">{% for code,n in prec %}<option {{ f.cost_currency|default(f.currency|default(info.base))==code?'selected' }}>{{ code }}</option>{% endfor %}</select></span><small>{{ 'Select the supplier when entering a cost.'|ui }}</small></label>{% if saleEntry %}<div class="studio-currency-guide" data-currency-guide hidden role="status"><span>{{ icon('info') }} {{ 'Customer statement currency'|ui }}: <strong data-customer-statement-currency></strong></span><p>{{ 'The selling price is converted to the customer’s account currency during review. The supplier cost stays separate.'|ui }}</p></div>{% endif %}</div>
+{% set extraFields=['reference','commission'] %}
 {% set extraOpen=false %}
 {% for name in extraFields %}{% if f[name]|default('') is not same as('') %}{% set extraOpen=true %}{% endif %}{% endfor %}
 <details class="entry-options"{{ extraOpen ? ' open' }}>
-  <summary>{{ 'Pricing details and reference'|ui }} <span class="entry-fee-caption" data-fee-caption hidden>{{ 'Supplier service fee'|ui }}: <bdi></bdi></span></summary>
+  <summary>{{ 'Reference'|ui }} · {{ (kind=='refund'?'Airline commission returned':'Airline commission')|ui }}</summary>
   <div class="grid">{{ referenceField }}
-{% if kind in ['sale','reissue'] %}<label>{{ 'Our service fee'|ui }} {{ '(optional)'|ui }}<input name="service_fee" value="{{ f.service_fee|default('') }}" placeholder="{{ 'Amount or %'|ui }}"><small>{{ 'Added to the supplier cost when the selling price is blank. The customer only sees the total.'|ui }}</small></label>{% endif %}
-{% if kind in ['sale','reissue'] %}<label>{{ 'System price'|ui }} {{ '(optional)'|ui }}<input name="system_price" inputmode="decimal" value="{{ f.system_price|default('') }}"><small>{{ 'The fare from the booking system, for suppliers that add their own service fee.'|ui }}</small></label>
-<label>{{ 'Supplier service fee'|ui }}<input name="supplier_fee" value="{{ f.supplier_fee|default('') }}" placeholder="{{ 'Amount or %'|ui }}"><small>{{ 'Filled in from the supplier. The supplier cost becomes the system price plus this fee.'|ui }}</small></label>
-{% endif %}<label>{{ (kind=='refund'?'Airline commission returned':'Airline commission')|ui }} {{ '(optional)'|ui }}<input name="commission" value="{{ f.commission|default('') }}" placeholder="{{ 'Amount or %, such as 7%'|ui }}"><small>{{ (kind=='refund'?'The commission the airline takes back. Leave blank on a void to return the original commission.':'In the cost currency, or a percentage of the supplier cost. It lowers what we owe the supplier and only staff see it.')|ui }}</small></label>
+<label>{{ (kind=='refund'?'Airline commission returned':'Airline commission')|ui }} {{ '(optional)'|ui }}<input name="commission" value="{{ f.commission|default('') }}" placeholder="{{ 'Amount or %, such as 7%'|ui }}"><small>{{ (kind=='refund'?'The commission the airline takes back. Leave blank on a void to return the original commission.':'In the cost currency, or a percentage of the supplier cost. It lowers what we owe the supplier and only staff see it.')|ui }}</small></label>
 </div>
 </details>
 </div></section>{% endset %}
@@ -202,23 +202,12 @@ document.querySelectorAll('.task-form select[name=customer],.task-form select[na
     };
     el.customer.addEventListener('change',syncQuote);el.supplier.addEventListener('change',syncQuote);syncQuote();
     {% endif %}
-    // Choosing a supplier fills in its saved service fee, unless staff typed their own.
-    if (el.supplier_fee) {
-        const pick=function() { const o=el.supplier.selectedOptions[0], saved=(o && o.dataset.fee) || ''; if (!el.supplier_fee.value.trim() || el.supplier_fee.value===el.supplier_fee.dataset.auto) { el.supplier_fee.value=saved; el.supplier_fee.dataset.auto=saved; } };
-        el.supplier.addEventListener('change',pick); if (!el.supplier_fee.value) { pick(); }
-    }
     function refresh() {
         const target=form.querySelector('[data-entry-destination]');
         if(target){
             const option=el[target.dataset.entryDestination].selectedOptions[0];
             target.hidden=!option?.value;
             target.querySelector('bdi').textContent=option?.value ? option.textContent.trim() : '';
-        }
-        const feeCaption=form.querySelector('[data-fee-caption]');
-        if (feeCaption) {
-            const fee=el.supplier_fee?.value.trim() || '';
-            feeCaption.hidden=!fee;
-            feeCaption.querySelector('bdi').textContent=fee;
         }
         const guide=form.querySelector('[data-currency-guide]');
         if(guide){const customer=currencyOf('customer');guide.hidden=!customer;guide.querySelector('[data-customer-statement-currency]').textContent=customer||'';}
@@ -255,16 +244,6 @@ document.querySelectorAll('.task-form select[name=customer],.task-form select[na
     function summarise() {
         let amount=number(el.amount && el.amount.value), currency=el.currency ? el.currency.value : (currencyOf(el.from ? 'from' : 'cash') || '');
         let cost=number(el.cost && el.cost.value), costCurrency=el.cost_currency ? el.cost_currency.value : currency;
-        // An outside supplier's cost is the system price plus its fee, and a blank price is that cost plus our fee: shown as hints, worked out on save.
-        const part=(v,of)=>{ v=(v||'').trim().replace('٪','%'); const pct=v.endsWith('%'), n=number(pct ? v.slice(0,-1) : v); return n===null ? 0 : (pct ? of*n/100 : n); };
-        const system=el.system_price ? number(el.system_price.value) : null;
-        if (el.system_price) {
-            if (cost===null && system!==null) { cost=system+part(el.supplier_fee.value,system); costCurrency=el.cost_currency.value; }
-            el.cost.placeholder=system!==null ? '= '+money(system+part(el.supplier_fee.value,system),'') : '';
-            const fill=amount===null && cost!==null && el.service_fee.value.trim();
-            if (fill) { amount=cost+part(el.service_fee.value,cost); currency=costCurrency; }
-            el.amount.placeholder=fill ? '= '+money(amount,'') : '';
-        }
         // Airline commission lowers the net supplier cost, per passenger: an amount, or a percentage of each passenger's cost.
         const rawCommission=el.commission ? el.commission.value.trim().replace('٪','%') : '', pct=rawCommission.endsWith('%');
         const rate=number(pct ? rawCommission.slice(0,-1) : rawCommission), earned=c=>rate===null || c===null ? 0 : (pct ? c*rate/100 : rate);
