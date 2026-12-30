@@ -97,3 +97,51 @@ html[data-theme=light] .finance-home .sidebar :is(a[aria-current=page],.nav-entr
  .finance-home .finance-series{padding-inline:10px}
  .finance-home .finance-series section>div{font-size:12px;grid-template-columns:4em minmax(12px,1fr) auto;gap:5px}
 }
+
+/* Operational funds */
+.finance-home .finance-cards,.fund-other{grid-template-columns:repeat(3,minmax(0,1fr))}
+.finance-home #workspace .finance-cards a:last-child{background:linear-gradient(115deg,#541530,#861749);color:white;border-color:#71143f}
+.finance-cards a:last-child :is(small,.icon){color:#fae8f1}
+.finance-cards a:last-child .icon{background:#ffffff18}
+.finance-cards a:last-child>span:after{border-color:#fae8f1}
+.finance-home #workspace .finance-cards a:last-child:hover{background:#651438}
+.fund-list,.fund-other{margin-top:14px;border:1px solid var(--line);background:var(--paper);border-radius:13px;overflow:hidden;font-size:14px;font-variant-numeric:tabular-nums}
+.fund-list{scroll-margin-top:90px}
+.fund-title,.fund-other a{display:flex;align-items:center;gap:10px;padding:17px 20px}
+.fund-title h2{margin:0;font-size:18px}
+.fund-title a,.fund-other strong{margin-inline-start:auto}
+.fund-title a{font-size:13px;color:var(--wine)}
+.fund-title span,.fund-row em{display:inline-block;padding:4px 9px;border-radius:7px;background:var(--soft);color:var(--wine);font:inherit;font-size:12px;font-weight:600}
+.fund-row{display:grid;grid-template-columns:1.4fr .85fr 1fr 1fr;gap:12px;align-items:center;padding:14px 20px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.fund-row>:nth-child(n+3){justify-self:end;text-align:end}
+.fund-row small{display:none}
+.fund-row .available{background:#eaf5f1;color:#216354}
+.fund-row .owed{background:#faf0e6;color:#784823}
+.fund-other{display:grid}
+.fund-other a{border-inline-end:1px solid var(--line);font-size:13px;flex-wrap:wrap;overflow-wrap:anywhere}
+.fund-other .icon{color:var(--wine);width:18px}
+.fund-other strong{font-size:15px}
+#workspace :is(a.fund-row,.fund-other a){color:var(--ink);text-decoration:none}
+#workspace :is(a.fund-row,.fund-other a):hover{background:var(--soft)}
+.fund-head,.fund-note,.fund-list p{padding:11px 20px;font-size:13px;color:var(--muted);background:var(--canvas)}
+.amounts-hidden #workspace .fund-list,.amounts-hidden #workspace .fund-other strong{display:none!important}
+.amounts-hidden #workspace .finance-cards a:last-child strong:after{color:white}
+@media(max-width:1050px){
+ .finance-home .finance-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .finance-cards a:last-child{grid-column:1/-1}
+ .fund-other{grid-template-columns:1fr}
+ .fund-other a{padding:11px 15px}
+}
+@media(max-width:740px){
+ .fund-head{display:none}
+ a.fund-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:13px}
+ .fund-row>:nth-child(2){justify-self:end}
+ .fund-row>:nth-child(3){justify-self:start;text-align:start}
+ .fund-row small{display:block;color:var(--muted);font-size:12px;font-weight:400;margin-bottom:3px}
+ .fund-title,.fund-note{padding:12px}
+}
+@media(max-width:520px){
+ .finance-home .finance-cards{grid-template-columns:1fr}
+ .finance-home .finance-cards a{gap:5px;padding:14px}
+ .finance-home .finance-cards strong{font-size:clamp(18px,8cqi,26px)}
+}
