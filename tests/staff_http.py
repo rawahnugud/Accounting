@@ -272,7 +272,7 @@ with tempfile.TemporaryDirectory() as temp:
         ar_sales=register(call("/dashboard?recent=sales&lang=ar"))
         assert all(label in ar_sales for label in ("أحدث الحركات","جميع الحركات","المبيعات","مجمل الربح"))
         call("/dashboard?lang=en")
-        assert "executive-register" in dashboard and "studio-hero" in dashboard and "list=cash" in dashboard
+        assert "executive-register" in dashboard and "finance-cards" in dashboard and 'class="finance-trends' in dashboard and 'privacy-switch' in dashboard and "list=cash" in dashboard
         assert 'class="studio-brand"' in dashboard and "Account movement" in dashboard
         assert "Currency basis" in dashboard and "Book total in" in dashboard
         assert 'data-section="control" data-current' in call("/settings?category=Company+and+accounting+settings")
@@ -349,7 +349,7 @@ with tempfile.TemporaryDirectory() as temp:
         assert '<input name="note" required' in reverse_page and 'optional-notes' not in reverse_page
         selected_statement=call("/statement?account=cash:1&list=bank")
         assert '<details class="focus-disclosure statement-filters">' in selected_statement
-        assert "Downloads and options" in selected_statement and 'download=csv' in selected_statement
+        assert 'class="stmt-more"' in selected_statement and "More actions" in selected_statement and 'download=csv' in selected_statement
         assert 'name="period" value="all"' in call("/reports")
 
         assert 'name="branch" value="2"' in call("/statement?branch=2")
@@ -436,7 +436,7 @@ with tempfile.TemporaryDirectory() as temp:
         call("/statement?account=cash:1&profit=detail",status=404)
         customer_copy=call(statement_url)
         assert "Closing balance" in customer_copy and "586.25" in customer_copy and "/edit/" in customer_copy and "Void" not in customer_copy
-        assert 'class="statement-letterhead financial-letterhead"' in customer_copy and 'class="statement-hero-balance"' in customer_copy and "Total charges" in customer_copy and "Total payments" in customer_copy
+        assert 'class="statement-letterhead financial-letterhead"' in customer_copy and 'class="statement-figures statement-totals"' in customer_copy and "Total charges" in customer_copy and "Total payments" in customer_copy
         assert 'printed-line-details' in customer_copy and 'classification-note' in customer_copy
         assert "Supplier One" not in customer_copy.split('<article class="statement-paper">',1)[1].split('</article>',1)[0]
         assert "Closing balance" in call(statement_url+"&download=csv")
@@ -816,7 +816,7 @@ with tempfile.TemporaryDirectory() as temp:
         with client.open(origin+f"/d/{receipt_id}?download=document") as pdf:
             assert pdf.headers["Content-Type"]=="application/pdf" and pdf.read(5)==b"%PDF-"
         assert 'Use the dedicated document PDF' in receipt_page
-        assert 'window.print()' not in call(f"/statement?account=customer:{customer_id}").split('<div class="actions statement-actions">',1)[1].split('<article class="statement-paper">',1)[0]
+        assert 'window.print()' not in call(f"/statement?account=customer:{customer_id}").split('<section class="no-print stmt-bar"',1)[1].split('<article class="statement-paper">',1)[0]
         print("PASS dedicated PDF buttons for invoices, receipts and statements")
         # Whole-document pagination: matching entries, not just the most recent 500 lines.
         perf_ids=[]
@@ -868,9 +868,10 @@ with tempfile.TemporaryDirectory() as temp:
         before=conn.execute("SELECT * FROM entries ORDER BY id").fetchall()
         for currency,expected in [("USD","1,350.00"),("SDG","17,550,000.00"),("AED","4,954.50"),("SAR","5,062.50")]:
             dashboard=call(f"/dashboard?branch=99&in={currency}&lang=en")
-            hero=dashboard.split('class="studio-hero-primary executive-metric"',1)[1].split("</a>",1)[0]
-            assert f"<bdi>{expected} <small>{currency}</small>" in hero,hero
-            assert "1,300,000.00 SDG" in dashboard and "3,670.00 AED" in dashboard
+            assert dashboard.count('class="track"') >= 12 and "Net cash movement" in dashboard
+            cards=dashboard.split('class="finance-cards"',1)[1].split("</a>",1)[0]
+            assert f"<bdi>{expected} <small>{currency}</small>" in cards,cards
+            assert "<small>SDG</small> <span>1,300,000.00</span>" in dashboard and "<small>AED</small> <span>3,670.00</span>" in dashboard
             assert "1 USD = 13000 SDG" in dashboard and "USD: 1,301,250.00" in dashboard
         assert conn.execute("SELECT * FROM entries ORDER BY id").fetchall()==before
         call("/dashboard?branch=1&in=USD")
