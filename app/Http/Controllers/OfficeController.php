@@ -1346,7 +1346,7 @@ final class OfficeController extends AbstractController
                 $includeAnalysis=$query->getBoolean('analysis');
                 $internal=$account['group']!=='Customer' || $includeAnalysis || $query->getBoolean('internal');
                 $footer=$this->pageFooter();
-                $footer['odd']['C']['content']=$this->language->label($internal?'Internal only':'Customer copy').' · '.$statement['reference'].' · '.$footer['odd']['C']['content'];
+                $footer['odd']['C']['content']=($internal ? $this->language->label('Internal only').' · ' : '').$statement['reference'].' · '.$footer['odd']['C']['content'];
                 $pdf->setFooter($footer);
                 $pdf->WriteHTML($this->renderView('account_statement_pdf.html.twig',compact('info','account','from','to','today','statement','profile','rtl','ageing','classificationParts','includeAnalysis','internal')+['logo'=>$this->getParameter('kernel.project_dir').'/public/assets/midnight-travel.png']));
                 return new Response($pdf->Output('','S'),200,['Content-Type'=>'application/pdf','Content-Disposition'=>($query->get('preview')?'inline':'attachment').'; filename="statement-'.($internal?'internal-':'').$statement['reference'].'-'.$r->getLocale().'.pdf"']);

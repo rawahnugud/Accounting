@@ -89,7 +89,7 @@
 <div class="document-brand"><img src="{{ app.request.basePath }}/assets/midnight-travel.png" alt="Midnight Travel"></div>
 <div class="financial-title"><h2>{{ 'Account statement'|ui }}</h2><small>{{ 'Issued on'|ui }} {{ m.day(today) }}</small></div>
 </div>
-<div class="copy-strip"><strong class="{{ customer?'no-print':'' }}">{{ 'Internal only'|ui }}</strong>{% if customer %}<strong class="print-only">{{ 'Customer copy'|ui }}</strong>{% endif %}<bdi>{{ statement.reference }}</bdi></div>
+<div class="copy-strip"><strong class="{{ customer?'no-print':'' }}">{{ 'Internal only'|ui }}</strong><bdi>{{ statement.reference }}</bdi></div>
 <div class="statement-overview"><div class="account-identity"><small>{{ account.group|ui }} · {{ 'Account currency'|ui }} <bdi>{{ account.currency }}</bdi></small><strong>{{ account.name }}</strong><div class="statement-period">{{ 'Statement period'|ui }}: <time datetime="{{ from }}">{{ m.day(from) }}</time> – <time datetime="{{ to }}">{{ m.day(to) }}</time></div></div>
 <div class="statement-hero-balance"><small>{{ (customer and statement.closing_minor>0?'Amount due':'Closing balance')|ui }}</small><strong>{{ _self.bal(statement.closing,customer) }} <bdi>{{ account.currency }}</bdi></strong></div></div>
 <div class="statement-figures statement-totals"><div><small>{{ 'Opening balance'|ui }}</small><strong>{{ _self.bal(statement.opening,customer) }} <bdi>{{ account.currency }}</bdi></strong></div>
