@@ -564,6 +564,26 @@ final class Books
                 $applyPair($accounts[1-$cashSide][1],$accounts[$cashSide][1]);
             }
             $pair($accounts[0],$accounts[1],$amount,$source);
+            if (in_array($kind,['supplier_payment','repayment'],true) && !empty($f['round_payment'])) {
+                // Only the payee rounds. Keep the actual tender and the agreed rate intact.
+                $currency=$lines[0]['currency'];
+                $target=$this->rate($currency,$day);
+                $places=$target['places'];
+                $unit=10**$places;
+                $before=$lines[0]['native'];
+                $rounded=Amounts::ratio($before,1,$unit)*$unit;
+                if (!$rounded) { throw new DomainException('Rounding would reduce the payment to zero. Turn off rounding.'); }
+                $delta=$rounded-$before;
+                $adjustment=Amounts::display($before,$places).' '.$currency.' → '.Amounts::display($rounded,$places).' '.$currency
+                    .' ('.($delta>0?'+':'').Amounts::display($delta,$places).' '.$currency.')';
+                $meta['round_payment']=$lines[0]['rounding']=$adjustment;
+                if ($delta) {
+                    $lines[0]['native']=$rounded;
+                    $change=$this->convert($rounded,$target,true)-$lines[0]['base'];
+                    $lines[0]['base']+=$change;
+                    if ($change) { $line(['fx',$base],-$change,-$change,'1'); }
+                }
+            }
             $meta['source']=$source;
             $meta['source_rate']=$this->rate($source,$day)['rate'];
             if (in_array($kind,['opening','opening_party'],true) && $side!=='') { $meta['side']=$side; }
@@ -688,7 +708,7 @@ final class Books
             ->execute([$this->branch,$this->actor,$kind,$day,$due,$ref,json_encode($meta,JSON_THROW_ON_ERROR),$related?:null,$kind==='reverse'?$related:null,$key,$fingerprint]);
         $id=(int)$this->db->lastInsertId();
         $insert=$this->db->prepare('INSERT INTO entries(document_id,account,currency,native_minor,base_minor,rate) VALUES (?,?,?,?,?,?)');
-        foreach ($lines as $e) { $insert->execute([$id,...array_values($e)]); }
+        foreach ($lines as $e) { $insert->execute([$id,$e['account'],$e['currency'],$e['native'],$e['base'],$e['rate']]); }
         $auditDetail="D-$id $kind";
         if ($kind==='reverse') { $auditDetail.=" · D-$related · ".$meta['note']; }
         $this->db->prepare("INSERT INTO audit_events(user_id,action,detail) VALUES (?,'post',?)")->execute([$this->actor,$auditDetail]);

@@ -999,7 +999,29 @@ with tempfile.TemporaryDirectory() as temp:
         assert conn.execute("SELECT outstanding_minor FROM open_items WHERE id=? AND account=?",(doc,account)).fetchone()==(-100000,)
         submit_ticket('repayment',cash=wallet,creditor=lender,amount='1000',related=doc)
         assert conn.execute("SELECT outstanding_minor FROM open_items WHERE id=? AND account=?",(doc,account)).fetchone()==(0,)
+        assert 'name="round_payment" value="1" checked' not in pay and 'name="round_payment"' in pay
+        bank=conn.execute("INSERT INTO cash_accounts(company_id,branch_id,name,kind,currency) VALUES(1,1,'Test SDG bank','bank','SDG')").lastrowid
+        vendor=conn.execute("INSERT INTO parties(branch_id,kind,name,currency) VALUES(1,'supplier','Test EGP vendor','EGP')").lastrowid
+        conn.commit()
+        payment=dict(cash=bank,supplier=account,amount='15000000',currency='SDG',pair='239',reference='Rounded payment')
+        assert '62,761.51' in submit_ticket('supplier_payment',mode='preview',**payment)
+        payment['round_payment']='1'
+        review=submit_ticket('supplier_payment',mode='preview',**payment)
+        assert '62,761.51 EGP → 62,762.00 EGP (+0.49 EGP)' in review
+        submit_ticket('supplier_payment',**payment)
+        pid,details=conn.execute("SELECT id,details FROM documents WHERE reference='Rounded payment'").fetchone()
+        assert json.loads(details)['pair']=='239' and '+0.49 EGP' in json.loads(details)['round_payment']
+        movement=dict(conn.execute('SELECT account,native_minor FROM entries WHERE document_id=?',(pid,)))
+        assert movement[account]==6276200 and movement[f'cash:{bank}']==-1500000000
+        assert conn.execute('SELECT SUM(base_minor) FROM entries WHERE document_id=?',(pid,)).fetchone()==(0,)
+        assert 'name="round_payment" value="1" checked' in call(f'/edit/{pid}')
+        def supplier_review(amount):
+            return submit_ticket('supplier_payment',mode='preview',cash=wallet,supplier=vendor,amount=amount,round_payment='1')
+        assert '10.49 EGP → 10.00 EGP (-0.49 EGP)' in supplier_review('10.49')
+        assert '10.50 EGP → 11.00 EGP (+0.50 EGP)' in supplier_review('10.50')
+        assert 'Rounding would reduce' in supplier_review('0.49')
         print("PASS EGP creditor ticket, preview, statement, amendment and repayment")
+        print("PASS optional supplier and creditor rounding with unchanged bank amount and pair rate")
         submit_ticket('sale',**{**ticket,'supplier':'creditor:new','new_supplier':'New EGP creditor','reference':'New EGP ticket','commission':'5%'})
         new_id=conn.execute("SELECT id FROM documents WHERE reference='New EGP ticket'").fetchone()[0]
         new_account='creditor:'+str(conn.execute("SELECT id FROM parties WHERE name='New EGP creditor' AND kind='creditor' AND currency='EGP'").fetchone()[0])
