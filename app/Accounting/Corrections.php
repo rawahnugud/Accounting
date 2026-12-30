@@ -34,6 +34,8 @@ final class Corrections
         $meta=json_decode($doc['details'],true,512,JSON_THROW_ON_ERROR);
         $f=['kind'=>$doc['kind'],'day'=>$doc['day'],'due'=>$doc['due'],'reference'=>$doc['reference'],
             'related'=>$doc['related_id'],'amend'=>$id,'currency'=>$meta['source'] ?? '']+$meta;
+        // Earlier payments stored only the adjustment text and always rounded to nearest.
+        if (isset($meta['round_payment'])) { $f['round_payment']=$meta['round_direction'] ?? 'nearest'; }
         if (!empty($meta['override_by'])) { $f['override']=$meta['override'] ?? $meta['source_rate'] ?? ''; }
         if ($doc['kind']==='payroll') { $f['amount']=$meta['salary'] ?? ''; }
         foreach ($this->books->rows('SELECT account,native_minor FROM entries WHERE document_id=? ORDER BY id',[$id]) as $line) {

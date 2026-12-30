@@ -109,8 +109,15 @@
 {% if not travel and kind not in ['reverse','transfer','balance_transfer','asset_opening','asset_depreciation'] %}<label data-rate>{{ 'Exchange rate'|ui }} ({{ 'units per 1'|ui }} <bdi>{{ info.base }}</bdi>) {{ '(optional)'|ui }}<input name="override" inputmode="decimal" value="{{ f.override|default('') }}"><small>{{ 'Enter the agreed rate when the bank or safe and the account use different currencies. Leave blank to use the saved rate.'|ui }}</small></label><label data-pair hidden>{{ 'Agreed rate'|ui }} <bdi data-pair-text></bdi> {{ '(optional)'|ui }}<input name="pair" inputmode="decimal" value="{{ f.pair|default('') }}"><small>{{ 'For two foreign currencies: what one unit of the first is worth in the second. The account is charged at exactly this rate; the saved rates are not changed.'|ui }}</small></label>{% elseif kind in ['transfer','balance_transfer'] %}<label data-rate>{{ 'Exchange rate'|ui }} ({{ 'units per 1'|ui }} <bdi>{{ info.base }}</bdi>) {{ '(optional)'|ui }}<input name="override" inputmode="decimal" value="{{ f.override|default('') }}"><small>{{ 'Only needed between accounts in different currencies.'|ui }}</small></label>{% endif %}
 {% if kind in ['fee','liability'] %}<label>{{ 'Expense category'|ui }}<select name="category"><option value="">{{ 'Other expenses'|ui }}</option>{% for c in expenseCategories %}<option value="{{ c }}" {{ f.category|default('')==c?'selected' }}>{{ c|ui }}</option>{% endfor %}</select></label>{% endif %}
 {% if kind in ['supplier_payment','repayment'] %}
-<div class="wide"><label class="check"><input type="checkbox" name="round_payment" value="1" {{ f.round_payment|default('')?'checked' }}> {{ 'Round the supplier or creditor amount to the nearest whole unit'|ui }}</label>
-<small>{{ 'The bank or safe amount stays unchanged. Review amounts to see the difference.'|ui }}</small></div>
+{% set rounding=f.round_payment|default('') %}
+<label>{{ 'Supplier or creditor rounding'|ui }}
+<select name="round_payment">
+<option value="">{{ 'No rounding'|ui }}</option>
+<option value="down"{{ rounding=='down'?' selected' }}>{{ 'Round down'|ui }}</option>
+<option value="up"{{ rounding=='up'?' selected' }}>{{ 'Round up'|ui }}</option>
+<option value="nearest"{{ rounding in ['nearest','1']?' selected' }}>{{ 'Nearest whole unit'|ui }}</option>
+</select>
+<small>{{ 'The bank or safe amount stays unchanged. Review amounts to see the difference.'|ui }}</small></label>
 {% endif %}
 {% if not travel %}{{ dateField }}{{ referenceField }}{% endif %}
 {% if travel %}<label>{{ 'Passenger name'|ui }}<input name="passenger" value="{{ f.passenger|default('') }}" {{ kind=='sale'?'required' }}></label>{% if saleEntry %}{{ dateField }}{% endif %}

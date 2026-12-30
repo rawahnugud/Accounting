@@ -999,7 +999,7 @@ with tempfile.TemporaryDirectory() as temp:
         assert conn.execute("SELECT outstanding_minor FROM open_items WHERE id=? AND account=?",(doc,account)).fetchone()==(-100000,)
         submit_ticket('repayment',cash=wallet,creditor=lender,amount='1000',related=doc)
         assert conn.execute("SELECT outstanding_minor FROM open_items WHERE id=? AND account=?",(doc,account)).fetchone()==(0,)
-        assert 'name="round_payment" value="1" checked' not in pay and 'name="round_payment"' in pay
+        assert '<select name="round_payment">' in pay and '<option value="">No rounding</option>' in pay
         bank=conn.execute("INSERT INTO cash_accounts(company_id,branch_id,name,kind,currency) VALUES(1,1,'Test SDG bank','bank','SDG')").lastrowid
         vendor=conn.execute("INSERT INTO parties(branch_id,kind,name,currency) VALUES(1,'supplier','Test EGP vendor','EGP')").lastrowid
         conn.commit()
@@ -1014,12 +1014,26 @@ with tempfile.TemporaryDirectory() as temp:
         movement=dict(conn.execute('SELECT account,native_minor FROM entries WHERE document_id=?',(pid,)))
         assert movement[account]==6276200 and movement[f'cash:{bank}']==-1500000000
         assert conn.execute('SELECT SUM(base_minor) FROM entries WHERE document_id=?',(pid,)).fetchone()==(0,)
-        assert 'name="round_payment" value="1" checked' in call(f'/edit/{pid}')
-        def supplier_review(amount):
-            return submit_ticket('supplier_payment',mode='preview',cash=wallet,supplier=vendor,amount=amount,round_payment='1')
+        assert 'value="nearest" selected' in call(f'/edit/{pid}')
+        payment.update(pair='241',round_payment='down',reference='Rounded down')
+        review=submit_ticket('supplier_payment',mode='preview',**payment)
+        assert '62,240.66 EGP → 62,240.00 EGP (-0.66 EGP)' in review
+        assert 'name="round_payment" value="down"' in review
+        submit_ticket('supplier_payment',**payment)
+        pid,details=conn.execute("SELECT id,details FROM documents WHERE reference='Rounded down'").fetchone()
+        assert json.loads(details)['pair']=='241' and json.loads(details)['round_direction']=='down'
+        movement=dict(conn.execute('SELECT account,native_minor FROM entries WHERE document_id=?',(pid,)))
+        assert movement[account]==6224000 and movement[f'cash:{bank}']==-1500000000
+        assert conn.execute('SELECT SUM(base_minor) FROM entries WHERE document_id=?',(pid,)).fetchone()==(0,)
+        assert 'value="down" selected' in call(f'/edit/{pid}')
+        def supplier_review(amount,mode='nearest'):
+            return submit_ticket('supplier_payment',mode='preview',cash=wallet,supplier=vendor,amount=amount,round_payment=mode)
         assert '10.49 EGP → 10.00 EGP (-0.49 EGP)' in supplier_review('10.49')
         assert '10.50 EGP → 11.00 EGP (+0.50 EGP)' in supplier_review('10.50')
         assert 'Rounding would reduce' in supplier_review('0.49')
+        assert '10.01 EGP → 11.00 EGP (+0.99 EGP)' in supplier_review('10.01','up')
+        assert '10.00 EGP → 10.00 EGP (0.00 EGP)' in supplier_review('10','up')
+        assert 'Choose a valid rounding method.' in supplier_review('10.25','invalid')
         print("PASS EGP creditor ticket, preview, statement, amendment and repayment")
         print("PASS optional supplier and creditor rounding with unchanged bank amount and pair rate")
         submit_ticket('sale',**{**ticket,'supplier':'creditor:new','new_supplier':'New EGP creditor','reference':'New EGP ticket','commission':'5%'})
