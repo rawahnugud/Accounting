@@ -87,6 +87,7 @@ final class OfficeController extends AbstractController
             'refund'=>['customer','Credit note','Credit to customer account'],
             'profit_share_credit'=>['customer','Profit share credit','Credit to customer account'],
             'reissue'=>['customer','Additional service invoice','Additional charge to customer'],
+            'repayment'=>['creditor','Payment voucher','Amount paid on creditor account'],
             'supplier_payment'=>['supplier','Payment voucher','Amount paid on supplier account'],
             'supplier_refund'=>['supplier','Supplier refund receipt','Amount credited on supplier account'],
         ];
@@ -948,6 +949,9 @@ final class OfficeController extends AbstractController
         if ($section==='post' && $r->isMethod('GET') && !$f) {
             foreach (['customer','supplier','asset'] as $k) { if ($r->query->getInt($k)) { $f[$k]=(string)$r->query->getInt($k); } }
             $task=$r->query->get('task');
+            if ($task==='supplier_payment' && $canKind('repayment') && $r->query->getInt('creditor')) {
+                $f['supplier']='creditor:'.$r->query->getInt('creditor');
+            }
             $cashFields=$task==='transfer' ? ['cash','destination'] : (in_array($task,['receipt','supplier_payment','deposit','withdrawal','fee','asset_purchase'],true) ? ['cash'] : []);
             if (!in_array($task,Books::ADMIN_TYPES,true) || $info['role']==='admin') {
                 foreach ($cashFields as $field) {
@@ -1636,7 +1640,9 @@ final class OfficeController extends AbstractController
                 'receipt','customer_refund'=>'customer:', 'supplier_payment','supplier_refund'=>'supplier:',
                 'salary_payment'=>'employee:', 'repayment'=>'creditor:', default=>null,
             };
-            if ($openKind!==null) {
+            if (($f['kind'] ?? $r->query->get('task',''))==='supplier_payment' && $canKind('repayment')) {
+                $aging=$this->rows("SELECT * FROM open_items WHERE branch_id=? AND (account LIKE 'supplier:%' OR account LIKE 'creditor:%') AND outstanding_minor<>0 ORDER BY due,id",[$branch]);
+            } elseif ($openKind!==null) {
                 $aging=$this->rows('SELECT * FROM open_items WHERE branch_id=? AND account LIKE ? AND outstanding_minor<>0 ORDER BY due,id',[$branch,$openKind.'%']);
             }
         }

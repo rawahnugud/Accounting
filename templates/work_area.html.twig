@@ -68,7 +68,7 @@
 {% for task,label in {'sale':'Ticket and service operations','refund':'Issue a customer credit','customer-refund':'Pay a customer refund'} %}
 {% if not restricted or (task in ['sale','refund'] and 'sales' in info.permissions) or (task=='customer-refund' and 'payments' in info.permissions) %}{{ links.task(branch,task,label) }}{% endif %}
 {% endfor %}
-{% if restricted and 'payments' in info.permissions %}{{ links.task(branch,'receipt','Receive a customer payment') }}{{ links.task(branch,'supplier-payment','Pay a supplier') }}{{ links.task(branch,'supplier-refund','Receive a supplier refund') }}{% endif %}
+{% if restricted and 'payments' in info.permissions %}{{ links.task(branch,'receipt','Receive a customer payment') }}{{ links.task(branch,'supplier-payment','Pay a supplier or creditor') }}{{ links.task(branch,'supplier-refund','Receive a supplier refund') }}{% endif %}
 {% endif %}
 {% if not restricted or 'accounts' in info.permissions %}<a href="{{ path('office',{branch:branch,section:'statement',list:'customer'}) }}">{{ 'Account statement'|ui }}</a>{% endif %}
 {% if not restricted or 'journal' in info.permissions %}<a href="{{ path('office',{branch:branch,section:'ledger'}) }}">{{ 'Daily journal'|ui }}</a>{% endif %}
@@ -138,7 +138,7 @@
 <details{{ active=='withdrawal'?' open' }}><summary>{{ operations.withdrawal|ui }}</summary>
 <div class="work-actions">
 {{ links.task(branch,'transfer','Transfer out to another bank or safe',{cash:a.id}|merge(cashParams)) }}
-{% if not restricted or 'payments' in info.permissions %}{{ links.task(branch,'supplier-payment','Pay a supplier',{cash:a.id}|merge(cashParams)) }}{% endif %}
+{% if not restricted or 'payments' in info.permissions %}{{ links.task(branch,'supplier-payment','Pay a supplier or creditor',{cash:a.id}|merge(cashParams)) }}{% endif %}
 {{ links.task(branch,'fee','Record a fee or expense',{cash:a.id}|merge(cashParams)) }}
 {% if info.role=='admin' %}{{ links.task(branch,'withdrawal','Record an owner withdrawal',{cash:a.id}|merge(cashParams)) }}{% endif %}
 </div></details>

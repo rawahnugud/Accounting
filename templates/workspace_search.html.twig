@@ -16,7 +16,7 @@
                 <a data-command data-alias="{{ label|lower }}" href="{{ path('work_area',{branch:navBranch,section:area}) }}"><span>{{ icon({'accounts':'list','banks':'loan','cash-safe':'payroll','services':'sale','staff-salaries':'user'}[area]) }}</span><b>{{ label|ui }}</b></a>
             {% endfor %}
             {% if (info.role ?? 'admin')!='viewer' %}
-                {% for task,label in {'sale':'Record a sale','receipt':'Receive a customer payment','supplier-payment':'Pay a supplier','balance-transfer':'Journal transfer'} %}
+                {% for task,label in {'sale':'Record a sale','receipt':'Receive a customer payment','supplier-payment':'Pay a supplier or creditor','balance-transfer':'Journal transfer'} %}
                     <a data-command data-alias="{{ label|lower }}" href="{{ path('task',{branch:navBranch,task:task}) }}"><span>{{ icon(task|replace({'-':'_'})) }}</span><b>{{ label|ui }}</b></a>
                 {% endfor %}
                 <a data-command data-alias="add cash" href="{{ path('work_area',{branch:navBranch,section:'cash-safe',action:'deposit'}) }}#add-cash"><span>{{ icon('transfer') }}</span><b>{{ 'Add cash'|ui }}</b></a>
