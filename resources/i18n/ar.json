@@ -1,4 +1,5 @@
 {
+  "The selected currency could not be used for dashboard totals. Showing the reporting currency instead. Check the saved rate.": "تعذر عرض إجماليات لوحة التحكم بالعملة المختارة. تم العرض بعملة التقارير. يرجى مراجعة سعر الصرف المحفوظ.",
   "Creditors Balance": "رصيد الدائنين",
   "Available with creditors": "المتاح لدى الدائنين",
   "Total operational funds": "إجمالي الأموال التشغيلية",

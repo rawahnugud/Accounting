@@ -923,6 +923,27 @@ with tempfile.TemporaryDirectory() as temp:
         listing=call('/statement?branch=99&list=creditor')
         assert 'Available AED' in listing and 'Owed USD' in listing
         print("PASS creditor funds exclude suppliers and amounts owed in USD and AED")
+        # A legacy 1:1 opening balance remains native on the card but its booked trend
+        # exceeds the transaction limit in SDG. Switching currencies must stay read-only.
+        key=str(uuid.uuid4())
+        doc=conn.execute("""INSERT INTO documents(branch_id,user_id,kind,day,due,reference,details,request_key,fingerprint)
+            VALUES(99,1,'opening',date('now'),date('now'),'SDG-VIEW','{}',?,?)""",(key,key)).lastrowid
+        n=166442227697
+        conn.executemany("INSERT INTO entries(document_id,account,currency,native_minor,base_minor,rate) VALUES(?,?,?,?,?,?)",
+            [(doc,'cash:9902','SDG',n,n,'1'),(doc,'equity','USD',-n,-n,'1')])
+        conn.commit()
+        before=conn.execute("SELECT * FROM entries ORDER BY id").fetchall()
+        for suffix in ('&in=SDG','','&recent=sales'):
+            page=call('/dashboard?branch=99'+suffix)
+            assert '1,681,972,276.97 <small>SDG' in page and '1,683,597,276.97 <small>SDG' in page
+            assert '21,637,489,600,610.00' in page
+        conn.execute("INSERT INTO rates VALUES(99,'SDG',date('now'),'999999')")
+        conn.commit()
+        fallback=call('/dashboard?branch=99&in=SDG')
+        assert 'Showing the reporting currency instead' in fallback and '2,915.72 <small>USD' in fallback
+        assert '2,915.72 <small>USD' in call('/dashboard?branch=99')
+        assert conn.execute("SELECT * FROM entries ORDER BY id").fetchall()==before
+        print("PASS large SDG dashboard totals, session recovery and unchanged ledger")
         call("/dashboard?branch=1&in=USD")
         print("PASS dashboard currency switching preserves native and booked amounts, using saved rates and excluding future entries")
         # Used legacy account can be corrected from the directory without recalculating its values.

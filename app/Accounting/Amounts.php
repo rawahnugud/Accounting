@@ -43,15 +43,18 @@ final class Amounts
     }
 
     // Positive integer a*b/d, rounded half up. Reduce each doubled remainder before it can overflow.
-    public static function ratio(int $a, int $b, int $d): int
+    public static function ratio(int $a, int $b, int $d, bool $displayOnly=false): int
     {
         if ($d <= 0) { throw new DomainException('Exchange rate must be positive.'); }
+        // A display total in a high-denomination currency can exceed the per-entry limit.
+        // Leave headroom for summing converted categories and for integer doubling below.
+        $limit=$displayOnly ? 99999999999999999 : 999999999999999;
         $whole = 0;
         $rest = 0;
         foreach (str_split(decbin($b)) as $bit) {
             $rest = 2*$rest + ($bit === '1' ? $a % $d : 0);
             $whole = 2*$whole + ($bit === '1' ? intdiv($a,$d) : 0) + intdiv($rest,$d);
-            if ($whole > 999999999999999) { throw new DomainException('Converted amount is too large.'); }
+            if ($whole > $limit) { throw new DomainException('Converted amount is too large.'); }
             $rest %= $d;
         }
         return $whole + (int)(2*$rest >= $d);

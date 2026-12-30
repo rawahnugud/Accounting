@@ -1535,7 +1535,17 @@ final class OfficeController extends AbstractController
         $metrics=array_fill_keys(['Cash','Receivables','Supplier payables','Other obligations','Sales','Supplier costs','Gross profit','Net profit','Cash after obligations'],0);
         $board=$section==='dashboard';
         $missingRates=[]; $balanceGroups=[]; $creditorFunds=[];
-        $bookView=static fn(int $base):int=>$view===$info['base'] ? $base : $books->fromBase($base,$view,$asOf);
+        // Dashboard trends use booked values, with the same display-only conversion as balances.
+        $conversionFailed=false;
+        $bookView=static function(int $base) use ($books,$view,$info,$asOf,&$conversionFailed):int {
+            if ($view===$info['base']) { return $base; }
+            try { return $books->currentEquivalent($base,$info['base'],$view,$asOf); }
+            catch (DomainException) {
+                // Discard this entire view before rendering, including any partial totals.
+                $conversionFailed=true;
+                return 0;
+            }
+        };
         $balanceView=static function(string $currency,int $native) use ($books,$view,$asOf,&$missingRates):?int {
             try { return $books->currentEquivalent($native,$currency,$view,$asOf); }
             catch (DomainException) { $missingRates[$currency]=true; return null; }
@@ -1755,6 +1765,10 @@ final class OfficeController extends AbstractController
         foreach ($saleIds ? $this->rows("SELECT document_id,account,currency,SUM(native_minor) AS native,SUM(base_minor) AS base FROM entries
             WHERE document_id IN (".implode(',',$saleIds).") AND account IN ('sales','service_cost','commission') GROUP BY 1,2,3") : [] as $e) {
             $saleValue[$e['document_id']][$e['account']]=($saleValue[$e['document_id']][$e['account']] ?? 0)+$bookView((int)$e['base']);
+        }
+        if ($board && $conversionFailed) {
+            $this->addFlash('error','The selected currency could not be used for dashboard totals. Showing the reporting currency instead. Check the saved rate.');
+            return $this->redirectToRoute('office',['branch'=>$link,'section'=>'dashboard','in'=>$info['base'],'recent'=>$recentFilter]);
         }
         foreach ($recentSales as &$sale) {
             $revenue=-($saleValue[$sale['id']]['sales'] ?? 0); $cost=($saleValue[$sale['id']]['service_cost'] ?? 0)+($saleValue[$sale['id']]['commission'] ?? 0);
