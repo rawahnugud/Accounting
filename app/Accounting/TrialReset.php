@@ -9,6 +9,7 @@ use RuntimeException;
 final class TrialReset
 {
     private const CLEAR=[
+        'customer_statement_links',
         'profit_share_dependencies','profit_share_sources','profit_share_allocations','profit_share_cancellations','profit_share_closes',
         'matches','match_history','schedules','document_numbers','requests','imports','statement_checks','supplier_checks',
         'reconciliations','account_maturity_reviews','entries','documents','treasury_transfers','periods',
