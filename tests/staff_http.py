@@ -430,7 +430,7 @@ with tempfile.TemporaryDirectory() as temp:
         conn.commit()
         assert "Continue entry" in call("/")
         assert 'value="576"' in call("/new?draft=1")
-        assert "Select a supplier for the cost" in call("/new",{**unfinished,"_token":token,"mode":"save"})
+        assert "Select a supplier or creditor for the cost" in call("/new",{**unfinished,"_token":token,"mode":"save"})
         assert conn.execute("SELECT state FROM requests").fetchone()==("pending",)
         corrected={**unfinished,"_token":token,"mode":"save","supplier":"new","new_supplier":"Supplier One"}
         for _ in range(2):
@@ -957,6 +957,39 @@ with tempfile.TemporaryDirectory() as temp:
         call("/dashboard")
         client=admin
         print("PASS admin-only archive, unused currency correction, custom staff access and server-side denial")
+        conn.execute("INSERT OR IGNORE INTO currencies VALUES ('EGP',2)")
+        conn.execute("INSERT INTO rates VALUES(1,'EGP','2026-12-30','50')")
+        buyer=conn.execute("INSERT INTO parties(branch_id,kind,name,currency) VALUES(1,'customer','Ticket buyer','EGP')").lastrowid
+        lender=conn.execute("INSERT INTO parties(branch_id,kind,name,currency) VALUES(1,'creditor','Ticket creditor','EGP')").lastrowid
+        wallet=conn.execute("INSERT INTO cash_accounts(company_id,branch_id,name,kind,currency) VALUES(1,1,'Egypt safe','safe','EGP')").lastrowid
+        conn.commit()
+        account=f'creditor:{lender}'
+        sale_form=call('/sale?lang=en')
+        assert f'value="{account}" data-currency="EGP"' in sale_form
+        assert 'Ticket creditor' not in call('/supplier-payment')
+        def submit_ticket(kind, **values):
+            page=call('/'+kind)
+            return call('/new',dict(dict(kind=kind,mode='confirm',_token=field(page,'_token'),request_key=field(page,'request_key'),
+                currency='EGP',day='2026-12-30'),**values))
+        submit_ticket('deposit',cash=wallet,amount='6000')
+        ticket=dict(customer=buyer,supplier=account,amount='5500',cost='5000',cost_currency='EGP',passenger='EGP test',reference='EGP ticket')
+        assert 'Creditor account movement' in submit_ticket('sale',mode='preview',**ticket)
+        submit_ticket('sale',**ticket)
+        doc=conn.execute("SELECT id FROM documents WHERE reference='EGP ticket'").fetchone()[0]
+        assert conn.execute('SELECT native_minor FROM entries WHERE document_id=? AND account=?',(doc,account)).fetchone()==(-500000,)
+        assert conn.execute('SELECT SUM(base_minor) FROM entries WHERE document_id=?',(doc,)).fetchone()==(0,)
+        assert '5,000.00' in call(f'/statement?account={account}&from=2026-12-30&to=2026-12-30')
+        assert f'value="{account}" data-currency="EGP" selected' in call(f'/edit/{doc}')
+        assert 'EGP ticket' in call('/repayment')
+        submit_ticket('repayment',cash=wallet,creditor=lender,amount='5000',related=doc)
+        assert conn.execute("SELECT outstanding_minor FROM open_items WHERE id=? AND account=?",(doc,account)).fetchone()==(0,)
+        print("PASS EGP creditor ticket, preview, statement, amendment and repayment")
+        submit_ticket('sale',**{**ticket,'supplier':'creditor:new','new_supplier':'New EGP creditor','reference':'New EGP ticket','commission':'5%'})
+        new_id=conn.execute("SELECT id FROM documents WHERE reference='New EGP ticket'").fetchone()[0]
+        new_account='creditor:'+str(conn.execute("SELECT id FROM parties WHERE name='New EGP creditor' AND kind='creditor' AND currency='EGP'").fetchone()[0])
+        assert conn.execute('SELECT native_minor FROM entries WHERE document_id=? AND account=?',(new_id,new_account)).fetchone()==(-475000,)
+        submit_ticket('refund',customer=buyer,related=new_id,passenger='EGP test',void='1',reference='EGP void')
+        assert conn.execute('SELECT SUM(native_minor) FROM ledger WHERE account=?',(new_account,)).fetchone()==(0,)
 
         client = request.build_opener(request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         page = call("/login")

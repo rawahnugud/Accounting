@@ -1,4 +1,5 @@
 {# One account picker on the operation form; expects field, kind, travel, cash, parties, f. #}
+{% set ticketCost=travel and field=='supplier' %}
 {% set isCash=field in ['cash','destination'] %}
 {% set options=isCash?cash:(field=='asset'?fixedAssets:parties|filter(p=>p.kind==field)) %}
 {% set desk=app.request.query.get('desk','') %}
@@ -6,8 +7,18 @@
 {% set options=options|filter(a=>a.kind==desk) %}
 {% endif %}
 {% set optional=kind=='opening_party' or (travel and field=='supplier') %}
-<label{% if kind=='sale' and field=='supplier' %} class="entry-supplier-account"{% endif %}>{{ (isCash?(field=='destination'?'To bank or safe':(kind=='transfer'?'From bank or safe':'Bank or safe')):(field=='asset'?'Fixed asset':field|capitalize))|ui }}{{ (optional?' (optional)')|ui }}
-<select name="{{ field }}" {{ optional?'':'required' }}><option value="">{{ 'Choose an account'|ui }}</option>{% for a in options %}<option value="{{ a.id }}" data-currency="{{ a.currency }}"{% if a.fee|default('') %} data-fee="{{ a.fee }}"{% endif %} {{ f[field]|default('')==a.id?'selected' }}>{{ a.name }} · {{ a.currency }}</option>{% endfor %}{% if kind=='sale' and field in ['customer','supplier'] %}<option value="new" {{ f[field]|default('')=='new'?'selected' }}>{{ (field=='customer'?'Add a new client':'Add a new supplier')|ui }}</option>{% endif %}</select>
+<label{% if kind=='sale' and field=='supplier' %} class="entry-supplier-account"{% endif %}>{% if ticketCost %}{{ arabic?'المورد أو الدائن':'Supplier / Creditor' }}{% else %}{{ (isCash?(field=='destination'?'To bank or safe':(kind=='transfer'?'From bank or safe':'Bank or safe')):(field=='asset'?'Fixed asset':field|capitalize))|ui }}{% endif %}{{ (optional?' (optional)')|ui }}
+<select name="{{ field }}" {{ optional?'':'required' }}><option value="">{{ 'Choose an account'|ui }}</option>{% if ticketCost %}<optgroup label="{{ 'Suppliers'|ui }}">{% endif %}{% for a in options %}<option value="{{ a.id }}" data-currency="{{ a.currency }}"{% if a.fee|default('') %} data-fee="{{ a.fee }}"{% endif %} {{ f[field]|default('')==a.id?'selected' }}>{{ a.name }} · {{ a.currency }}</option>{% endfor %}
+{% if ticketCost %}</optgroup>
+<optgroup label="{{ 'Creditors'|ui }}">
+{% for a in parties|filter(p=>p.kind=='creditor') %}
+<option value="creditor:{{ a.id }}" data-currency="{{ a.currency }}" {{ f.supplier|default('')==('creditor:'~a.id)?'selected' }}>{{ a.name }} · {{ a.currency }}</option>
+{% endfor %}
+</optgroup>
+{% endif %}
+{% if kind=='sale' and field in ['customer','supplier'] %}<option value="new" {{ f[field]|default('')=='new'?'selected' }}>{{ (field=='customer'?'Add a new client':'Add a new supplier')|ui }}</option>
+{% if ticketCost %}<option value="creditor:new" {{ f.supplier|default('')=='creditor:new'?'selected' }}>{{ 'Add a creditor'|ui }}</option>{% endif %}
+{% endif %}</select>
 
-{% if options is empty and not (kind=='sale' and field in ['customer','supplier']) %}<small>{% if info.role=='admin' %}<a href="{{ path('control',{setup:isCash?'cash':(field=='asset'?'fixed asset':'party'),branch:branch,kind:field}) }}#setup-{{ isCash?'cash':'party' }}">{{ 'Add'|ui }} {{ (isCash?'a bank or safe':'a '~field)|ui }}</a>{% else %}{{ 'Ask your administrator to add'|ui }} {{ (isCash?'a bank or safe':'a '~field)|ui }}.{% endif %}</small>{% endif %}</label>
-{% if kind=='sale' and field in ['customer','supplier'] %}<label data-new-account="{{ field }}">{{ (field=='customer'?'New client name':'New supplier name')|ui }}<input name="new_{{ field }}" maxlength="200" value="{{ f['new_'~field]|default('') }}"></label>{% endif %}
+{% if options is empty and not (ticketCost and parties|filter(p=>p.kind=='creditor')|length) and not (kind=='sale' and field in ['customer','supplier']) %}<small>{% if info.role=='admin' %}<a href="{{ path('control',{setup:isCash?'cash':(field=='asset'?'fixed asset':'party'),branch:branch,kind:field}) }}#setup-{{ isCash?'cash':'party' }}">{{ 'Add'|ui }} {{ (isCash?'a bank or safe':'a '~field)|ui }}</a>{% else %}{{ 'Ask your administrator to add'|ui }} {{ (isCash?'a bank or safe':'a '~field)|ui }}.{% endif %}</small>{% endif %}</label>
+{% if kind=='sale' and field in ['customer','supplier'] %}<label data-new-account="{{ field }}">{{ ticketCost ? (arabic?'اسم الحساب الجديد':'New account name') : 'New client name'|ui }}<input name="new_{{ field }}" maxlength="200" value="{{ f['new_'~field]|default('') }}"></label>{% endif %}

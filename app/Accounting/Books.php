@@ -224,8 +224,15 @@ final class Books
             $a=$this->one('SELECT id,currency FROM cash_accounts WHERE branch_id=? AND id=?',[$this->branch,$f[$field]]);
             return ['cash:'.$a['id'],$a['currency']];
         };
+        // Preserve existing numeric supplier IDs. Only travel entries may use a tagged creditor.
+        $costKind='supplier';
+        if (in_array($kind,['sale','reissue','refund'],true) && preg_match('/^creditor:([1-9][0-9]*|new)$/D',(string)($f['supplier'] ?? ''),$choice)) {
+            $costKind='creditor';
+            $f['creditor']=$choice[1];
+            $f['new_creditor']=$f['new_supplier'] ?? '';
+        }
         if ($kind==='sale') {
-            foreach (['customer'=>'currency','supplier'=>'cost_currency'] as $type=>$currencyField) {
+            foreach (['customer'=>'currency',$costKind=>'cost_currency'] as $type=>$currencyField) {
                 if (($f[$type] ?? '')!=='new') { continue; }
                 $name=trim($f['new_'.$type] ?? '');
                 if ($name==='' || strlen($name)>200) { throw new DomainException('Enter the new account name.'); }
@@ -247,7 +254,11 @@ final class Books
             // A void returns the original commission too, whether or not staff typed the supplier cost.
             if (!empty($f['void']) && trim((string)($f['commission'] ?? ''))==='' && ($was['commission'] ?? '')!=='') { $f['commission']=$was['commission']; }
             if (empty($f['supplier']) && trim((string)($f['cost'] ?? ''))!=='') {
-                $f['supplier']=substr($this->rows("SELECT account FROM entries WHERE document_id=? AND account LIKE 'supplier:%'",[(int)$f['related']])[0]['account'] ?? '',9);
+                $originalCost=$this->rows("SELECT account FROM entries WHERE document_id=? AND (account LIKE 'supplier:%' OR account LIKE 'creditor:%')",[(int)$f['related']])[0]['account'] ?? '';
+                if ($originalCost!=='') {
+                    [$costKind,$costId]=explode(':',$originalCost,2);
+                    $f[$costKind]=$costId;
+                }
             }
         }
         // Outside suppliers (such as Air Royal) charge the system price plus their service fee; the customer pays that total plus our service fee.
@@ -369,7 +380,7 @@ final class Books
         if (in_array($kind,['sale','reissue','refund'],true)) {
             // The rate covers whichever side is foreign: the price, the client account or the supplier account.
             $sides=[$source,$costSource];
-            foreach (['customer','supplier'] as $type) {
+            foreach (['customer',$costKind] as $type) {
                 $sides[]=$this->rows('SELECT currency FROM parties WHERE branch_id=? AND kind=? AND id=?',[$this->branch,$type,$f[$type] ?? 0])[0]['currency'] ?? $base;
             }
             $applyOverride(current(array_filter($sides,fn($c)=>$c!==$base)) ?: $base);
@@ -464,8 +475,8 @@ final class Books
             $pair($credit?$income:$client,$credit?$client:$income,$charged,$source);
             $meta['source_rate']=$this->rate($source,$day)['rate'];
             if ($cost!=='' && Amounts::parse($cost,$this->rate($costSource,$day)['places'])>0) {
-                if (empty($f['supplier'])) { throw new DomainException('Select a supplier for the cost, or add a new supplier.'); }
-                $supplier=$party('supplier');
+                if (empty($f[$costKind])) { throw new DomainException('Select a supplier or creditor for the cost.'); }
+                $supplier=$party($costKind);
                 $pair($credit?$supplier:$expense,$credit?$expense:$supplier,$cost,$costSource);
                 $meta['cost_rate']=$this->rate($costSource,$day)['rate'];
             }
@@ -570,7 +581,7 @@ final class Books
                 $account=$party($map[$kind])[0];
                 $validKinds=match($kind) {
                     'receipt','supplier_payment'=>['sale','reissue','opening_party'],
-                    'salary_payment'=>['payroll'], 'repayment'=>['liability','loan'],
+                    'salary_payment'=>['payroll'], 'repayment'=>['liability','loan','sale','reissue'],
                     'customer_refund'=>['refund','profit_share_credit'], 'supplier_refund'=>['refund']
                 };
                 if (!in_array($original['kind'],$validKinds,true)) { throw new DomainException('Choose a matching invoice or obligation.'); }

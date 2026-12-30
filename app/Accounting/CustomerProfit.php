@@ -18,7 +18,7 @@ final class CustomerProfit
             FROM documents d JOIN users u ON u.id=d.user_id
             LEFT JOIN documents o ON o.id=d.reversal_of AND o.branch_id=d.branch_id
             JOIN entries e ON e.document_id=d.id
-            LEFT JOIN parties p ON e.account LIKE 'supplier:%' AND p.id=CAST(substr(e.account,10) AS INTEGER) AND p.branch_id=d.branch_id
+            LEFT JOIN parties p ON (e.account LIKE 'supplier:%' OR e.account LIKE 'creditor:%') AND p.id=CAST(substr(e.account,10) AS INTEGER) AND p.branch_id=d.branch_id
             WHERE d.branch_id=? AND d.day BETWEEN ? AND ?
               AND COALESCE(o.kind,d.kind) IN ('sale','refund','reissue')
               AND d.id IN (SELECT document_id FROM entries WHERE account=?)
