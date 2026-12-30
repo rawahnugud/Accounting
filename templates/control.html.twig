@@ -7,8 +7,8 @@
 {% macro saved_rates(rates) %}
 <h3>{{ 'Saved exchange rates'|ui }}</h3>
 {% for company,c in rates %}{% if rates|length>1 %}<p>{{ company }}</p>{% endif %}
-<div class="scroll"><table class="saved-exchange-rates"><thead><tr><th>{{ 'Currency'|ui }}</th><th>{{ 'Exchange rate'|ui }}</th><th>{{ 'Effective date'|ui }}</th></tr></thead>
-<tbody>{% for currency,value in c.rates %}{% if currency != c.base %}<tr><th scope="row"><bdi>{{ currency }}</bdi></th><td><bdi>1 {{ c.base }} = {{ value.rate }} {{ currency }}</bdi></td><td><bdi>{{ value.effective }}</bdi></td></tr>{% endif %}{% endfor %}</tbody></table></div>
+<div class="scroll"><table class="saved-exchange-rates"><thead><tr><th>{{ 'Currency'|ui }}</th><th>{{ 'Against'|ui }} {{ c.base }}</th>{% if c.base!='SDG' %}<th>{{ 'Against'|ui }} SDG</th>{% endif %}<th>{{ 'Effective date'|ui }}</th></tr></thead>
+<tbody>{% for currency,value in c.rates %}{% if currency != c.base %}<tr><th scope="row"><bdi>{{ currency }}</bdi></th><td><bdi>1 {{ c.base }} = {{ value.rate }} {{ currency }}</bdi></td>{% if c.base!='SDG' %}<td><bdi dir="ltr">{% if currency=='SDG' %}—{% elseif c.cross[currency].SDG is defined %}1 {{ currency }} = {{ c.cross[currency].SDG }} SDG{% else %}—{% endif %}</bdi></td>{% endif %}<td><bdi>{{ value.effective }}</bdi></td></tr>{% endif %}{% endfor %}</tbody></table></div>
 {% else %}<p>{{ 'No exchange rates yet.'|ui }}</p>{% endfor %}
 {% endmacro %}
 {% macro rates(rates,base) %}<details class="focus-disclosure"><summary>{{ 'Calculated cross rates'|ui }}</summary>{% for company,c in rates %}{% if rates|length>1 %}<p>{{ company }}</p>{% endif %}<div class="scroll"><table><tr><th>{{ 'One unit of'|ui }}</th>{% for to in c.rates|keys %}<th>= {{ to }}</th>{% endfor %}</tr>{% for from,row in c.cross %}<tr><th><bdi>1 {{ from }}</bdi>{% if c.rates[from].effective %} <small>{{ 'since'|ui }} {{ c.rates[from].effective }}</small>{% endif %}</th>{% for to,v in row %}<td><bdi>{{ from==to?'—':v }}</bdi></td>{% endfor %}</tr>{% endfor %}</table></div>{% else %}<p>{{ 'No exchange rates yet.'|ui }}</p>{% endfor %}<small>{{ 'Read each row across: the first column is one unit, the other columns are what it is worth. Rates between two foreign currencies come from their rates against {base}.'|ui|replace({'{base}':base}) }}</small></details>{% endmacro %}
@@ -68,7 +68,15 @@
 {% if action=='numbering' %}{{ _self.input('prefix','Unique document prefix') }}{{ _self.input('next','Next number','number') }}{% endif %}
 {% if action=='currency' %}{{ _self.input('code','Three-letter currency code') }}<label>{{ 'Decimal places (0–6)'|ui }}<input required name="precision" type="number" min="0" max="6" value="2"></label>{% endif %}
 {% if action=='currency' and branches|length==1 %}<label>{{ 'Rate today (optional)'|ui }}<input name="initial_rate" inputmode="decimal"><small>{{ 'Currency units per one reporting unit'|ui }} ({{ branches[0].reporting_currency }})</small></label><input type="hidden" name="branch" value="{{ branches[0].id }}">{% endif %}
-{% if action=='rate' %}{{ _self.rate(branches[0].reporting_currency|default('USD')) }}{% endif %}
+{% if action=='rate' %}
+<label>{{ 'Rate basis'|ui }}<select name="rate_basis" data-sdg="{{ sdgHistory|json_encode|e('html_attr') }}">
+<option value="base">{{ 'Against'|ui }} {{ branches[0].reporting_currency|default('USD') }}</option>
+<option value="SDG">{{ 'Against'|ui }} SDG</option></select></label>
+<label>{{ 'Exchange rate'|ui }}<input name="rate" inputmode="decimal" required data-rate>
+<output class="rate-pair" data-rate-pair aria-live="polite"></output>
+<small class="rate-hint" data-base-hint>{{ 'Enter how many units of the chosen currency one {base} buys.'|ui|replace({'{base}':branches[0].reporting_currency|default('USD')}) }}</small>
+<small class="rate-hint" data-sdg-hint hidden>{{ 'Enter the SDG value of one unit. The saved equivalent uses the SDG rate on the effective date.'|ui }}</small></label>
+{% endif %}
 {% if action=='revalue' %}<p>{{ 'Restates foreign-currency cash, customer, supplier, creditor and staff balances at this date’s rate. The adjustment reverses the next day.'|ui }}</p>{% endif %}
 {% if action in ['rate','close period','revalue'] %}<label>{{ (action=='close period'?'Close through':'Effective date')|ui }}<input name="day" type="date" required value="{{ action=='close period'?'':app.request.query.get('day','now'|date('Y-m-d')) }}"></label>{% endif %}
 {% if action=='cash' %}{{ _self.select('kind','Account type',{'bank':'Bank','safe':'Safe'}) }}{% endif %}
@@ -112,10 +120,33 @@ u.addEventListener('change',load);b.addEventListener('change',load);r.addEventLi
 </details>{% endif %}
 {% if not focus and category=='Company and accounting settings' %}<p><a href="{{ path('activity') }}">{{ 'Activity log'|ui }}</a> · {{ 'Who saved, edited, deleted, imported or approved what, and when.'|ui }}</p>
 {% endif %}
-<script>(()=>{for(const input of document.querySelectorAll('[data-rate]')){const form=input.form,out=form.querySelector('[data-rate-pair]'),fmt=v=>(+v.toPrecision(6)).toLocaleString('en',{maximumFractionDigits:6});
-const show=()=>{const b=form.elements.branch,base=(b&&b.selectedOptions&&b.selectedOptions[0]?.dataset.base)||'{{ branches[0].reporting_currency|default('USD') }}',cur=form.elements.currency.value,rate=parseFloat(input.value.replace(/,/g,''));
-const pair=t=>{const x=document.createElement('bdi');x.textContent=t;return x;};out.replaceChildren(...(cur?(rate>0?[pair(`1 ${base} = ${fmt(rate)} ${cur}`),' · ',pair(`1 ${cur} = ${fmt(1/rate)} ${base}`)]:[pair(`1 ${base} = ? ${cur}`)]):[]));};
-form.addEventListener('input',show);form.addEventListener('change',show);show();}})();</script>
+<script>(()=>{for(const input of document.querySelectorAll('[data-rate]')){
+ const form=input.form,out=form.querySelector('[data-rate-pair]'),basis=form.elements.rate_basis;
+ const history=basis?JSON.parse(basis.dataset.sdg):[];
+ const fmt=v=>v.toLocaleString('en',{maximumFractionDigits:6});
+ const pair=t=>{const x=document.createElement('bdi');x.dir='ltr';x.textContent=t;return x;};
+ const show=()=>{
+    const b=form.elements.branch,base=b?.selectedOptions?.[0]?.dataset.base||'{{ branches[0].reporting_currency|default('USD') }}',cur=form.elements.currency.value;
+    const rate=Number(input.value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[,٬\s]/g,'').replace('٫','.'));
+    if(basis){
+        basis.options[0].textContent='{{ 'Against'|ui|e('js') }} '+base;
+        basis.options[1].disabled=cur==='SDG'||base==='SDG';
+        if(basis.options[1].disabled)basis.value='base';
+        form.querySelector('[data-base-hint]').hidden=basis.value==='SDG';
+        form.querySelector('[data-sdg-hint]').hidden=basis.value!=='SDG';
+    }
+    out.replaceChildren();
+    if(!cur||cur===base)return;
+    const sdg=basis?.value==='SDG';
+    const anchor=history.find(r=>String(r.workspace)===b.value&&r.effective<=form.elements.day.value);
+    out.append(pair(sdg?`1 ${cur} = ${rate>0?fmt(rate):'?'} SDG`:`1 ${base} = ${rate>0?fmt(rate):'?'} ${cur}`));
+    if(sdg&&!anchor){out.append(' · {{ 'Set an SDG rate on or before the selected date first.'|ui|e('js') }}');return;}
+    if(rate>0)out.append(' · ',pair(sdg?`1 ${base} ≈ ${fmt(Number(anchor.rate)/rate)} ${cur}`:
+        (anchor&&cur!=='SDG'?`1 ${cur} ≈ ${fmt(Number(anchor.rate)/rate)} SDG`:`1 ${cur} ≈ ${fmt(1/rate)} ${base}`)));
+ };
+ if(basis)for(const field of [basis,form.elements.currency,form.elements.branch])field.addEventListener('change',()=>{input.value='';show();});
+ form.addEventListener('input',show);form.addEventListener('change',show);show();
+}})();</script>
 <script>(()=>{const cur=document.querySelector('select[name=currency]'),acc=document.querySelector('select[name=account]'),br=document.querySelector('select[name=branch]');if(!cur)return;
 const filter=()=>{const branch=cur.form.elements.branch?.value||'',base=br?.selectedOptions[0]?.dataset.base;
 if(br&&cur.options[0]?.value===''){for(const o of cur.options){if(!o.value)continue;o.hidden=o.disabled=o.value===base;if(o.hidden&&o.selected)cur.value='';}}

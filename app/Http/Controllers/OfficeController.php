@@ -375,6 +375,9 @@ final class OfficeController extends AbstractController
             'banks'=>$this->rows("SELECT a.*,b.name AS branch,EXISTS(SELECT 1 FROM ledger l WHERE l.branch_id=a.branch_id AND l.account='cash:'||a.id) AS has_activity FROM cash_accounts a JOIN branches b ON b.id=a.branch_id"),
             'limits'=>$this->rows('SELECT c.name,c.reporting_currency,v.decimals,l.limit_minor FROM companies c JOIN currencies v ON v.code=c.reporting_currency LEFT JOIN approval_limits l ON l.company_id=c.id ORDER BY c.name'),
             'rates'=>$this->latestRates(),
+            'sdgHistory'=>$this->rows("SELECT b.id AS workspace,r.effective,r.rate FROM branches b
+                JOIN branches source ON source.company_id=b.company_id JOIN rates r ON r.branch_id=source.id
+                WHERE r.currency='SDG' ORDER BY r.branch_id<>b.id,r.effective DESC"),
             'ownerReset'=>\App\Security\SensitiveAction::owner($this->getUser()->getUserIdentifier()),
         ]);
     }
@@ -729,8 +732,22 @@ final class OfficeController extends AbstractController
             if ($currency===$company['reporting_currency']) { throw new DomainException('The reporting currency always uses a rate of 1. Choose a foreign currency.'); }
             $rate=Amounts::parse($this->field($f,'rate'),6);
             if (!$rate || $rate>1000000000000) { throw new DomainException('Rate must be positive and at most one million.'); }
+            $day=Books::date($this->field($f,'day'));
+            $stored=Amounts::clean($f['rate']);
+            $basis=$f['rate_basis'] ?? 'base';
+            if ($basis==='SDG') {
+                if ($currency==='SDG' || $company['reporting_currency']==='SDG') { throw new DomainException('Choose a different currency for the SDG rate.'); }
+                $anchor=(new Books($this->db,$branch,$actor))->displayRate('SDG',$day);
+                if ($anchor['effective']>$day) { throw new DomainException('Set an SDG rate on or before the selected date first.'); }
+                // SDG per reporting unit divided by SDG per chosen unit, rounded once to six places.
+                $converted=Amounts::ratio(Amounts::parse($anchor['rate'],6),1000000,$rate);
+                if (!$converted || $converted>1000000000000) { throw new DomainException('Rate must be positive and at most one million.'); }
+                $stored=rtrim(rtrim(Amounts::format($converted,6),'0'),'.');
+                $f['sdg_rate']=$anchor['rate'];
+                $f['stored_rate']=$stored;
+            } elseif ($basis!=='base') { throw new DomainException('Check the selected record.'); }
             // Saving a rate on a date that already has one corrects it.
-            $run('INSERT OR REPLACE INTO rates VALUES (?,?,?,?)',[$branch,$currency,Books::date($this->field($f,'day')),Amounts::clean($f['rate'])]); break;
+            $run('INSERT OR REPLACE INTO rates VALUES (?,?,?,?)',[$branch,$currency,$day,$stored]); break;
         case 'cash':
             $run('INSERT INTO cash_accounts(company_id,branch_id,name,kind,currency) SELECT company_id,id,?,?,? FROM branches WHERE id=?',
                 [$this->field($f,'name'),$f['kind'],$currency,$branch]); break;
