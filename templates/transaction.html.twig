@@ -154,7 +154,7 @@
 {% if depositField %}<p class="entry-cash-target" data-entry-destination="{{ depositField }}" hidden>{{ 'Receiving safe'|ui }}: <bdi></bdi></p>{% endif %}
 {% if saleEntry %}<p class="entry-fx-message" data-fx-review hidden>{{ 'Review the exchange rate and converted amounts before posting.'|ui }}</p>{% endif %}
 
-{% if kind!='reverse' %}<dl class="entry-totals" aria-label="{{ 'Summary'|ui }}" hidden>{% if travel %}<div><dt>{{ ({sale:'Selling price',reissue:'Additional selling price'}[kind]|default('Amount'))|ui }}</dt><dd data-sum="amount">—</dd></div><div><dt>{{ 'Supplier cost'|ui }}</dt><dd data-sum="cost">—</dd></div><div class="total"><dt>{{ 'Gross profit'|ui }}</dt><dd data-sum="profit">—</dd></div>
+{% if kind!='reverse' %}<dl class="entry-totals" aria-label="{{ 'Summary'|ui }}" hidden>{% if travel %}<div><dt>{{ ({sale:'Selling price',reissue:'Additional selling price'}[kind]|default('Amount'))|ui }}</dt><dd data-sum="amount">—</dd></div><div><dt>{{ 'Supplier cost'|ui }}</dt><dd data-sum="cost">—</dd></div>{% if kind=='sale' %}<div hidden><dt>{{ 'Margin'|ui }}</dt><dd data-sum="margin">—</dd></div>{% endif %}<div class="total"><dt>{{ 'Gross profit'|ui }}</dt><dd data-sum="profit">—</dd></div>
 {% else %}<div class="total"><dt>{{ (depositField=='destination'?'Amount sent':'Amount')|ui }}</dt><dd data-sum="amount">—</dd></div>{% endif %}</dl>{% endif %}
 <div class="actions"><button name="mode" value="save">{{ icon('save') }}{{ (f.amend|default(0)?'Save changes':(kind=='sale'?'Save sale':'Save transaction'))|ui }}</button><button class="secondary entry-review-button" name="mode" value="preview">{{ icon('check') }}{{ 'Review amounts'|ui }}</button>{% if cancel %}<a href="{{ cancel }}">{{ 'Cancel'|ui }}</a>{% endif %}</div>
 </aside>
@@ -280,6 +280,8 @@ document.querySelectorAll('.task-form select[name=customer],.task-form select[na
         if (el.penalty && amount!==null) { amount-=(number(el.penalty.value) || 0)+(number(el.agency_fee.value) || 0); }
         sum('amount',amount===null ? '—' : money(amount,currency));
         sum('cost',cost===null ? '—' : '− '+money(cost,costCurrency));
+        sum('margin',amount>0 && cost!==null && costCurrency===currency
+            ? ((amount-(cost || 0))*100/amount).toFixed(2)+'%' : '—');
         if (amount===null) { sum('profit','—'); }
         else if (cost===null || costCurrency===currency) { const profit=({{ kind=='refund' ? -1 : 1 }})*(amount-(cost || 0)); sum('profit',money(profit,currency),profit<0); }
         else { sum('profit',{{ 'Converted when saved'|ui|json_encode(15)|raw }}); }
