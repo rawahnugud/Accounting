@@ -1820,7 +1820,7 @@ final class OfficeController extends AbstractController
             $doc['cost']=$show(($doc['details']['cost'] ?? '') ?: '0',($doc['details']['cost_currency'] ?? '') ?: ($doc['details']['source'] ?? ''));
             $doc['posted_accounts']=[];
             foreach ($doc['account_movements'] as $movement) {
-                if (in_array($movement['role'],['customer','supplier'],true)) { $doc['posted_accounts'][$movement['role']]=$movement; }
+                if (in_array($movement['role'],['customer','supplier','creditor'],true)) { $doc['posted_accounts'][$movement['role']]=$movement; }
             }
             $doc['book_profit']=Amounts::display(-array_sum(array_map(fn($t)=>in_array($t['account'],['sales','service_cost','commission'],true) ? (int)$t['base'] : 0,$totals)),$prec[$info['base']]);
             $doc['profit']=Amounts::display(-array_sum(array_map(fn($t)=>in_array($t['account'],['sales','service_cost','commission'],true) ? $inView($t['currency'],(int)$t['native'],(int)$t['base']) : 0,$totals)),$prec[$view]);
@@ -1841,7 +1841,7 @@ final class OfficeController extends AbstractController
             foreach ($preview as $entry) {
                 if (in_array($entry['account'],['sales','service_cost','commission'],true)) { $profit-=(int)$entry['base']; }
                 $role=explode(':',$entry['account'])[0];
-                if (!in_array($role,['customer','supplier'],true)) { continue; }
+                if (!in_array($role,['customer','supplier','creditor'],true)) { continue; }
                 $k=$entry['account'].'@'.$entry['currency'];
                 $accountImpact[$k]??=['role'=>$role,'name'=>$names[$entry['account']] ?? $entry['account'],'currency'=>$entry['currency'],'native'=>0];
                 $accountImpact[$k]['native']+=(int)$entry['native'];

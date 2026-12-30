@@ -252,10 +252,10 @@ if (postingForm) {
 {% endif %}
 {% if doc.kind in ['sale','reissue','refund'] %}
 {% set client=doc.posted_accounts.customer|default(null) %}
-{% set supplier=doc.posted_accounts.supplier|default(null) %}
+{% set supplier=doc.posted_accounts.supplier|default(doc.posted_accounts.creditor|default(null)) %}
 <div class="sale-summary">
 <div>{{ (doc.kind=='refund'?'Customer statement credit':'Customer statement charge')|ui }}<strong><bdi>{% if client %}{{ client.amount }} {{ client.currency }}{% else %}—{% endif %}</bdi></strong>{% if client and client.currency!=doc.details.source %}<small class="no-print studio-doc-profit-note">{{ 'Original selling quote'|ui }}: <bdi>{{ doc.price }} {{ doc.details.source }}</bdi></small>{% endif %}</div>
-<div class="no-print">{{ (doc.kind=='refund'?'Supplier account movement':'Supplier payable')|ui }}<strong><bdi>{% if supplier %}{{ supplier.amount }} {{ supplier.currency }}{% else %}{{ 'No supplier amount'|ui }}{% endif %}</bdi></strong>{% if supplier and (doc.details.cost_currency!=supplier.currency or doc.details.commission|default('')) %}<small class="studio-doc-profit-note">{{ 'Original supplier cost'|ui }}: <bdi>{{ doc.cost }} {{ doc.details.cost_currency ?: doc.details.source }}</bdi></small>{% endif %}</div>
+<div class="no-print">{{ supplier and supplier.role=='creditor' ? (arabic?'حركة حساب الدائن':'Creditor account movement') : (doc.kind=='refund'?'Supplier account movement':'Supplier payable')|ui }}<strong><bdi>{% if supplier %}{{ supplier.amount }} {{ supplier.currency }}{% else %}{{ 'No supplier amount'|ui }}{% endif %}</bdi></strong>{% if supplier and (doc.details.cost_currency!=supplier.currency or doc.details.commission|default('')) %}<small class="studio-doc-profit-note">{{ 'Original supplier cost'|ui }}: <bdi>{{ doc.cost }} {{ doc.details.cost_currency ?: doc.details.source }}</bdi></small>{% endif %}</div>
 {% if doc.details.commission|default('') %}<div class="no-print">{{ 'Airline commission'|ui }}<strong><bdi>{{ doc.details.commission }} {{ doc.details.cost_currency ?: doc.details.source }}</bdi></strong></div>{% endif %}
 <div class="no-print">{{ 'Profit'|ui }}<strong class="{{ doc.book_profit starts with '-'?'negative':'' }}"><bdi>{{ doc.book_profit }} {{ info.base }}</bdi></strong><small class="studio-doc-profit-note">{{ 'Based on the posting rates'|ui }}</small></div>
 </div>{% endif %}

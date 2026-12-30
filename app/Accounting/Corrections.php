@@ -43,6 +43,10 @@ final class Corrections
             if ($field==='cash' && $doc['kind']==='transfer' && $line['native_minor']>0) { $field='destination'; }
             if ($field==='advance') { $field='employee'; }
             if ($field==='asset_depreciation') { $field='asset'; }
+            if ($field==='creditor' && in_array($doc['kind'],['sale','reissue','refund'],true)) {
+                $f['supplier']='creditor:'.$value;
+                continue;
+            }
             $f[$field]=$value;
         }
         return $f;

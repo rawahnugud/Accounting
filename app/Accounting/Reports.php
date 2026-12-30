@@ -23,7 +23,7 @@ final class Reports
             'service'=>'COALESCE(original.details,d.details)',
             'airline'=>'COALESCE(original.details,d.details)',
             'employee'=>'u.name',
-            'supplier'=>"(SELECT GROUP_CONCAT(p.name,', ') FROM entries a JOIN parties p ON p.id=CAST(substr(a.account,10) AS INTEGER) AND a.account='supplier:'||p.id WHERE a.document_id=COALESCE(d.reversal_of,d.id))",
+            'supplier'=>"(SELECT GROUP_CONCAT(p.name,', ') FROM entries a JOIN parties p ON p.id=CAST(substr(a.account,10) AS INTEGER) AND a.account IN ('supplier:'||p.id,'creditor:'||p.id) WHERE a.document_id=COALESCE(d.reversal_of,d.id))",
             'customer'=>"(SELECT GROUP_CONCAT(p.name,', ') FROM entries a JOIN parties p ON p.id=CAST(substr(a.account,10) AS INTEGER) AND a.account='customer:'||p.id WHERE a.document_id=COALESCE(d.reversal_of,d.id))"
         ];
         $group=isset($dimensions[$group])?$group:'service';

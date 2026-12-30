@@ -15,8 +15,8 @@
 {% if previewImpact %}
 <div class="studio-review-impact" aria-label="{{ 'Statement impact'|ui }}">
 {% for impact in previewImpact.accounts %}<div class="studio-impact-card{{ impact.role=='customer'?' customer-impact' }}">
-<span>{{ (impact.role=='customer'?(impact.native<0?'Customer statement credit':'Customer statement charge'):'Supplier account movement')|ui }}</span>
-<strong><bdi>{{ impact.amount }} {{ impact.currency }}</bdi></strong><small>{{ impact.name }}{% if impact.role=='supplier' %} · {{ (impact.native<0?'Cr':'Dr')|ui }}{% endif %}</small></div>{% endfor %}
+<span>{{ (impact.role=='customer'?(impact.native<0?'Customer statement credit':'Customer statement charge'):(impact.role=='creditor'?(arabic?'حركة حساب الدائن':'Creditor account movement'):'Supplier account movement'))|ui }}</span>
+<strong><bdi>{{ impact.amount }} {{ impact.currency }}</bdi></strong><small>{{ impact.name }}{% if impact.role!='customer' %} · {{ (impact.native<0?'Cr':'Dr')|ui }}{% endif %}</small></div>{% endfor %}
 <div class="studio-impact-card"><span>{{ 'Gross profit'|ui }} · <bdi>{{ info.base }}</bdi></span><strong class="{{ previewImpact.loss?'negative':'' }}"><bdi>{{ previewImpact.profit }} {{ info.base }}</bdi></strong><small>{{ 'Based on the posting rates'|ui }}</small></div>
 </div>
 {% if previewImpact.loss and kind=='sale' %}<p class="studio-loss-warning" role="alert">{{ icon('info') }} {{ 'This sale records a loss. Check the selling price, its currency and the exchange rate before confirming.'|ui }}</p>{% endif %}
@@ -90,7 +90,7 @@
 {% if legacyCost or legacyPrice %}<p role="alert">{{ arabic?'استخدمت هذه المسودة رسوماً تلقائية. أدخل المبالغ النهائية الناقصة وراجع العملة قبل الحفظ.':'This draft used automatic fees. Enter the missing final amounts and check the currencies before saving.' }}</p>{% endif %}
 {% set field='supplier' %}{{ include('account_field.html.twig') }}
 {% if saleEntry %}{{ amountField }}{% endif %}
-<label>{{ 'Supplier cost'|ui }}<span class="joined"><input name="cost"{{ legacyCost ? ' required' }} inputmode="decimal" placeholder="0.00" value="{{ f.cost|default('') }}"><select name="cost_currency" aria-label="{{ 'Supplier cost currency'|ui }}">{% for code,n in prec %}<option {{ f.cost_currency|default(f.currency|default(info.base))==code?'selected' }}>{{ code }}</option>{% endfor %}</select></span><small>{{ 'Select the supplier when entering a cost.'|ui }}</small></label>{% if saleEntry %}<div class="studio-currency-guide" data-currency-guide hidden role="status"><span>{{ icon('info') }} {{ 'Customer statement currency'|ui }}: <strong data-customer-statement-currency></strong></span><p>{{ 'The selling price is converted to the customer’s account currency during review. The supplier cost stays separate.'|ui }}</p></div>{% endif %}</div>
+<label>{{ 'Supplier cost'|ui }}<span class="joined"><input name="cost"{{ legacyCost ? ' required' }} inputmode="decimal" placeholder="0.00" value="{{ f.cost|default('') }}"><select name="cost_currency" aria-label="{{ 'Supplier cost currency'|ui }}">{% for code,n in prec %}<option {{ f.cost_currency|default(f.currency|default(info.base))==code?'selected' }}>{{ code }}</option>{% endfor %}</select></span><small>{{ arabic?'اختر المورد أو الدائن عند إدخال التكلفة.':'Select a supplier or creditor when entering a cost.' }}</small></label>{% if saleEntry %}<div class="studio-currency-guide" data-currency-guide hidden role="status"><span>{{ icon('info') }} {{ 'Customer statement currency'|ui }}: <strong style="white-space:nowrap;flex:none" data-customer-statement-currency></strong></span><p>{{ 'The selling price is converted to the customer’s account currency during review. The supplier cost stays separate.'|ui }}</p></div>{% endif %}</div>
 {% set extraFields=['reference','commission'] %}
 {% set extraOpen=false %}
 {% for name in extraFields %}{% if f[name]|default('') is not same as('') %}{% set extraOpen=true %}{% endif %}{% endfor %}
@@ -119,7 +119,7 @@
 {% endfor %}{% endif %}
 {% if kind=='sale' and (duplicate or f.duplicate_ok|default('')) %}<label class="check"><input type="checkbox" name="duplicate_ok" value="1" {{ f.duplicate_ok|default('') ? 'checked' }}> {{ 'This ticket number is being sold again. Save it anyway.'|ui }}</label>{% endif %}
 {% if linked %}<label>{{ 'Original document'|ui }} {{ (kind not in ['reverse','reissue','refund']?'(optional)')|ui }}<input name="related" inputmode="numeric" pattern="[0-9]+" list="documents" placeholder="{{ 'Choose or enter the D-number digits'|ui }}" value="{{ f.related|default('') }}" {{ kind in ['reverse','reissue','refund']?'required' }}>
-{% set openFor={receipt:['customer:',['sale','reissue','opening_party']],supplier_payment:['supplier:',['sale','reissue','opening_party']],salary_payment:['employee:',['payroll']],repayment:['creditor:',['liability','loan']],customer_refund:['customer:',['refund']],supplier_refund:['supplier:',['refund']]}[kind]|default(null) %}
+{% set openFor={receipt:['customer:',['sale','reissue','opening_party']],supplier_payment:['supplier:',['sale','reissue','opening_party']],salary_payment:['employee:',['payroll']],repayment:['creditor:',['liability','loan','sale','reissue']],customer_refund:['customer:',['refund']],supplier_refund:['supplier:',['refund']]}[kind]|default(null) %}
 <datalist id="documents">{% if openFor %}{% for o in aging|filter(o=>o.account starts with openFor[0] and o.kind in openFor[1]) %}<option value="{{ o.id }}" data-account="{{ o.account|split(':')|last }}" data-currency="{{ o.currency }}" data-amount="{{ o.amount|trim('-','left') }}">D-{{ o.id }} · {{ names[o.account]|default(o.account) }} · {{ o.reference }} · {{ 'Outstanding'|ui }} {{ o.amount }} {{ o.currency }}</option>{% endfor %}{% else %}{% for d in recentDocs %}{% if kind in ['reissue','refund'] %}<option value="{{ d.id }}" data-account="{{ d.customer }}">D-{{ d.id }} · {{ d.passenger }} · {{ d.ticket }} · {{ d.day }}</option>{% else %}<option value="{{ d.id }}">D-{{ d.id }} · {{ d.reference }} · {{ d.day }}</option>{% endif %}{% endfor %}{% endif %}</datalist>
 {% if kind not in ['reverse','reissue','refund'] %}<small>{{ 'Choose an invoice to reduce its outstanding balance, or leave blank for a payment on account.'|ui }}</small>{% endif %}</label>{% endif %}
 </div>
@@ -295,7 +295,7 @@ document.querySelectorAll('.task-form select[name=customer],.task-form select[na
 <script>
 document.querySelectorAll('[data-new-account]').forEach(function(row) {
     const select=row.closest('form').elements[row.dataset.newAccount], input=row.querySelector('input');
-    function sync() { row.hidden=select.value!=='new'; input.disabled=row.hidden; input.required=!row.hidden; }
+    function sync() { row.hidden=!['new','creditor:new'].includes(select.value); input.disabled=row.hidden; input.required=!row.hidden; }
     select.addEventListener('change',sync); sync();
 });
 const sale=document.querySelector('.task-form');
