@@ -11,7 +11,15 @@
 'services':['sale','Record a sale or refund, or find an existing entry.'],
 } %}
 {% block page_icon %}<span class="workspace-icon no-print" aria-hidden="true">{{ icon(workspaceGuides[section][0]) }}</span>{% endblock %}
-{% block page_intro %}<p class="page-intro no-print">{{ workspaceGuides[section][1]|ui }}</p>{% endblock %}
+{% block page_intro %}<p class="page-intro no-print">{% if section=='banks' %}{{ 'Bank accounts'|ui }} · {{ directory|length }} &nbsp;·&nbsp; {{ 'Balances as of'|ui }} <bdi>{{ asOf }}</bdi>{% else %}{{ workspaceGuides[section][1]|ui }}{% endif %}</p>{% endblock %}
+{% block page_context %}
+{% if section=='banks' and info.role=='admin' %}
+<div class="bank-tools no-print">
+<a class="secondary" href="{{ path('control',{directory:1,kind:'bank'}) }}">{{ icon('list') }} {{ 'Account directory'|ui }}</a>
+{% if quickKinds %}<button hidden type="button" data-add-bank>{{ icon('plus') }} {{ 'Add a bank'|ui }}</button>{% endif %}
+</div>
+{% endif %}
+{% endblock %}
 {% block content %}
 {% import _self as links %}
 {% set restricted=info.permissions is defined and info.permissions is not null %}
@@ -100,10 +108,29 @@
 {% if restricted and 'accounts' not in info.permissions %}{% set operations=operations|filter((label,key)=>key!='statement') %}{% endif %}
 {% if active not in operations|keys %}{% set active='all' %}{% endif %}
 {{ include('quick_add.html.twig',{quickPage:section,quickView:active}) }}
-{% if info.role=='admin' %}<a class="directory-inline-link" href="{{ path('control',{directory:1,kind:safe?'safe':'bank'}) }}">{{ icon('list') }} {{ 'Account directory'|ui }}</a>{% endif %}
-<nav class="tabs" aria-label="{{ 'Available actions'|ui }}">
-{% for key,label in operations %}<a href="{{ path('work_area',{branch:branch,section:section}|merge(key=='all'?{}:{action:key})) }}" {% if key==active %}aria-current="page"{% endif %}>{{ label|ui }}</a>{% endfor %}
+{% if safe and info.role=='admin' %}<a class="directory-inline-link" href="{{ path('control',{directory:1,kind:'safe'}) }}">{{ icon('list') }} {{ 'Account directory'|ui }}</a>{% endif %}
+{% if not safe %}
+<div class="bank-board">
+{% if directory %}
+<div class="bank-summary">
+<strong>{{ 'Net book balances'|ui }}</strong>
+{% for unit,total in bankTotals %}<span><bdi class="bank-unit">{{ unit }}</bdi> <bdi class="bank-value">{{ total }}</bdi></span>{% endfor %}
+<div class="bank-privacy">{% if overdrawn %}<span class="bank-alert">{{ icon('info') }} {{ 'Overdrawn'|ui }} · {{ overdrawn }}</span>{% endif %}{% include 'privacy_switch.html.twig' %}</div>
+</div>
+{% endif %}
+<div class="bank-bar no-print">
+{% endif %}
+<nav class="{{ safe?'tabs':'bank-tabs' }}" aria-label="{{ 'Available actions'|ui }}">
+{% for key,label in operations %}<a href="{{ path('work_area',{branch:branch,section:section}|merge(key=='all'?{}:{action:key})) }}" {% if key==active %}aria-current="page"{% endif %}>{% if not safe and key!='all' %}{{ icon({statement:'statement',deposit:'receipt',withdrawal:'supplier_payment'}[key]) }} {% endif %}{{ label|ui }}</a>{% endfor %}
 </nav>
+{% if not safe %}
+{% if directory %}<div class="bank-filters" hidden>
+<label>{{ icon('search') }}<input type="search" aria-label="{{ 'Find a bank'|ui }}" placeholder="{{ 'Find a bank'|ui }}"></label>
+<select aria-label="{{ 'Currency'|ui }}"><option value="">{{ 'All currencies'|ui }}</option>{% for unit in bankTotals|keys %}<option>{{ unit }}</option>{% endfor %}</select>
+</div>{% endif %}
+</div>
+<p role="status" class="bank-empty" hidden>{{ 'No matching accounts'|ui }}</p>
+{% endif %}
 {% if safe and active=='deposit' %}
 {% set sourceActions={'receipt':['Customer payment','receipt','cash',cashParams],'transfer':['Transfer from a bank or another safe','transfer','destination',toParams]} %}
 {% if restricted and 'payments' not in info.permissions %}{% set sourceActions=sourceActions|filter((a,k)=>k!='receipt') %}{% endif %}
@@ -123,10 +150,17 @@
 {% endfor %}
 </div></section>
 {% else %}
-<div class="work-list studio-cash-list">
+<div class="{{ safe?'work-list studio-cash-list':'bank-grid' }}">
 {% for a in directory %}
+{% if not safe %}
+<section class="bank-item" data-unit="{{ a.currency }}">
+<div class="bank-name"><span>{{ icon('cash') }}</span><h2><bdi>{{ a.name }}</bdi></h2><bdi class="bank-unit">{{ a.currency }}</bdi></div>
+<div class="bank-label">{{ 'Book balance'|ui }}{% if a.negative %}<span class="bank-alert">{{ 'Overdrawn'|ui }}</span>{% endif %}</div>
+<bdi class="bank-value{{ a.negative?' bank-negative' }}" dir="ltr">{{ a.balance }}</bdi>
+{% else %}
 <section class="card work-directory"><div class="work-card-head"><span class="workspace-icon">{{ icon(safe?'payroll':'cash') }}</span><h2>{{ a.name }}</h2><bdi class="work-currency">{{ a.currency }}</bdi></div><div class="studio-account-balance"><span>{{ 'Book balance'|ui }}<small><bdi>{{ a.balance_day }}</bdi></small></span><strong class="{{ a.negative?'negative' }}"><bdi>{{ a.balance }} {{ a.currency }}</bdi></strong></div>
-{% if active in ['all','statement'] and (not restricted or 'accounts' in info.permissions) %}<a class="work-statement" href="{{ path('office',{branch:branch,section:'statement',account:'cash:'~a.id,list:desk}) }}">{{ icon('statement') }} {{ 'Account statement'|ui }}</a>{% endif %}
+{% endif %}
+{% if active in ['all','statement'] and (not restricted or 'accounts' in info.permissions) %}<a class="work-statement" href="{{ path('office',{branch:branch,section:'statement',account:'cash:'~a.id,list:desk}) }}">{{ icon('statement') }} {{ 'Account statement'|ui }}{% if not safe %}<span aria-hidden="true">›</span>{% endif %}</a>{% endif %}
 {% if info.role!='viewer' and active in ['all','deposit'] %}
 <details{{ active=='deposit'?' open' }}><summary>{{ operations.deposit|ui }}</summary>
 <div class="work-actions">
@@ -146,7 +180,7 @@
 {% endif %}
 </section>
 {% else %}<p>{{ 'No accounts in this section yet.'|ui }}</p>{% endfor %}
-</div>
+</div>{% if not safe %}</div>{% endif %}
 {% endif %}
 
 {% endif %}

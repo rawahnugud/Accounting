@@ -61,9 +61,13 @@
 </script>
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/midnight-dark.css?v=2">
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/office-ui.css?v=1">
-<script defer src="{{ app.request.basePath }}/assets/office-ui.js?v=2"></script>
+<script defer src="{{ app.request.basePath }}/assets/office-ui.js?v=3"></script>
 <link rel="stylesheet" media="screen" href="{{ app.request.basePath }}/assets/work-panels.css?v=2">
 <script defer src="{{ app.request.basePath }}/assets/work-panels.js?v=2"></script>
+{% endif %}
+{% if section|default('')=='banks' %}
+<link rel="stylesheet" href="{{ app.request.basePath }}/assets/bank-cards.css?v=1">
+<script defer src="{{ app.request.basePath }}/assets/bank-cards.js?v=1"></script>
 {% endif %}
 </head>
 <body class="{{ app.user ? 'staff' : 'guest' }}{% if login_page|default(false) %} login-page{% endif %}">
@@ -101,7 +105,7 @@ try {
 <div class="tabos-masthead">
 <button type="button" class="rail-toggle" aria-label="{{ arabic?'تبديل القائمة الجانبية':'Toggle sidebar' }}" aria-expanded="true">{{ icon('list') }}</button>
 <a class="tabos-topbrand" href="{{ path('home') }}"><img src="{{ app.request.basePath }}/assets/midnight-travel.png" width="600" height="176" alt="Midnight Travel"><span>{{ 'Accounting'|ui }}</span><span class="studio-date"><bdi>{{ 'now'|date('Y-m-d') }}</bdi></span></a>
-<div class="tabos-mast-actions">{% if hasWorkspace and (not custom or 'search' in info.permissions) %}<button type="button" class="command-trigger" aria-label="{{ 'Find anything'|ui }}" aria-haspopup="dialog" data-workspace-command>{{ icon('search') }}<span>{{ 'Find anything'|ui }}</span><kbd>Ctrl K</kbd></button>{% endif %}{% if section|default('')!='dashboard' %}{% include 'privacy_switch.html.twig' %}{% endif %}
+<div class="tabos-mast-actions">{% if hasWorkspace and (not custom or 'search' in info.permissions) %}<button type="button" class="command-trigger" aria-label="{{ 'Find anything'|ui }}" aria-haspopup="dialog" data-workspace-command>{{ icon('search') }}<span>{{ 'Find anything'|ui }}</span><kbd>Ctrl K</kbd></button>{% endif %}{% if section|default('') not in ['dashboard','banks'] %}{% include 'privacy_switch.html.twig' %}{% endif %}
 {% if section|default('')=='dashboard' %}
 {% set overdue=aging|default([])|filter(o=>o.account starts with 'customer:' and o.outstanding_minor>0 and o.due and o.due<today)|length %}
 {% set flags=overdue+pending|default([])|length+missingRates|default([])|length %}
