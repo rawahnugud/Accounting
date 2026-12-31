@@ -7,6 +7,7 @@ use App\Accounting\Classification;
 use App\Accounting\WorkspaceReadModel;
 use App\Accounting\Corrections;
 use App\Accounting\AccountStatement;
+use App\Accounting\StatementOverview;
 use App\Accounting\StatementFilename;
 use App\Accounting\AccountTypeCorrection;
 use App\Accounting\StaffPermissions;
@@ -1341,10 +1342,21 @@ final class OfficeController extends AbstractController
                     $classificationParts[$group]=Amounts::display($sign*$n,$prec[$account['currency']]);
                 }
             }
-            if (!$account && !isset($chartScopes[$balanceList])) {
+            $overview=null;
+            if (!$account && $balanceList==='') {
+                try {
+                    Books::date($from); Books::date($to);
+                    if ($from>$to) { throw new DomainException('Start date is after end date.'); }
+                } catch (DomainException $e) {
+                    $error=$e->getMessage();
+                    $from=substr($today,0,8).'01';
+                    $to=$today;
+                }
+                $overview=(new StatementOverview($books))->read($branch,$accounts,$parties,$prec,$to,$view);
+            } elseif (!$account && !isset($chartScopes[$balanceList])) {
                 // With no account chosen, list who owes us, whom we owe and every bank or safe, each linking to its statement.
                 $held=[]; $last=[]; $totals=[];
-                foreach ($this->rows("SELECT account,SUM(native_minor) AS native,MAX(day) AS last FROM ledger WHERE branch_id=? AND (account LIKE 'customer:%' OR account LIKE 'supplier:%' OR account LIKE 'cash:%' OR (account LIKE 'creditor:%' AND day<=?)) GROUP BY account",[$branch,$today]) as $row) { $held[$row['account']]=(int)$row['native']; $last[$row['account']]=$row['last']; }
+                foreach ($this->rows("SELECT account,SUM(native_minor) AS native,MAX(day) AS last FROM ledger WHERE branch_id=? AND day<=? AND (account LIKE 'customer:%' OR account LIKE 'supplier:%' OR account LIKE 'cash:%' OR account LIKE 'creditor:%') GROUP BY account",[$branch,$to]) as $row) { $held[$row['account']]=(int)$row['native']; $last[$row['account']]=$row['last']; }
                 // Plain-language side of each balance, and each list's net total per currency (suppliers counted as what we owe).
                 $labels=['customer'=>['Owes us','In credit'],'supplier'=>['Paid ahead','We owe'],'creditor'=>['Available','We owe'],'cash'=>['','Overdrawn']];
                 foreach ($accounts as $key=>$item) {
@@ -1412,7 +1424,7 @@ final class OfficeController extends AbstractController
                 return new Response($pdf->Output('','S'),200,['Content-Type'=>'application/pdf','Content-Disposition'=>$filename->disposition($kind, 'pdf', (bool)$query->get('preview'))]);
             }
             $quickScope=$balanceList ?: (isset($scopeGroups[strtolower($account['group'] ?? '')]) ? strtolower($account['group']) : '');
-            return $this->render('account_statement.html.twig',['branch'=>$link,'quickKinds'=>self::quickKinds('statement',$quickScope)]+compact('info','groups','account','selected','from','to','today','statement','profile','error','balances','ageing','balanceList','scopeLabel','prec','quickScope','classificationParts')+['totals'=>$totals ?? []]);
+            return $this->render('account_statement.html.twig',['branch'=>$link,'quickKinds'=>self::quickKinds('statement',$quickScope)]+compact('info','groups','account','selected','from','to','today','statement','profile','error','overview','balances','ageing','balanceList','scopeLabel','prec','quickScope','classificationParts')+['totals'=>$totals ?? []]);
         }
         if ($section==='statements') {
             try {

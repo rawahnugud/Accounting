@@ -1,15 +1,26 @@
 {% extends 'layout.html.twig' %}
 {% set title=scopeLabel ? scopeLabel : 'Account statements' %}
 {% import 'statement_macros.html.twig' as m %}
-{% block page_icon %}<span class="workspace-icon no-print" aria-hidden="true">{{ icon('statement') }}</span>{% endblock %}
-{% block page_intro %}{% if statement %}<div class="statement-screen-context no-print"><strong dir="auto">{{ account.name }}</strong> <bdi class="work-currency">{{ account.currency }}</bdi><span><bdi>{{ from }}</bdi> – <bdi>{{ to }}</bdi></span></div>{% endif %}{% endblock %}
-{% block page_context %}{% if statement %}{{ block('statement_scope') }}{% endif %}{% endblock %}
+{% block page_icon %}{% if not overview %}<span class="workspace-icon no-print" aria-hidden="true">{{ icon('statement') }}</span>{% endif %}{% endblock %}
+{% block page_intro %}{% if overview %}<div class="so-sub">{{ 'Balances as of'|ui }} <bdi>{{ to }}</bdi> · {{ info.company }}</div>{% elseif statement %}<div class="statement-screen-context no-print"><strong dir="auto">{{ account.name }}</strong> <bdi class="work-currency">{{ account.currency }}</bdi><span><bdi>{{ from }}</bdi> – <bdi>{{ to }}</bdi></span></div>{% endif %}{% endblock %}
+{% block page_context %}{% if overview %}
+<div class="so-actions no-print">
+<form method="get">{% if branch %}<input type="hidden" name="branch" value="{{ branch }}">{% endif %}
+<input type="hidden" name="from" value="{{ from }}"><input type="hidden" name="to" value="{{ to }}">
+<label>{{ 'Total in'|ui }}<select name="in" onchange="this.form.submit()">{% for c in info.views %}<option {{ info.view==c?'selected' }}>{{ c }}</option>{% endfor %}</select></label>
+<noscript><button>{{ 'Show'|ui }}</button></noscript></form>
+{{ include('quick_add.html.twig',{quickPage:'statement'}) }}</div>
+{% elseif statement %}{{ block('statement_scope') }}{% endif %}{% endblock %}
 {% block content %}
 {% set here=app.request.pathInfo~(app.request.queryString?'?'~app.request.queryString:'') %}
 {% set listParam=balanceList?{list:balanceList}:{} %}
+{% if overview %}
+{% include 'statement_overview.html.twig' %}
+<details class="so-other"><summary>{{ 'More accounts'|ui }} · {{ 'General ledger'|ui }} / {{ 'Fixed assets'|ui }}</summary>
+{% endif %}
 {% if not statement %}{% block statement_scope %}
 {% if selected %}<div class="statement-scope-tools no-print">{% endif %}
-{{ include('quick_add.html.twig',{quickPage:'statement'}) }}
+{% if not overview %}{{ include('quick_add.html.twig',{quickPage:'statement'}) }}{% endif %}
 {% if selected %}<details class="focus-disclosure statement-filters"{{ error?' open' }}><summary>{{ icon('filter') }} {{ 'Change account or dates'|ui }}</summary>{% endif %}
 <form class="statement-tools card" method="get">{% if branch %}<input type="hidden" name="branch" value="{{ branch }}">{% endif %}{% if balanceList %}<input type="hidden" name="list" value="{{ balanceList }}">{% endif %}
 <div class="grid"><label id="statement-search" hidden>{{ 'Find account by name'|ui }}<input type="search" id="account-search" autocomplete="off"></label><label>{{ 'Account'|ui }}<select id="statement-account" name="account" required>
@@ -55,7 +66,8 @@
 </nav>{% endif %}
 {% if selected %}</div>{% endif %}
 {% endblock %}{% endif %}
-{% if error %}<p role="alert">{{ error|ui }}</p>{% endif %}
+{% if overview %}</details>{% endif %}
+{% if error and not overview %}<p role="alert">{{ error|ui }}</p>{% endif %}
 {% if not selected and balanceList in ['customer','supplier','creditor','bank','safe','cash'] and not balances %}<p>{{ 'No accounts or balances to show in this section.'|ui }}</p>{% endif %}
 {% if not statement and balances %}<div class="statement-balances">
 {% for kind,title in {customer:['Customers','Net owed to us'],supplier:['Suppliers','Net we owe'],creditor:['Creditors','Creditors Balance'],cash:(balanceList=='bank'?['Bank accounts','Bank balances']:(balanceList=='safe'?['Cash accounts','Cash on hand']:['Banks and safes','Cash on hand']))} %}{% if balances[kind]|default([]) %}

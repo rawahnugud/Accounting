@@ -473,7 +473,9 @@ with tempfile.TemporaryDirectory() as temp:
         assert 'href="/receipt?customer=1&amp;back=' in customer_copy
         assert ">Details<" in customer_copy and 'name="pnr"' in call("/sale")
         balances=call("/statement")
-        assert "Net owed to us" in balances and re.search(r'href="/statement\?account=customer(?:%3A|:)1[^"]*"><span class="initials"[^>]*>[^<]*</span><span class="who">Client A',balances)
+        assert 'id="so"' in balances and 'data-bucket="creditor"' in balances
+        assert 'data-account="customer:1" data-name="Client A"' in balances
+        assert re.search(r'href="/statement\?account=customer(?:%3A|:)1&amp;from=',balances)
         only_clients=call("/statement?list=customer").split('<div class="statement-balances">',1)[1]
         assert "Net owed to us" in only_clients and "Cash on hand" not in only_clients and "Net we owe" not in only_clients
         empty_supplier=call("/statement?list=supplier")

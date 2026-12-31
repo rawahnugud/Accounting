@@ -1,0 +1,133 @@
+#workspace:has(#so){max-width:1450px;margin-inline:auto}
+#workspace:has(#so) .page-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:20px}
+.so-sub{font-size:13px;color:#616979;margin-top:6px}
+#workspace .so-actions,#workspace .so-actions label{display:flex;align-items:center;gap:10px;margin:0;flex-wrap:wrap}
+#workspace .so-actions select{width:auto;min-width:80px}
+#workspace .so-actions .quick-add{overflow:visible!important;margin:0;position:relative;padding:0;border:none;box-shadow:none}
+#workspace .so-actions .quick-add summary{background:#841743;color:white;border:0;border-radius:9px;padding:11px 17px}
+#workspace .so-actions .quick-add-form{margin:4px 0 0;position:absolute;inset-inline-end:0;top:100%;background:white;padding:18px;width:min(550px,85vw);box-shadow:0 10px 35px #25182521;z-index:15;border:1px solid #ddd;border-radius:10px}
+#so{--wine:#841743;--line:#e4e6eb;--quiet:#626a79;color:#212430;font-size:14px;font-variant-numeric:tabular-nums}
+#so [hidden]{display:none!important}
+#so :is(a,button,summary){text-decoration:none;cursor:pointer}
+#so .so-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 20px}
+#so .so-card,#so .so-panel{border:1px solid var(--line);background:white;border-radius:13px;box-shadow:0 2px 6px #22213003}
+#so .so-card{padding:17px 19px;display:flex;flex-direction:column}
+#so .so-card:hover{border-color:#d0abbb}
+#so .so-card a{display:block;color:inherit}
+#so .so-title,#so .so-name,#so .so-open,#so .so-pages,#so .so-tools,#so .so-zero,#so .so-find,#so .so-period summary{display:flex;align-items:center;gap:10px}
+#so .so-title,#so .so-name{font-weight:650}
+#so i{display:grid;place-items:center;flex:none;width:34px;height:34px;background:#f2f3f6;border-radius:50%;font-style:normal;font-size:12px;color:#596173}
+#so .so-title i{color:var(--wine);background:#f8edf2;border-radius:9px}
+#so .so-arrow{margin-inline-start:auto;font:normal 21px/1 Arial;color:var(--wine)}
+[dir=rtl] #so :is(.so-arrow,.so-pages button){transform:scaleX(-1)}
+#so .so-card strong{display:block;font-size:clamp(20px,1.72vw,27px);line-height:1.25;letter-spacing:-.025em;margin:15px 0 5px;overflow-wrap:anywhere;text-align:left}
+[dir=rtl] #so .so-card strong{text-align:right}
+#so .so-card small,#so .so-caption{font-weight:500;font-size:13px;color:var(--quiet);letter-spacing:normal}
+#so .so-caption{display:block;line-height:1.65}
+#so .so-card details{margin-top:auto;padding-top:9px;font-size:13px}
+#so .so-card summary{color:var(--wine);font-weight:550}
+#so details bdi.account-amount{display:block;margin-top:6px;overflow-wrap:anywhere}
+#so .so-tabs{display:flex;gap:clamp(12px,2vw,30px);border-bottom:1px solid var(--line);padding-inline:20px;overflow:auto}
+#so :is(.so-tabs,.so-head) button{background:none;box-shadow:none;white-space:nowrap;border:0;border-radius:0;color:var(--quiet);font-size:14px;min-height:0;padding:17px 0;font-weight:550;display:block;text-align:start;min-width:0}
+#so .so-tabs button[aria-pressed=true]{color:var(--wine);border-bottom:3px solid var(--wine)}
+#so .so-tabs button span{padding:3px 7px;background:#f7ebf1;color:var(--wine);border-radius:8px;font-size:12px}
+#so .so-tools{padding:16px 20px;flex-wrap:wrap;position:relative}
+#so .so-find{position:relative;flex:1 1 240px}
+#so .so-find svg{position:absolute;inset-inline-start:13px;color:var(--quiet)}
+#so .so-find input{padding-inline-start:40px;width:100%;background:white}
+#so :is(label,select,input,form){margin:0;font-size:13px;font-weight:500}
+#so :is(.so-tools select,.so-find input,.so-period summary){border:1px solid #dfe1e6;border-radius:8px;height:42px;min-height:42px;background:white}
+#so .so-tools select{width:auto;max-width:100%}
+#so .so-zero input{width:17px;height:17px;min-height:0;accent-color:var(--wine)}
+#so .so-period summary{padding:0 13px;font-size:13px}
+#so .so-period form{position:absolute;inset-inline-end:15px;top:100%;display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(385px,95%);padding:16px;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px #2014251c;background:white;z-index:10}
+#so .so-period form button:first-of-type{grid-column:1/-1}
+#so .so-row,#so .so-head{display:grid;grid-template-columns:minmax(0,1.6fr) 1fr .72fr minmax(145px,1.25fr) 1fr 1fr .85fr;gap:13px;padding:12px 20px;border-top:1px solid var(--line);align-items:center;font-weight:450;color:var(--quiet);font-size:13px}
+#so .so-head{background:#f8f9fb;padding-block:0}
+#so .so-head button{font-size:12px;padding-block:12px;white-space:normal}
+#so .so-row{min-height:61px}
+#so .so-row:hover,#so .so-row:focus-visible{background:#fbf5f8}
+#so .so-row :is(.so-name,.so-currency,.so-amount){color:#212430}
+#so .so-name,#so .so-amount{font-size:14px;overflow-wrap:anywhere}
+#so .so-amount,#so .so-head [data-sort=balance]{text-align:right;font-weight:650;padding-inline-end:8px}
+[dir=rtl] #so .so-amount,[dir=rtl] #so .so-head [data-sort=balance]{text-align:left}
+#so .so-state span{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:550;border-radius:14px;background:#f2f3f6;padding:5px 9px}
+#so .so-state span:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+#so [data-status=Available] .so-state span{color:#14735f;background:#e9f7f1}
+#so [data-status=Overdrawn] .so-state span{color:#ac332e;background:#fff0ed}
+#so [data-status=Overdrawn] .so-amount{color:#ac332e}
+#so .so-open{color:var(--wine);font-weight:600;justify-self:end}
+#so .so-pages,#so .so-empty{padding:12px 20px;border-top:1px solid var(--line);color:var(--quiet);font-size:13px}
+#so .so-pages span{margin-inline-end:auto;direction:ltr}
+#so .so-pages button{font-size:20px;background:white;border:1px solid var(--line);min-height:32px;padding:0 12px;color:var(--wine)}
+#so button:disabled{opacity:.4}
+.so-other{margin-top:20px}
+@media(max-width:1300px){
+ #so .so-card{padding:13px}
+ #so .so-row,#so .so-head{padding-inline:12px;gap:8px;grid-template-columns:1.4fr .9fr .7fr 1.22fr 1fr 1fr}
+ #so .so-open,#so .so-name i{display:none}
+}
+@media(max-width:1120px){
+ #so .so-cards{grid-template-columns:1fr 1fr}
+}
+@media(max-width:940px){
+ #so .so-head{display:flex;justify-content:space-between;flex-wrap:wrap}
+ #so .so-head :is([data-sort=kind],[data-sort=status],[data-sort=currency]){display:none}
+ #so .so-row{grid-template-columns:1fr auto auto;grid-template-areas:"name amount currency" "kind status status" "day open open";gap:5px}
+ #so .so-row .so-name{grid-area:name}
+ #so .so-day{grid-area:day}
+ #so .so-amount{grid-area:amount}
+ #so .so-currency{grid-area:currency}
+ #so .so-kind{grid-area:kind}
+ #so .so-state{grid-area:status;justify-self:end}
+ #so .so-open{display:flex;grid-area:open}
+ #so .so-tools{padding:12px}
+ #so .so-tools select{flex:1;min-width:0}
+ #so .so-period summary{padding-inline:8px}
+}
+@media(max-width:600px){
+ #so .so-cards{gap:8px}
+ #so .so-card{padding:11px}
+ #so .so-title{font-size:13px;gap:4px}
+ #so .so-title i{display:none}
+ #so .so-card strong{font-size:17px}
+ #so .so-card small{display:block}
+ #so .so-tools .so-find{flex-basis:100%}
+ #so .so-period form{grid-template-columns:minmax(0,1fr);max-height:65vh;overflow:auto}
+ #workspace .so-actions .quick-add-form{position:fixed;inset:12vh 5vw auto;width:90vw;max-height:78vh;overflow:auto}
+}
+#so details,#so details>summary,#so .so-tabs{margin:0!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;min-height:0!important}
+#so .so-tabs{padding-inline:20px!important;flex-wrap:nowrap;justify-content:flex-start;border-bottom:1px solid var(--line)!important}
+#so .so-tabs button{flex:none}
+#so .so-card details{margin-top:auto!important;padding-top:7px!important}
+#so .so-card summary{display:flex;align-items:center;gap:5px;font-size:12px!important;color:var(--wine)!important}
+#so .so-card summary::before{width:6px;height:6px}
+#so .so-period summary{border:1px solid var(--line)!important;padding-inline:10px!important;font-size:13px!important}
+#so .so-period{position:static}
+#so .so-period summary::before{display:none}
+#so .so-title .so-arrow{margin-inline-start:auto}
+#so .so-card{padding-block:15px}
+#so .so-name i{font-weight:600}
+#so .so-tools select{min-width:0}
+#so .so-cards .so-card strong{margin-top:11px}
+#so .so-pages button:disabled{cursor:default}
+#workspace .so-actions .quick-add summary svg{color:inherit}
+@media(max-width:600px){
+ #so .so-tabs{padding-inline:10px!important;gap:16px}
+ #so .so-period summary{padding-inline:6px!important;font-size:12px!important}
+ #so .so-card{padding-block:12px}
+ #so .so-row{grid-template-columns:minmax(0,1fr) minmax(0,max-content) auto}
+ #so .so-period form{inset-inline-end:2%}
+}
+#so .so-name i svg{width:17px;height:17px}
+#so .so-tools select{flex:0 1 auto;min-width:135px}
+@media(max-width:680px){
+ #so .so-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #so .so-tools select{min-width:0;width:100%;padding-inline-start:9px}
+ #so .so-tools .so-find,#so .so-period,#so .so-zero{grid-column:1/-1}
+ #so .so-period summary{justify-content:center}
+}
+@media(max-width:760px){
+ #workspace .so-actions:has(.quick-add[open]),#workspace .so-actions .quick-add[open]{width:100%}
+ #workspace .so-actions .quick-add[open] .quick-add-form{position:static;width:100%;max-height:none;overflow:visible}
+}

@@ -1,0 +1,63 @@
+<link rel="stylesheet" href="{{ app.request.basePath }}/assets/statement-overview.css?v=1">
+{% if error %}<p role="alert">{{ error|ui }}</p>{% endif %}
+{% set tabs={all:'All accounts',customer:'Customers',supplier:'Suppliers',creditor:'Creditors',bank:'Banks',safe:'Safes',employee:'Employees'} %}
+{% set cards={customer:['Customers','party','Receivables'],supplier:['Suppliers','supplier','Supplier payables'],creditor:['Creditors','payroll','Prepaid funds'],cash:['Banks and safes','cash','Cash and bank balances']} %}
+<div id="so" data-view="{{ info.view }}">
+<div class="so-cards">
+{% for key,meta in cards %}
+{% set card=overview.cards[key] %}
+<div class="so-card">
+<a data-bucket="{{ key }}" href="{{ path('office',{branch:branch,section:'statement',list:key,from:from,to:to}) }}">
+<span class="so-title"><i>{{ icon(meta[1]) }}</i>{{ meta[0]|ui }}<span class="so-arrow">›</span></span>
+<strong class="account-amount" dir="ltr">{{ card.total is null?'—':card.total }} <small>{{ info.view }}</small></strong>
+<span class="so-caption">{{ meta[2]|ui }}{% if card.total is null %} · {{ 'Rate unavailable'|ui }}{% endif %}</span>
+{% if key=='customer' %}<span class="so-caption">{{ 'In credit'|ui }} · <bdi class="account-amount">{{ overview.cards.credit.total ?? ('Rate unavailable'|ui) }} {{ info.view }}</bdi></span>{% endif %}
+</a>
+{% if card.parts or (key=='customer' and overview.cards.credit.parts) %}
+<details><summary>{{ 'Original currencies'|ui }}</summary>
+{% for c,value in card.parts %}<bdi class="account-amount">{{ value }} {{ c }}</bdi>{% endfor %}
+{% if key=='customer' and overview.cards.credit.parts %}{{ 'In credit'|ui }}{% for c,value in overview.cards.credit.parts %}<bdi class="account-amount">{{ value }} {{ c }}</bdi>{% endfor %}{% endif %}
+</details>{% endif %}
+</div>
+{% endfor %}
+</div>
+<div class="so-panel">
+<nav class="so-tabs" aria-label="{{ 'Account type'|ui }}" hidden>
+{% for key,label in tabs %}<button type="button" data-kind="{{ key }}" aria-pressed="{{ key=='all'?'true':'false' }}">{{ label|ui }}{% if key=='all' %} <span>{{ overview.rows|length }}</span>{% endif %}</button>{% endfor %}
+</nav>
+<div class="so-tools">
+<label class="so-find" hidden>{{ icon('search') }}<input type="search" placeholder="{{ 'Search name, account number or code'|ui }}" aria-label="{{ 'Search accounts'|ui }}"></label>
+<select id="so-currency" hidden aria-label="{{ 'Currency'|ui }}"><option value="">{{ 'All currencies'|ui }}</option>{% for c in overview.currencies|keys %}<option>{{ c }}</option>{% endfor %}</select>
+<select id="so-status" hidden aria-label="{{ 'Balance status'|ui }}"><option value="">{{ 'All statuses'|ui }}</option>{% for status in overview.statuses|keys %}<option value="{{ status }}">{{ status|ui }}</option>{% endfor %}</select>
+<details class="so-period"><summary>{{ icon('calendar') }}<bdi>{{ from }} – {{ to }}</bdi></summary>
+<form method="get">{% if branch %}<input type="hidden" name="branch" value="{{ branch }}">{% endif %}<input type="hidden" name="in" value="{{ info.view }}">
+<label>{{ 'From'|ui }}<input type="date" name="from" value="{{ from }}" required></label>
+<label>{{ 'Through'|ui }}<input type="date" name="to" value="{{ to }}" required></label>
+<button>{{ 'Apply filters'|ui }}</button>
+{% for code,text in {month:'This month',last:'Last month',year:'Year to date',all:'From the start'} %}<button class="secondary" name="period" value="{{ code }}" formnovalidate>{{ text|ui }}</button>{% endfor %}
+</form></details>
+<label class="so-zero" hidden><input type="checkbox" checked> {{ 'Hide zero'|ui }}</label>
+</div>
+<div class="so-head">
+{% for field,label in {name:'Account',kind:'Account type',currency:'Currency',balance:'Balance',status:'Balance status',last:'Last activity'} %}
+<button type="button" data-sort="{{ field }}" {% if field=='balance' %}title="{{ 'Sort by equivalent balance'|ui }} · {{ info.view }}"{% endif %}>{{ label|ui }} <span>{{ field=='last'?'↓':'↕' }}</span></button>
+{% endfor %}
+</div>
+<div class="so-list">
+{% for row in overview.rows %}
+<a class="so-row" href="{{ path('office',{branch:branch,section:'statement',account:row.key,from:from,to:to}) }}"
+ data-account="{{ row.key }}" data-name="{{ row.name }}" data-kind="{{ row.kind }}" data-currency="{{ row.currency }}" data-status="{{ row.status }}" data-last="{{ row.last }}" data-native="{{ row.native }}" data-balance="{{ row.sort }}" data-zero="{{ row.zero?'1':'0' }}">
+<span class="so-name"><i>{% if row.kind in ['bank','safe'] %}{{ icon(row.kind=='bank'?'cash':'payroll') }}{% else %}{{ row.code ?: row.name|slice(0,2)|upper }}{% endif %}</i><bdi>{{ row.name }}</bdi></span>
+<span class="so-kind">{{ row.group|ui }}</span>
+<bdi class="so-currency">{{ row.currency }}</bdi>
+<bdi class="so-amount account-amount" dir="ltr">{{ row.amount }}</bdi>
+<span class="so-state"><span>{{ row.status|ui }}</span></span>
+<bdi class="so-day">{{ row.last ?: '—' }}</bdi>
+<span class="so-open">{{ 'Statement'|ui }} <span class="so-arrow">›</span></span>
+</a>
+{% endfor %}
+</div>
+<p class="so-empty" hidden>{{ 'No matching accounts'|ui }} <button type="button" class="secondary">{{ 'Clear filters'|ui }}</button></p>
+<div class="so-pages" hidden><span aria-live="polite"></span><button type="button" aria-label="{{ 'Previous'|ui }}">‹</button><button type="button" aria-label="{{ 'Next'|ui }}">›</button></div>
+</div></div>
+<script src="{{ app.request.basePath }}/assets/statement-overview.js?v=1" defer></script>
