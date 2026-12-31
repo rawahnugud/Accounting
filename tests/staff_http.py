@@ -298,7 +298,9 @@ with tempfile.TemporaryDirectory() as temp:
         assert 'data-section="banks" data-current' in call("/statement?list=bank")
         assert 'data-section="cash-safe" data-current' in call("/statement?list=safe")
         bank_page=call("/banks")
-        assert "studio-account-balance" in bank_page and "Book balance" in bank_page
+        assert 'class="bank-grid"' in bank_page and "Book balance" in bank_page
+        assert 'Net book balances' in bank_page and 'class="bank-filters"' in bank_page
+        assert 'class="bank-board"' not in call('/cash-safe')
         assert 'studio-responsive-report' in call("/reports?focus=sheet")
         assert 'studio-responsive-table' in call("/daily-review")
         cash_list=call("/statement?list=cash")
