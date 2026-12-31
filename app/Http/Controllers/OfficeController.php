@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Accounting\Amounts;
+use App\Accounting\LegacyLedgerRates;
 use App\Accounting\WorkPanels;
 use App\Accounting\Classification;
 use App\Accounting\WorkspaceReadModel;
@@ -1572,6 +1573,19 @@ final class OfficeController extends AbstractController
         $page=max(1,min(1000000,$query->getInt('page',1)));
         $paging=$section==='report' && $slug!=='d' && !$query->getInt('doc');
         $truncated=false;
+        $legacy=null; $pendingTotals=[];
+        $booked=$query->get('basis')==='booked';
+        if ($info['base']==='USD' && ($paging || in_array($section,['export','workbook'],true))) {
+            $legacy=new LegacyLedgerRates($books,$condition,$args);
+            if (!$booked && $legacy->documents) {
+                foreach ($totals as &$t) {
+                    if ($t['currency']==='SDG') { $t['base']+=$legacy->accounts[$t['account']] ?? 0; }
+                } unset($t);
+                if ($legacy->pending) {
+                    $pendingTotals=[Amounts::display($legacy->pendingDr,$prec['SDG']),Amounts::display($legacy->pendingCr,$prec['SDG'])];
+                }
+            }
+        }
         $journalCards=$docTotals=[];
         if ($paging) {
             // Convert both sides from booked amounts at one display rate. Native values
@@ -1583,7 +1597,8 @@ final class OfficeController extends AbstractController
             $counts=$this->rows("SELECT COUNT(DISTINCT number) AS documents,
                 SUM(CASE WHEN base_minor>0 THEN base_minor ELSE 0 END) AS dr,
                 SUM(CASE WHEN base_minor<0 THEN -base_minor ELSE 0 END) AS cr FROM ledger WHERE $condition",$args)[0];
-            $dr=$ledgerValue((int)$counts['dr']); $cr=$ledgerValue((int)$counts['cr']); $places=$prec[$view];
+            $dr=$ledgerValue((int)$counts['dr']+($booked?0:($legacy->debitDelta ?? 0)));
+            $cr=$ledgerValue((int)$counts['cr']+($booked?0:($legacy->creditDelta ?? 0))); $places=$prec[$view];
             $journalCards=['Documents'=>$counts['documents'],'Total debits'=>Amounts::display($dr,$places),
                 'Total credits'=>Amounts::display($cr,$places),'Difference'=>Amounts::display($dr-$cr,$places)];
             $offset=($page-1)*100;
@@ -1601,11 +1616,16 @@ final class OfficeController extends AbstractController
         } else {
             $lines=in_array($section,['post','dashboard'],true) ? [] : $this->rows("SELECT * FROM ledger WHERE $condition ORDER BY day DESC,number DESC,account", $args);
         }
+        if (!$booked && $legacy && $legacy->documents) {
+            foreach ($lines as &$line) { $legacy->apply($line); } unset($line);
+        }
         if ($paging) {
             foreach ($lines as $line) {
                 $n=$line['number'];
                 $docTotals[$n]??=['dr'=>0,'cr'=>0,'who'=>'','staff'=>'','booking'=>''];
-                $docTotals[$n][$line['base_minor']>0?'dr':'cr']+=abs((int)$line['base_minor']);
+                if ($line['base_minor']!==null) {
+                    $docTotals[$n][$line['base_minor']>0?'dr':'cr']+=abs((int)$line['base_minor']);
+                }
                 if (str_contains($line['account'],':') && (!$docTotals[$n]['who'] || str_starts_with($line['account'],'customer:'))) {
                     $docTotals[$n]['who']=$names[$line['account']] ?? $line['account'];
                 }
@@ -1627,31 +1647,32 @@ final class OfficeController extends AbstractController
             $l['name']=$names[$l['account']] ?? $l['account'];
             $l['amount']=Amounts::format($l['native_minor'],$prec[$l['currency']]);
             // CSV and Excel exports keep the booked reporting amounts; only the screen shows the chosen total currency.
-            $l['report']=Amounts::format($l['base_minor'],$prec[$info['base']]);
+            $l['report']=$l['base_minor']===null?'':Amounts::format($l['base_minor'],$prec[$info['base']]);
             // Screens show thousands separators like the totals; CSV and Excel keep the plain amounts above.
             if ($section==='report') {
                 $l['shown']=Amounts::display($l['native_minor'],$prec[$l['currency']]);
-                $l['shown_report']=Amounts::display($paging ? $ledgerValue((int)$l['base_minor']) : $inView($l['currency'],(int)$l['native_minor'],(int)$l['base_minor']),$prec[$view]);
+                $l['shown_report']=$l['base_minor']===null?'—':Amounts::display($paging ? $ledgerValue((int)$l['base_minor']) : $inView($l['currency'],(int)$l['native_minor'],(int)$l['base_minor']),$prec[$view]);
             }
         } unset($l);
+        $movementLabel=(!$booked && !empty($legacy->documents))?'Dated USD equivalent (blank if rate missing)':'Reporting movement';
         if ($section==='workbook') {
             $xml=static fn($s)=>htmlspecialchars((string)$s,ENT_XML1|ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
             $data='<?xml version="1.0" encoding="UTF-8"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Ledger"><Table>';
             $write=static function(array $values,bool $numeric=false) use (&$data,$xml):void {
                 $data.='<Row>';
                 foreach ($values as $i=>$v) {
-                    $type=$numeric && $i>=6?'Number':'String';
+                    $type=$numeric && $i>=6 && $v!==''?'Number':'String';
                     $data.='<Cell><Data ss:Type="'.$type.'">'.$xml($v).'</Data></Cell>';
                 }
                 $data.='</Row>';
             };
-            $write(array_map([$this->language,'label'],['Date','Document','Operation','Reference','Account','Currency','Native movement','Reporting movement']));
+            $write(array_map([$this->language,'label'],['Date','Document','Operation','Reference','Account','Currency','Native movement',$movementLabel]));
             foreach ($lines as $l) { $write([$l['day'],$l['number'],$this->language->label(Books::TYPES[$l['kind']] ?? ucfirst(str_replace('_',' ',$l['kind']))),$l['reference'],$l['name'],$l['currency'],$l['amount'],$l['report']],true); }
             return new Response($data.'</Table></Worksheet></Workbook>',200,['Content-Type'=>'application/vnd.ms-excel','Content-Disposition'=>'attachment; filename="accounting-ledger.xml"']);
         }
         if ($section==='export') {
             $file=fopen('php://temp','w+');
-            fputcsv($file,array_map([$this->language,'label'],['Date','Document','Operation','Reference','Account','Currency','Account movement','Reporting movement']));
+            fputcsv($file,array_map([$this->language,'label'],['Date','Document','Operation','Reference','Account','Currency','Account movement',$movementLabel]));
             foreach ($lines as $l) {
                 $safe=static fn($v)=>preg_match('/^[\s]*[=+@-]/',$v)?"'".$v:$v;
                 fputcsv($file,[$l['day'],$l['number'],$this->language->label(Books::TYPES[$l['kind']] ?? ucfirst(str_replace('_',' ',$l['kind']))),$safe($l['reference']),$safe($l['name']),$l['currency'],$l['amount'],$l['report']]);
@@ -2011,7 +2032,7 @@ final class OfficeController extends AbstractController
             $preview[$i]['native']=Amounts::display($e['native'],$prec[$e['currency']]);
             $preview[$i]['base']=Amounts::display($e['base'],$prec[$info['base']]);
         }
-        return $this->render('office.html.twig',['branch'=>$link]+compact('journalCards','docTotals','history','historyViews','sale','payment','section','info','metrics','dual','banks','parties','cash','fixedAssets','names','doc','lines','totals','prec','preview','previewImpact','f','aging','schedule','services','pending','back','duplicate')+['profile'=>$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [],
+        return $this->render('office.html.twig',['branch'=>$link]+compact('legacy','pendingTotals','booked','journalCards','docTotals','history','historyViews','sale','payment','section','info','metrics','dual','banks','parties','cash','fixedAssets','names','doc','lines','totals','prec','preview','previewImpact','f','aging','schedule','services','pending','back','duplicate')+['profile'=>$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [],
             'creditorFunds'=>$creditorFunds,'rateContext'=>$rateContext,'bookCash'=>$bookCash,'missingRates'=>array_keys($missingRates),'recentFilter'=>$recentFilter,'recentSales'=>$recentSales,'recentTransactions'=>$recentTransactions,'pulse'=>$pulse,'trend'=>$trend,'owe'=>$owe,'buckets'=>$buckets,'adminTypes'=>Books::ADMIN_TYPES,'truncated'=>$truncated,'page'=>$page,'paging'=>$paging,'expenseCategories'=>Books::EXPENSE_CATEGORIES,
             // Reissues and refunds pick from ticket sales, tagged with their customer so the list narrows to the chosen one.
             'recentDocs'=>$section==='post' ? $this->rows('SELECT id,reference,day,json_extract(details,\'$.passenger\') AS passenger,json_extract(details,\'$.ticket\') AS ticket,(SELECT substr(e.account,10) FROM entries e WHERE e.document_id=d.id AND e.account LIKE \'customer:%\' LIMIT 1) AS customer
