@@ -76,6 +76,9 @@
   }
   if (form.dataset.panel!=='pay') return;
   const picker=form.elements.round_payment;
+  const exact=form.elements.credited_amount;
+  const payee=form.elements.supplier||form.elements.creditor;
+  payee.addEventListener('change',()=>{ if(exact)exact.value=''; });
   const choices=document.createElement('div');
   choices.className='mt-choices';
   for (const o of picker.options) {
@@ -91,6 +94,13 @@
   let timer,version=0,controller;
   function update() {
     [...choices.children].forEach((button,i)=>button.setAttribute('aria-pressed',i===picker.selectedIndex));
+    if(exact){
+      const active=picker.value==='exact';
+      exact.closest('label').hidden=!active;
+      exact.disabled=!active;
+      exact.required=active;
+      form.querySelector('[data-credit-unit]').textContent=payee.selectedOptions[0]?.dataset.currency||'';
+    }
     const current=++version;
     clearTimeout(timer);
     controller?.abort();

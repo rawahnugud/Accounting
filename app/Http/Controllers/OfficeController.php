@@ -1019,6 +1019,11 @@ final class OfficeController extends AbstractController
                 }
             }
             $mode=$f['mode'] ?? '';
+            // Compare the payee's actual credit before committing a rounded or agreed-rate payment.
+            if ($mode==='save' && in_array($f['kind'] ?? '',['supplier_payment','repayment'],true)
+                && (!empty($f['round_payment']) || !empty($f['pair']))) {
+                $mode=$f['mode']='preview';
+            }
             if ($permissions!==null) {
                 if ($mode==='discard') {
                     $draft=$this->rows('SELECT payload FROM requests WHERE branch_id=? AND id=? AND requested_by=?',[$branch,(int)($f['draft'] ?? 0),$u['id']])[0] ?? [];
