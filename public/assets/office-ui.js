@@ -24,7 +24,7 @@
       }
     });
   }
-  const privacy = one(".finance-cards,.entry-totals,.account-amount,.statement-totals,.journal,.statement-table,.report-values") ? one(".privacy-switch") : null;
+  const privacy = one(".mt-metrics,.finance-cards,.entry-totals,.account-amount,.statement-totals,.journal,.statement-table,.report-values") ? one(".privacy-switch") : null;
   const tool = alerts || privacy;
   if (tool?.closest(".tabos-mast-actions") && one("#workspace")) {
     const home = tool.parentElement;

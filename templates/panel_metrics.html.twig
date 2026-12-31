@@ -1,0 +1,13 @@
+<div class="mt-metrics no-print">
+{% for label,value in figures %}
+<section class="mt-box">
+<h3><span>{{ icon(['statement','chart','cash','check'][loop.index0]) }}</span>{{ label|ui }}</h3>
+{% if value is iterable %}
+{% for c,amount in value %}<strong><bdi>{{ amount }} <small>{{ c }}</small></bdi></strong>{% else %}—{% endfor %}
+{% else %}
+<strong{% if label=='Low balances' %} data-low-count{% endif %}><bdi>{{ value is null?'—':value }}{% if label not in ['Documents','Team members','Low balances'] and value is not null %} <small>{{ unit }}</small>{% endif %}</bdi></strong>
+{% endif %}
+{% if notes[label]|default('') %}<small>{{ notes[label]|ui }}</small>{% endif %}
+</section>
+{% endfor %}
+</div>

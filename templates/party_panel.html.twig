@@ -1,0 +1,57 @@
+{% set clients=balanceList=='customer' %}
+{% set panel=directoryPanel %}
+{% set canPay=info.role!='viewer' and (info.permissions is null or (clients?'payments':'journal') in info.permissions) %}
+<div class="mt-tools no-print">
+<form method="get">
+{% if branch %}<input type="hidden" name="branch" value="{{ branch }}">{% endif %}
+<input type="hidden" name="list" value="{{ balanceList }}">
+<label>{{ 'From'|ui }}<input type="date" name="from" value="{{ from }}" required></label>
+<label>{{ 'Through'|ui }}<input type="date" name="to" value="{{ to }}" required></label>
+<label>{{ 'Total in'|ui }}<select name="in">{% for c in info.views %}<option {{ c==info.view?'selected' }}>{{ c }}</option>{% endfor %}</select></label>
+<button class="secondary">{{ 'Show'|ui }}</button></form>
+{% if canPay %}<a class="mt-action" href="{{ path('task',{branch:branch,task:clients?'receipt':(info.permissions is null or 'payments' in info.permissions?'supplier-payment':'repayment')}) }}">{{ icon('plus') }}{{ (clients?'Receive payment':'Top up balance')|ui }}</a>{% endif %}
+</div>
+{% set figures=clients?{'Receivables':panel.cards.customer.total,'Overdue':panel.aging?panel.metrics.due:null,'Collected':panel.metrics.in,'Customer credits':panel.cards.credit.total}:{'Available funds':panel.cards.creditor.total,'Top-ups':panel.metrics.in,'Sales cost used':panel.metrics.used,'Low balances':'—'} %}
+{% set period=from~' – '~to %}
+{% include 'panel_metrics.html.twig' with {unit:info.view,notes:{'Receivables':'Before customer credits','Overdue':panel.aging?'Open items':'Available for today only','Collected':period,'Customer credits':to,'Available funds':'Positive balances only','Top-ups':period,'Sales cost used':period,'Low balances':'Below your minimum'}} %}
+{% for k,v in figures %}{% if v is null and k!='Overdue' or (k=='Overdue' and panel.aging and v is null) %}<small>{{ k|ui }} · {{ 'Exchange rate unavailable'|ui }}</small>{% endif %}{% endfor %}
+<div class="{{ clients?'mt-pair':'mt-single' }}">
+<section class="mt-box" data-directory="{{ panel.scope }}">
+<h2>{{ (clients?'Customer balances':'Creditors')|ui }} <small data-shown></small></h2>
+<div class="mt-filters no-print">
+<input type="search" placeholder="{{ 'Search by name or code'|ui }}" aria-label="{{ 'Search by name or code'|ui }}">
+<select aria-label="{{ 'Currency'|ui }}">{% for c in ['']|merge(panel.currencies|keys) %}<option value="{{ c }}">{{ c?:'All currencies'|ui }}</option>{% endfor %}</select>
+<select aria-label="{{ 'Status'|ui }}"><option value="">{{ 'All statuses'|ui }}</option>
+{% for label in panel.statuses|keys %}<option value="{{ label }}">{{ label|ui }}</option>{% endfor %}
+{% if not clients %}<option value="low">{{ 'Low balances'|ui }}</option>{% elseif panel.aging %}<option value="late">{{ 'Overdue'|ui }}</option>{% endif %}</select>
+</div>
+<div class="mt-scroll"><table><thead><tr>
+{% for label in (clients?['Customer','Currency','Balance','Overdue','Status']:['Account','Currency','Opening balance','Top-ups','Sales cost used','Closing balance','Status']) %}<th>{{ label|ui }}</th>{% endfor %}<th></th>
+</tr></thead><tbody>
+{% for row in panel.rows %}
+{% set link=path('office',{section:'statement',branch:branch,account:row.key,list:balanceList,from:from,to:to}) %}
+<tr data-key="{{ row.key }}" data-currency="{{ row.currency }}" data-status="{{ row.status }}" data-amount="{{ row.native }}" data-late="{{ row.late?'1':'0' }}">
+<td><a href="{{ link }}"><bdi>{{ row.name }}</bdi></a> <small>{{ row.code }}</small></td><td><bdi>{{ row.currency }}</bdi></td>
+{% if not clients %}{% for n in [row.opening,row.in,row.used] %}<td><bdi>{{ n }}</bdi></td>{% endfor %}{% endif %}
+<td><bdi>{{ row.status in ['In credit','We owe']?'-' }}{{ row.amount }}</bdi></td>
+{% if clients %}<td><bdi>{{ row.late?row.due:'—' }}</bdi></td>{% endif %}
+<td><span class="mt-tag {{ row.late or row.status=='We owe'?'warn':(row.zero?'neutral':'') }}">{{ (row.late?'Overdue':row.status)|ui }}</span>
+{% if not clients %}<span class="mt-tag warn" data-low hidden>{{ 'Low balance'|ui }}</span>{% endif %}</td>
+<td><a href="{{ link }}">{{ 'Statement'|ui }}</a>
+{% if not clients %}{% if canPay and (info.permissions is null or 'payments' in info.permissions) %} · <a href="{{ path('task',{branch:branch,task:'supplier-payment',creditor:row.key|split(':')|last}) }}">{{ 'Top up'|ui }}</a>{% endif %}
+<details class="no-print"><summary>{{ 'Minimum'|ui }} <bdi data-saved></bdi></summary><label>{{ row.currency }}<input data-min type="number" min="0" step="{{ row.places?('0.'~('00000000'|slice(0,row.places-1))~'1'):'1' }}" aria-label="{{ row.name }} {{ row.currency }} {{ 'Minimum'|ui }}"></label></details>{% endif %}</td>
+</tr>{% endfor %}
+</tbody></table></div>
+<p data-empty {{ panel.rows?'hidden' }}>{{ 'No matching accounts'|ui }}</p>
+{% if not clients %}<small>{{ 'Minimum alerts are saved in this browser only. Other movements can also affect closing balances.'|ui }}</small>{% endif %}
+</section>
+{% if clients %}<aside>
+<section class="mt-box"><h2>{{ 'Receivables by age'|ui }} · {{ info.view }}</h2>
+{% for label,value in panel.bars %}
+<div class="mt-line">{{ label|ui }}<bdi>{{ value??'—' }}</bdi></div>
+{% if value is not null and panel.cards.customer.total is not null %}<progress max="{{ max(1,panel.cards.customer.total|replace({',':''})+0) }}" value="{{ value|replace({',':''}) }}"></progress>{% endif %}
+{% else %}<small>{{ 'Available for today only'|ui }}</small>{% endfor %}</section>
+<section class="mt-box"><h2>{{ 'Latest receipts'|ui }}</h2>
+{% for r in panel.recent %}<a class="mt-line" href="{{ path('office',{branch:branch,section:'statement',list:balanceList,account:r.key,from:from,to:to}) }}"><span>{{ r.name }}<small>{{ r.day }} · D-{{ r.id }}</small></span><bdi>{{ r.amount }}</bdi></a>{% else %}—{% endfor %}</section>
+</aside>{% endif %}
+</div>

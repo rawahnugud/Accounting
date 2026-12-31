@@ -1,0 +1,36 @@
+<div class="mt-tools no-print"><form method="get">
+{% if branch %}<input type="hidden" name="branch" value="{{ branch }}">{% endif %}
+<label>{{ 'Monthly payroll'|ui }}<input type="month" required name="month" value="{{ payroll.month }}"></label>
+<button class="secondary">{{ 'Show'|ui }}</button></form>
+<a class="mt-action" href="{{ path('task',{branch:branch,task:'salary-payment'}) }}">{{ icon('payroll') }}{{ 'Pay a salary'|ui }}</a></div>
+{% set figures={'Team members':payroll.rows|length,'Gross salaries':payroll.totals.gross|default([]),'Advance deductions':payroll.totals.recovery|default([]),'Remaining to pay':payroll.totals.due|default([])} %}
+{% include 'panel_metrics.html.twig' with {notes:{'Gross salaries':'Before deductions','Remaining to pay':payroll.to}} %}
+<nav class="history-tabs no-print">
+<a href="#mt-salaries" aria-current="page">{{ 'Payroll'|ui }}</a>
+<a href="#mt-advances">{{ 'Outstanding advances'|ui }}</a>
+{% if info.role=='admin' %}
+<a href="#mt-leave">{{ 'Leave calendar'|ui }}</a>
+<a href="{{ path('control',{setup:'salary terms'}) }}">{{ 'Employee salary terms'|ui }}</a>{% endif %}
+</nav>
+<section id="mt-salaries" class="mt-box">
+<h2>{{ 'Monthly payroll'|ui }} · {{ payroll.month }}</h2>
+<div class="mt-scroll"><table><thead><tr>{% for label in ['Employee','Role','Currency','Accrued salaries','Advance deductions','Net salary','Paid','Remaining to pay','Status'] %}<th>{{ label|ui }}</th>{% endfor %}<th></th></tr></thead>
+<tbody>{% for r in payroll.rows %}<tr>
+<td><strong>{{ r.name }}</strong></td><td>{{ r.job?:'—' }}</td>
+{% for n in [r.currency,r.salary,r.recovery,r.net,r.paid,r.due] %}<td><bdi>{{ n }}</bdi></td>{% endfor %}
+<td><span class="mt-tag {{ r.status=='Settled'?'':'neutral' }}">{{ r.status|ui }}</span></td>
+<td>{% if r.status=='Pending' and not r.archived %}<a href="{{ path('task',{branch:branch,task:'salary-payment',employee:r.id}) }}">{{ 'Pay salary'|ui }}</a>
+{% elseif r.receipt %}<a href="{{ path('office',{branch:branch,section:'d',doc:r.receipt}) }}">{{ 'Receipt'|ui }}</a>
+{% elseif not r.archived and r.status=='No accrual' %}<a href="{{ path('task',{branch:branch,task:'payroll',employee:r.id}) }}">{{ 'Accrue salary'|ui }}</a>{% endif %}</td></tr>
+{% else %}<tr><td colspan="10">{{ 'No matching accounts'|ui }}</td></tr>{% endfor %}</tbody></table></div>
+<small>{{ 'Remaining pay includes prior balances. Payments and deductions are shown by posting month.'|ui }}</small>
+</section>
+<div class="mt-duo"><section class="mt-box"><h2>{{ 'Payroll progress'|ui }} · {{ payroll.paid }} / {{ payroll.posted }}</h2>
+<progress max="{{ max(1,payroll.posted) }}" value="{{ payroll.paid }}"></progress>
+<small>{{ 'Settled accounts with salary posted this month'|ui }}</small></section>
+<section id="mt-advances" class="mt-box"><h2>{{ 'Outstanding advances'|ui }}</h2>
+{% for r in payroll.rows|filter(r=>r.advance matches '/[1-9]/') %}<div class="mt-line">{{ r.name }} <bdi>{{ r.advance }} {{ r.currency }}</bdi></div>{% else %}—{% endfor %}
+</section></div>
+{% if info.role=='admin' %}<section id="mt-leave" class="mt-box"><h2>{{ 'Leave calendar'|ui }} · {{ payroll.month }}</h2>
+{% for l in payroll.leave %}<div class="mt-line"><bdi>{{ l.name }}</bdi><bdi>{{ l.starts }} – {{ l.ends }}</bdi>{{ l.state|ui }}</div>{% else %}<p>{{ 'No leave recorded.'|ui }}</p>{% endfor %}
+<a href="{{ path('control',{setup:'leave decision'}) }}">{{ 'Review pending leave'|ui }}</a></section>{% endif %}
