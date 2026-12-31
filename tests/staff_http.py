@@ -983,6 +983,11 @@ with tempfile.TemporaryDirectory() as temp:
         params='?branch=99&in=USD&search=LEGACY-SDG'
         page=call('/ledger'+params)
         assert page.count('1,000.00 <small>USD</small>')==2 and 'Partial totals' in page and '13,000,000.00 SDG' in page
+        assert '1 / 2</bdi> documents included' in page and 'need historical SDG rates' in page
+        assert page.index('class="ledger-movement no-print"') < page.index('1,000.00 <small>USD')
+        pending=call('/ledger'+params+'-B')
+        assert 'No documents have a usable rate' in pending and '0.00 <small>USD' not in pending
+        assert '0 / 1</bdi>' in pending and '13,000,000.00 SDG' in pending
         assert '26,000,000.00 <small>USD</small>' in call('/ledger'+params+'&basis=booked')
         for path in ('/export','/workbook'):
             assert '1000.00' in call(path+params) and '13000000.00' in call(path+params+'&basis=booked')

@@ -9,6 +9,7 @@ final class LegacyLedgerRates
 {
     public array $documents=[];
     public array $pending=[];
+    public array $pendingAccounts=[];
     public array $accounts=[];
     public int $debitDelta=0;
     public int $creditDelta=0;
@@ -52,6 +53,7 @@ final class LegacyLedgerRates
             $k=$r['account'];
             $this->accounts[$k]=($this->accounts[$k] ?? 0)+($n>0?$delta:-$delta);
             if (isset($this->pending[$id])) {
+                $this->pendingAccounts[$k]=true;
                 if ($n>0) { $this->pendingDr+=$n; } else { $this->pendingCr-=$n; }
             }
         }

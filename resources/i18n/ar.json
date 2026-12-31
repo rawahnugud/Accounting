@@ -1,4 +1,11 @@
 {
+  "All dates": "كل التواريخ",
+  "documents included": "مستندات مشمولة في الإجمالي",
+  "need historical SDG rates": "تحتاج إلى أسعار صرف تاريخية للجنيه السوداني",
+  "Excluded activity": "الحركات المستبعدة",
+  "Debit and credit activity": "حركة المدين والدائن",
+  "These totals add up postings across the selected documents. They do not measure available cash or profit.": "هذه إجماليات الحركات في المستندات المحددة، ولا تمثل النقد المتاح أو الأرباح.",
+  "No documents have a usable rate for these totals.": "لا يتوفر سعر صرف صالح لأي من المستندات لحساب هذه الإجماليات.",
   "Exact credit": "المبلغ الفعلي",
   "Amount credited by the provider": "المبلغ الذي أضافه مقدم الخدمة",
   "For Exact credit, copy the final amount from the provider statement.": "عند اختيار المبلغ الفعلي، أدخل المبلغ النهائي كما يظهر في كشف مقدم الخدمة.",
