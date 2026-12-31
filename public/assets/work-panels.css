@@ -121,3 +121,7 @@
 #workspace .ledger-overview p{margin:0 0 12px}
 #workspace .ledger-overview bdi{display:inline-block;font-variant-numeric:tabular-nums}
 @media(max-width:600px){#workspace .ledger-scope a{flex-basis:100%}}
+#workspace .ledger-overview .history-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0;padding:12px 18px 0}
+#workspace .ledger-overview .history-tabs a{padding:8px 12px;border-radius:7px;text-decoration:none}
+#workspace .ledger-overview .history-tabs a[aria-current=page]{background:#761439;color:white}
+#workspace .ledger-overview .ledger-description{padding:0 18px;font-size:.88rem;color:var(--muted)}

@@ -506,7 +506,10 @@ with tempfile.TemporaryDirectory() as temp:
         # A deleted sale and its hidden reversal drop out of recent sales; the ledger keeps both.
         assert f'href="/d/{travel}"' in call("/dashboard")
         call("/new",dict(_token=token,amend=travel,mode="void",reason="Entered twice"))
-        assert f'href="/d/{travel}"' not in call("/dashboard") and f"D-{travel}" in call("/ledger")
+        assert f'href="/d/{travel}"' not in call("/dashboard") and f"D-{travel}" in call("/ledger?ledger_scope=audit")
+        for endpoint in ("/ledger","/export","/workbook"):
+            assert f"D-{travel}" not in call(endpoint+"?search=KRT%2FJED")
+            assert f"D-{travel}" in call(endpoint+"?ledger_scope=audit&search=KRT%2FJED")
         call("/settings",dict(_token=token,action="rate",branch=1,currency="GBP",rate="٢٬٥٠٠",day="2026-02-01"))
         assert conn.execute("SELECT rate FROM rates WHERE currency='GBP' AND effective='2026-02-01'").fetchone()==("2500",)
         # The rate form names the pair and shows cross rates between foreign currencies, read through USD.

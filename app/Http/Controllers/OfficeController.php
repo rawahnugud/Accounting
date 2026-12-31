@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Accounting\Amounts;
 use App\Accounting\LegacyLedgerRates;
+use App\Accounting\LedgerScope;
 use App\Accounting\WorkPanels;
 use App\Accounting\Classification;
 use App\Accounting\WorkspaceReadModel;
@@ -1580,12 +1581,21 @@ final class OfficeController extends AbstractController
                 WHERE m.branch_id=? AND a.kind=? AND m.native_minor $comparison 0)";
             array_push($args,$branch,$kind);
         }
+        $paging=$section==='report' && $slug!=='d' && !$query->getInt('doc');
+        $ledgerScope='active';
+        if ($paging || in_array($section,['export','workbook'],true)) {
+            $ledgerScope=match($query->get('ledger_scope')) {
+                'audit'=>'audit', 'imports'=>'imports', default=>'active',
+            };
+            [$clause,$params]=LedgerScope::filter($ledgerScope,$branch,$query->get('from') ?: '',$query->get('to') ?: '9999-12-31');
+            $where[]=$clause;
+            array_push($args,...$params);
+        }
         $condition=implode(' AND ',$where);
         // Forms need no totals, and only the ledger and its exports list lines.
         $totals=in_array($section,['post','export','workbook'],true) ? [] : $this->rows("SELECT account,currency,SUM(native_minor) AS native,SUM(base_minor) AS base FROM ledger WHERE $condition GROUP BY account,currency ORDER BY account",$args);
         // Page whole journal documents (never cut a document in half). Exports retain all filtered lines.
         $page=max(1,min(1000000,$query->getInt('page',1)));
-        $paging=$section==='report' && $slug!=='d' && !$query->getInt('doc');
         $truncated=false;
         $legacy=null; $pendingTotals=[];
         $booked=$query->get('basis')==='booked';
@@ -2046,7 +2056,7 @@ final class OfficeController extends AbstractController
             $preview[$i]['native']=Amounts::display($e['native'],$prec[$e['currency']]);
             $preview[$i]['base']=Amounts::display($e['base'],$prec[$info['base']]);
         }
-        return $this->render('office.html.twig',['branch'=>$link]+compact('legacy','pendingTotals','booked','journalCards','docTotals','history','historyViews','sale','payment','section','info','metrics','dual','banks','parties','cash','fixedAssets','names','doc','lines','totals','prec','preview','previewImpact','f','aging','schedule','services','pending','back','duplicate')+['profile'=>$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [],
+        return $this->render('office.html.twig',['branch'=>$link]+compact('ledgerScope','legacy','pendingTotals','booked','journalCards','docTotals','history','historyViews','sale','payment','section','info','metrics','dual','banks','parties','cash','fixedAssets','names','doc','lines','totals','prec','preview','previewImpact','f','aging','schedule','services','pending','back','duplicate')+['profile'=>$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [],
             'creditorFunds'=>$creditorFunds,'rateContext'=>$rateContext,'bookCash'=>$bookCash,'missingRates'=>array_keys($missingRates),'recentFilter'=>$recentFilter,'recentSales'=>$recentSales,'recentTransactions'=>$recentTransactions,'pulse'=>$pulse,'trend'=>$trend,'owe'=>$owe,'buckets'=>$buckets,'adminTypes'=>Books::ADMIN_TYPES,'truncated'=>$truncated,'page'=>$page,'paging'=>$paging,'expenseCategories'=>Books::EXPENSE_CATEGORIES,
             // Reissues and refunds pick from ticket sales, tagged with their customer so the list narrows to the chosen one.
             'recentDocs'=>$section==='post' ? $this->rows('SELECT id,reference,day,json_extract(details,\'$.passenger\') AS passenger,json_extract(details,\'$.ticket\') AS ticket,(SELECT substr(e.account,10) FROM entries e WHERE e.document_id=d.id AND e.account LIKE \'customer:%\' LIMIT 1) AS customer

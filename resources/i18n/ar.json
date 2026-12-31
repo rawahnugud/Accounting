@@ -1,4 +1,10 @@
 {
+  "Active transactions": "الحركات الفعّالة",
+  "Imported history": "سجل الاستيراد",
+  "Full audit ledger": "دفتر الأستاذ الكامل",
+  "Matching reversals and their originals are excluded when both fall within these dates.": "تُستبعد القيود الأصلية والقيود العكسية المطابقة لها إذا وقع كلاهما ضمن الفترة المحددة.",
+  "Includes imported documents and their reversals.": "يشمل المستندات المستوردة وقيودها العكسية.",
+  "Includes original postings and reversals. Both contribute to activity totals.": "يشمل القيود الأصلية والعكسية، ويُحتسب كلاهما ضمن إجمالي الحركة.",
   "All dates": "كل التواريخ",
   "documents included": "مستندات مشمولة في الإجمالي",
   "need historical SDG rates": "تحتاج إلى أسعار صرف تاريخية للجنيه السوداني",

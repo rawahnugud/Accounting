@@ -304,7 +304,14 @@ if(location.hash==='#change')open('change');})();</script>{% endif %}
 {% set hasLegacy=legacy and legacy.documents %}
 {% set hasFilters=app.request.query.get('from') or app.request.query.get('to') %}
 <section class="ledger-overview" aria-label="{{ 'General ledger'|ui }}">
+{% set ledgerViews={'active':'Active transactions','imports':'Imported history','audit':'Full audit ledger'} %}
+<nav class="history-tabs no-print" aria-label="{{ 'General ledger'|ui }}">
+{% for key,label in ledgerViews %}
+<a href="{{ path('office',app.request.query.all|merge({branch:branch,section:'ledger',ledger_scope:key,page:1})) }}" {{ ledgerScope==key?'aria-current="page"' }}>{{ label|ui }}</a>
+{% endfor %}
+</nav>
 <div class="ledger-scope">
+<strong class="print-only">{{ ledgerViews[ledgerScope]|ui }}</strong>
 <strong>{{ 'Documents'|ui }} · <bdi>{{ matches|number_format }}</bdi></strong>
 <span>{% if not hasFilters %}{{ 'All dates'|ui }}{% else %}
 {% if app.request.query.get('from') %}{{ 'From'|ui }} <bdi>{{ app.request.query.get('from') }}</bdi>{% endif %}
@@ -312,6 +319,7 @@ if(location.hash==='#change')open('change');})();</script>{% endif %}
 {% endif %}</span>
 <a class="no-print" href="{{ path('office',{branch:branch,section:'dashboard'}) }}">{{ 'Cash and bank balances'|ui }}</a>
 </div>
+<p class="ledger-description">{{ {'active':'Matching reversals and their originals are excluded when both fall within these dates.','imports':'Includes imported documents and their reversals.','audit':'Includes original postings and reversals. Both contribute to activity totals.'}[ledgerScope]|ui }}</p>
 {% if hasLegacy %}
 <details class="ledger-rates"{{ missing or booked?' data-warning' }}>
 <summary>{% if booked %}{{ 'Original booked values include the 1:1 amounts.'|ui }}
@@ -340,7 +348,7 @@ if(location.hash==='#change')open('change');})();</script>{% endif %}
 </details>
 </section>
 {% endif %}
-<form method="get" class="card filter-bar workspace-filter">{% if booked %}<input type="hidden" name="basis" value="booked">{% endif %}<div class="workspace-block-title"><span class="workspace-icon">{{ icon('search') }}</span><div><h2>{{ 'Find an entry'|ui }}</h2></div></div>{% if branch %}<input type="hidden" name="branch" value="{{ branch }}">{% endif %}<div class="ledger-search-bar"><label>{{ 'Document'|ui }} · {{ 'Ticket, PNR, airline, service or reference'|ui }}<input name="search" value="{{ app.request.query.get('search') }}"></label><button>{{ icon('search') }}{{ 'Apply filters'|ui }}</button></div><details class="ledger-advanced focus-disclosure"{{ app.request.query.get('from') or app.request.query.get('to') or app.request.query.get('account') or app.request.query.get('history') or app.request.query.get('user') ? ' open' }}><summary>{{ icon('filter') }} {{ 'More filters'|ui }}</summary><div class="grid"><label>{{ 'From'|ui }}<input type="date" name="from" value="{{ app.request.query.get('from') }}"></label><label>{{ 'Through'|ui }}<input type="date" name="to" value="{{ app.request.query.get('to') }}"></label>
+<form method="get" class="card filter-bar workspace-filter"><input type="hidden" name="ledger_scope" value="{{ ledgerScope }}">{% if booked %}<input type="hidden" name="basis" value="booked">{% endif %}<div class="workspace-block-title"><span class="workspace-icon">{{ icon('search') }}</span><div><h2>{{ 'Find an entry'|ui }}</h2></div></div>{% if branch %}<input type="hidden" name="branch" value="{{ branch }}">{% endif %}<div class="ledger-search-bar"><label>{{ 'Document'|ui }} · {{ 'Ticket, PNR, airline, service or reference'|ui }}<input name="search" value="{{ app.request.query.get('search') }}"></label><button>{{ icon('search') }}{{ 'Apply filters'|ui }}</button></div><details class="ledger-advanced focus-disclosure"{{ app.request.query.get('from') or app.request.query.get('to') or app.request.query.get('account') or app.request.query.get('history') or app.request.query.get('user') ? ' open' }}><summary>{{ icon('filter') }} {{ 'More filters'|ui }}</summary><div class="grid"><label>{{ 'From'|ui }}<input type="date" name="from" value="{{ app.request.query.get('from') }}"></label><label>{{ 'Through'|ui }}<input type="date" name="to" value="{{ app.request.query.get('to') }}"></label>
 <label>{{ 'Account or statement'|ui }}<select name="account"><option value="">{{ 'All accounts'|ui }}</option>{% for k,n in names %}<option value="{{ k }}" {{ app.request.query.get('account')==k?'selected' }}>{{ n }}</option>{% endfor %}</select></label>
 <label>{{ 'Transaction history'|ui }}<select name="history"><option value="">{{ 'All'|ui }}</option>{% for key,label in historyViews %}<option value="{{ key }}" {{ history==key?'selected' }}>{{ label|ui }}</option>{% endfor %}</select></label>
 <label>{{ 'Staff'|ui }}<select name="user"><option value="">{{ 'All staff'|ui }}</option>{% for s in staff %}<option value="{{ s.id }}" {{ app.request.query.get('user')==s.id?'selected' }}>{{ s.name }}</option>{% endfor %}</select></label></div></details></form><div class="actions page-links"><button onclick="window.print()">{{ icon('print') }}{{ 'Print / save PDF'|ui }}</button><a href="{{ path('office',app.request.query.all|merge({branch:branch,section:'export',back:null,page:null})) }}">{{ 'Download CSV'|ui }}</a> <a href="{{ path('office',app.request.query.all|merge({branch:branch,section:'workbook',back:null,page:null})) }}">{{ 'Excel workbook'|ui }}</a></div>{% endif %}
