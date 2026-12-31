@@ -1136,18 +1136,27 @@ final class OfficeController extends AbstractController
         if (in_array($section,['banks','cash-safe','staff-salaries'],true)) {
             $kind=$section==='banks' ? 'bank' : 'safe';
             $directory=array_filter($cash,static fn($account)=>$account['kind']===$kind);
+            $bankTotals=[]; $overdrawn=0; $asOf=date('Y-m-d');
             if ($section!=='staff-salaries') {
-                $balances=array_column($this->rows("SELECT account,SUM(native_minor) AS balance FROM ledger WHERE branch_id=? AND account LIKE 'cash:%' AND day<=? GROUP BY account",[$branch,date('Y-m-d')]),'balance','account');
+                $balances=array_column($this->rows("SELECT account,SUM(native_minor) AS balance FROM ledger WHERE branch_id=? AND account LIKE 'cash:%' AND day<=? GROUP BY account",[$branch,$asOf]),'balance','account');
                 foreach ($directory as &$account) {
                     $n=(int)($balances['cash:'.$account['id']] ?? 0);
                     $account['balance']=Amounts::display($n,$prec[$account['currency']]);
                     $account['negative']=$n<0;
-                    $account['balance_day']=date('Y-m-d');
+                    $account['balance_day']=$asOf;
+                    if ($section==='banks') {
+                        $unit=$account['currency'];
+                        $bankTotals[$unit]=($bankTotals[$unit] ?? 0)+$n;
+                        if ($n<0) { ++$overdrawn; }
+                    }
                 } unset($account);
+            }
+            foreach ($bankTotals as $unit=>$minor) {
+                $bankTotals[$unit]=Amounts::display($minor,$prec[$unit]);
             }
             $payroll=$section==='staff-salaries' && ($info['role']==='admin' || ($permissions!==null && $can('staff') && $info['role']==='cashier'))
                 ? $panels->payroll($parties,$r->query->get('month',''),$info['role']==='admin') : null;
-            return $this->render('work_area.html.twig',['payroll'=>$payroll,'branch'=>$link,'quickKinds'=>self::quickKinds($section)]+compact('section','info','directory','prec'));
+            return $this->render('work_area.html.twig',['payroll'=>$payroll,'branch'=>$link,'quickKinds'=>self::quickKinds($section)]+compact('section','info','directory','prec','bankTotals','overdrawn','asOf'));
         }
         // Every screen shows totals in one chosen currency: the reporting currency or any currency with a rate.
         // ?in=SDG picks it and the session remembers it. Amounts already in that currency stay as they are;

@@ -1,0 +1,47 @@
+#workspace .bank-board{container-type:inline-size;--edge:#e3e5e9;--dim:#656b76;font-variant-numeric:tabular-nums}
+#workspace .bank-board [hidden],#workspace .bank-tools [hidden],#workspace .bank-create:not([open]){display:none!important}
+#workspace :where(.bank-tools,.bank-tools a,.bank-summary,.bank-summary>span,.bank-privacy,.bank-alert,.bank-bar,.bank-tabs,.bank-tabs a,.bank-filters,.bank-filters label,.bank-name,.bank-label,.bank-item .work-statement){display:flex;align-items:center;gap:9px;margin:0}
+#workspace .bank-tools{margin-inline-start:auto;flex-wrap:wrap}
+#workspace .bank-tools a{padding:10px 14px;background:white;border:1px solid #dddfe4;color:var(--wine);border-radius:9px;text-decoration:none;font-size:14px;font-weight:600}
+#workspace :is(.bank-summary,.bank-bar,.bank-item){border:1px solid var(--edge);background:white;border-radius:12px;box-shadow:0 2px 5px #22243904}
+#workspace .bank-summary{padding:14px 18px;gap:14px;flex-wrap:wrap;margin-bottom:16px;font-size:14px}
+#workspace .bank-summary>span{border-inline-start:1px solid var(--edge);padding-inline-start:14px;flex-wrap:wrap;font-size:17px;font-weight:650}
+#workspace .bank-privacy{margin-inline-start:auto;flex-wrap:wrap}
+#workspace .bank-privacy button{display:flex;align-items:center;gap:6px;min-height:34px;padding:6px 10px;font-size:13px;color:var(--wine);border:0;box-shadow:none;background:transparent}
+#workspace .bank-unit{font-weight:650;color:var(--wine);background:#f7f0f4;font-size:12px;border-radius:6px;padding:4px 8px}
+#workspace .bank-bar{padding:5px;flex-wrap:wrap;justify-content:space-between;margin-bottom:14px}
+#workspace .bank-tabs{gap:3px;flex-wrap:wrap}
+#workspace .bank-tabs a{border-radius:7px;color:#343842;font-size:14px;font-weight:600;padding:11px 13px;text-decoration:none;gap:6px}
+#workspace :is(.bank-tabs a,.bank-tools a,.bank-privacy button):hover{background:#f8eef3}
+#workspace .bank-tabs a[aria-current]{color:white;background:var(--wine)}
+#workspace .bank-filters label{min-width:0;font-weight:400;gap:3px;padding-inline-start:10px;color:var(--dim)}
+#workspace .bank-filters :is(input,select){min-height:36px;height:36px;background-color:white;padding-block:4px;border:0;border-radius:0;box-shadow:none;font-size:14px;margin:0;width:150px}
+#workspace .bank-filters select{border-inline-start:1px solid var(--edge)}
+#workspace .bank-filters :focus-visible{outline:2px solid var(--wine)}
+#workspace .bank-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px}
+#workspace .bank-item{padding:16px 17px 0;min-width:0;margin:0;overflow-wrap:anywhere}
+#workspace .bank-name{min-height:42px;margin-bottom:16px}
+#workspace .bank-name h2{font-size:15px;line-height:1.35;letter-spacing:normal;margin:0;padding:0;border:0;display:block}
+#workspace .bank-name>span{display:grid;place-items:center;background:#f8edf2;color:var(--wine);width:33px;height:33px;border-radius:9px;flex:none}
+#workspace .bank-name .bank-unit{margin-inline-start:auto;flex:none}
+#workspace .bank-label{justify-content:space-between;font-size:13px;color:var(--dim);min-height:24px}
+#workspace .bank-item>.bank-value{display:block;text-align:inherit;font-size:clamp(21px,1.9cqi,25px);line-height:1.35;font-weight:650;margin:4px 0 18px;letter-spacing:-.6px}
+#workspace :is(.bank-negative,.bank-alert){color:#ae333f}
+#workspace .bank-label .bank-alert{padding:3px 7px;background:#fff0f0;border-radius:6px;font-size:11px;font-weight:600}
+#workspace .bank-item :is(.work-statement,details){border:0;border-top:1px solid var(--edge);color:var(--wine);padding:0;margin:0;background:none;box-shadow:none;border-radius:0}
+#workspace .bank-item :is(.work-statement,summary){padding:14px 0;font-weight:600;text-decoration:none;font-size:14px}
+#workspace .bank-item .work-statement span{margin-inline-start:auto;font:20px/1 sans-serif}
+[dir=rtl] .bank-item .work-statement span{transform:rotate(180deg)}
+#workspace .bank-item :is(.work-statement,summary):hover{text-decoration:underline}
+#workspace .bank-item .work-actions{display:grid;gap:6px;margin-bottom:12px}
+#workspace .bank-item .work-actions a{white-space:normal}
+.amounts-hidden #workspace .bank-board :is(.bank-value,.bank-alert){visibility:hidden;user-select:none}
+.amounts-hidden #workspace .bank-board .bank-value::before{content:'••••••';visibility:visible;color:#767780;position:absolute}
+@container(max-width:1160px){#workspace .bank-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container(max-width:865px){#workspace .bank-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#workspace .bank-filters{width:100%}#workspace .bank-filters label{flex:1}#workspace .bank-filters :is(input,select){min-width:0;width:100%}#workspace .bank-filters select{width:44%}}
+@container(max-width:570px){#workspace .bank-grid{grid-template-columns:1fr}#workspace .bank-summary>span{border:0;padding:0}#workspace .bank-summary strong{width:100%}#workspace .bank-privacy{margin:0}#workspace .bank-tabs{display:grid;grid-template-columns:1fr 1fr;width:100%}#workspace .bank-tabs a{padding:9px 6px;font-size:13px;justify-content:center}}
+@media(max-width:760px){#workspace .page-heading:has(.bank-tools){display:flex;flex-wrap:wrap}#workspace .bank-tools{width:100%;margin:8px 0}#workspace .bank-tools :is(a,button){font-size:13px;padding:9px}}
+#workspace .page-heading .bank-tools{margin-inline-start:auto}
+#workspace .bank-summary .bank-privacy{margin-inline-start:auto}
+[dir=rtl] #workspace .bank-item>.bank-value{text-align:right}
+@media(max-width:760px){#workspace .page-heading:has(.bank-tools) .page-heading-text{flex:1;min-width:0}}
