@@ -572,12 +572,17 @@ final class Books
                 $before=$lines[0]['native'];
                 $mode=(string)$f['round_payment'];
                 $rounded=match($mode) {
+                    'exact'=>Amounts::parse((string)($f['credited_amount'] ?? ''),$places),
                     'down'=>intdiv($before,$unit)*$unit,
                     'up'=>intdiv($before+$unit-1,$unit)*$unit,
                     '1','nearest'=>Amounts::ratio($before,1,$unit)*$unit,
                     default=>throw new DomainException('Choose a valid rounding method.')
                 };
                 $meta['round_direction']=$mode==='1'?'nearest':$mode;
+                if ($mode==='exact') {
+                    if (!$rounded) { throw new DomainException('Enter a positive credited amount.'); }
+                    $meta['credited_amount']=Amounts::format($rounded,$places);
+                }
                 if (!$rounded) { throw new DomainException('Rounding would reduce the payment to zero. Turn off rounding.'); }
                 $delta=$rounded-$before;
                 $adjustment=Amounts::display($before,$places).' '.$currency.' → '.Amounts::display($rounded,$places).' '.$currency

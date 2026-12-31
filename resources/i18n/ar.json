@@ -1,4 +1,11 @@
 {
+  "Exact credit": "المبلغ الفعلي",
+  "Amount credited by the provider": "المبلغ الذي أضافه مقدم الخدمة",
+  "For Exact credit, copy the final amount from the provider statement.": "عند اختيار المبلغ الفعلي، أدخل المبلغ النهائي كما يظهر في كشف مقدم الخدمة.",
+  "Check against the provider statement": "طابق المبلغ مع كشف مقدم الخدمة",
+  "If different, choose Edit details and Exact credit.": "إذا اختلف المبلغ، اختر تعديل التفاصيل ثم المبلغ الفعلي.",
+  "Enter a positive credited amount.": "أدخل مبلغًا فعليًا أكبر من صفر.",
+  "Credited amount": "المبلغ الفعلي",
   "Legacy SDG openings at 1:1": "الأرصدة الافتتاحية القديمة بالجنيه السوداني بسعر ١ مقابل ١",
   "Original booked values include the 1:1 amounts.": "تشمل القيم المسجلة المبالغ بسعر ١ مقابل ١.",
   "Dated estimates use saved rates effective on the original posting date. Original postings are unchanged.": "تستخدم التقديرات الأسعار المحفوظة السارية بتاريخ القيد الأصلي. لم تتغير القيود الأصلية.",

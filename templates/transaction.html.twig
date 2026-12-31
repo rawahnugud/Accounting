@@ -22,6 +22,10 @@
 {% if previewImpact.loss and kind=='sale' %}<p class="studio-loss-warning" role="alert">{{ icon('info') }} {{ 'This sale records a loss. Check the selling price, its currency and the exchange rate before confirming.'|ui }}</p>{% endif %}
 {% endif %}
 
+{% if kind in ['supplier_payment','repayment'] and (f.round_payment|default('') or f.pair|default('')) %}
+<p class="notice"><strong>{{ 'Check against the provider statement'|ui }} · <bdi>{{ preview[0].native }} {{ preview[0].currency }}</bdi></strong>
+{{ 'If different, choose Edit details and Exact credit.'|ui }}</p>
+{% endif %}
 {% if preview[0].rounding|default('') %}<p><strong>{{ 'Rounding adjustment'|ui }}</strong> <bdi dir="ltr">{{ preview[0].rounding }}</bdi></p>{% endif %}
 {% set hasFx=preview|filter(e=>e.currency!=info.base)|length>0 %}
 <div class="scroll"><table><tr><th>{{ 'Account'|ui }}</th><th>{{ 'Account movement'|ui }}</th><th>{{ 'Value in'|ui }} <bdi>{{ info.base }}</bdi></th>{% if hasFx %}<th>{{ 'Rate used in this review'|ui }}</th>{% endif %}</tr>{% for e in preview %}<tr><td>{{ names[e.account]|default(e.account) }}</td><td><bdi>{{ e.native }}</bdi> {{ e.currency }}</td><td><bdi>{{ e.base }}</bdi></td>{% if hasFx %}<td>{% if e.currency!=info.base %}<bdi>1 {{ info.base }} = {{ e.rate }} {{ e.currency }}</bdi>{% endif %}</td>{% endif %}</tr>{% endfor %}</table></div>
@@ -114,11 +118,15 @@
 <label class="mt-round">{{ 'Supplier or creditor rounding'|ui }}
 <select name="round_payment">
 <option value="">{{ 'No rounding'|ui }}</option>
+<option value="exact"{{ rounding=='exact'?' selected' }}>{{ 'Exact credit'|ui }}</option>
 <option value="down"{{ rounding=='down'?' selected' }}>{{ 'Round down'|ui }}</option>
 <option value="up"{{ rounding=='up'?' selected' }}>{{ 'Round up'|ui }}</option>
 <option value="nearest"{{ rounding in ['nearest','1']?' selected' }}>{{ 'Nearest whole unit'|ui }}</option>
 </select>
 <small>{{ 'The bank or safe amount stays unchanged. Review amounts to see the difference.'|ui }}</small></label>
+<label data-credit-input>{{ 'Amount credited by the provider'|ui }} <bdi data-credit-unit></bdi>
+<input name="credited_amount" inputmode="decimal" dir="ltr" autocomplete="off" value="{{ f.credited_amount|default('') }}">
+<small>{{ 'For Exact credit, copy the final amount from the provider statement.'|ui }}</small></label>
 {% endif %}
 {% if paying %}</div></div></section><section id="entry-payment" class="form-section entry-step"><h2>{{ 'Payment details'|ui }}</h2><div class="entry-fields"><div class="grid">{% endif %}
 {% if not travel %}{{ dateField }}{{ referenceField }}{% endif %}

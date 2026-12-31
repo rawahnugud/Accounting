@@ -1110,6 +1110,7 @@ with tempfile.TemporaryDirectory() as temp:
         assert movement[account]==6276200 and movement[f'cash:{bank}']==-1500000000
         assert conn.execute('SELECT SUM(base_minor) FROM entries WHERE document_id=?',(pid,)).fetchone()==(0,)
         assert 'value="nearest" selected' in call(f'/edit/{pid}')
+        original_payment=pid
         payment.update(pair='241',round_payment='down',reference='Rounded down')
         # The on-screen quote must match posting preview without creating a document.
         before_quote=conn.execute('SELECT COUNT(*) FROM documents').fetchone()
@@ -1157,6 +1158,22 @@ with tempfile.TemporaryDirectory() as temp:
         assert '10.00 EGP → 10.00 EGP (0.00 EGP)' in supplier_review('10','up')
         assert 'Choose a valid rounding method.' in supplier_review('10.25','invalid')
         print("PASS EGP creditor ticket, preview, statement, amendment and repayment")
+        exact=dict(payment,pair='239',round_payment='exact',credited_amount='62,760',reference='Provider credit')
+        review=submit_ticket('supplier_payment',mode='save',**exact)
+        assert '62,761.51 EGP → 62,760.00 EGP (-1.51 EGP)' in review and 'Check against the provider statement' in review
+        assert not conn.execute("SELECT id FROM documents WHERE reference='Provider credit'").fetchone()
+        assert 'Enter a positive credited amount' in submit_ticket('supplier_payment',mode='preview',**dict(exact,credited_amount='0'))
+        actor=conn.execute('SELECT name FROM users JOIN documents ON documents.user_id=users.id WHERE documents.id=?',(original_payment,)).fetchone()[0]
+        cmd=[php,'scripts/reconcile-credit.php',str(original_payment),'Rounded payment',actor,'Ticket creditor','EGP','62762','62760','SDG','15000000','239']
+        assert b'PREVIEW ONLY' in subprocess.check_output(cmd,env=env)
+        assert b'SAVED' in subprocess.check_output(cmd+['--apply'],env=env)
+        assert subprocess.run(cmd+['--apply'],env=env,capture_output=True).returncode!=0
+        corrected=conn.execute("SELECT MAX(id) FROM documents WHERE reference='Rounded payment'").fetchone()[0]
+        edit=call(f'/edit/{corrected}')
+        assert 'value="exact" selected' in edit and 'value="62760.00"' in edit
+        statement=call('/statement?account='+account+'&from=2026-12-01&to=2026-12-31')
+        assert '62,760.00' in statement and '62,762.00' not in statement and '62,761.51' not in statement and 'Rounding adjustment' not in statement
+        print('PASS exact provider credit, preview, balanced amendment, retry protection and clean statement')
         print("PASS optional supplier and creditor rounding with unchanged bank amount and pair rate")
         submit_ticket('sale',**{**ticket,'supplier':'creditor:new','new_supplier':'New EGP creditor','reference':'New EGP ticket','commission':'5%'})
         new_id=conn.execute("SELECT id FROM documents WHERE reference='New EGP ticket'").fetchone()[0]
