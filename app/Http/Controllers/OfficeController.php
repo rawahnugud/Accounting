@@ -626,14 +626,17 @@ final class OfficeController extends AbstractController
                         }
                     }
                     if ($this->rows("SELECT 1 FROM requests WHERE branch_id=? AND state='pending' LIMIT 1",[$old['branch_id']])) { throw new DomainException('Resolve unfinished entries before changing currency.'); }
-                    $run("UPDATE $table SET currency=? WHERE id=?",[$newCurrency,$id]);
+
                 }
                 if ($type!==$old['kind']) {
                     if ($bank || ($f['confirm_type'] ?? '')!=='1') { throw new DomainException('Confirm the account type correction.'); }
                     return json_encode((new AccountTypeCorrection($this->db,$actor))->change($old,$type,$new,$note,$reason),JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
                 }
-                if ($bank) { $run('UPDATE cash_accounts SET name=? WHERE id=?',[$new,$id]); }
-                else { $run('UPDATE parties SET name=?,detail=? WHERE id=?',[$new,$note,$id]); }
+                if ($this->rows("SELECT id FROM $table WHERE branch_id=? AND kind=? AND name=? AND currency=? AND id<>?",[$old['branch_id'],$type,$new,$newCurrency,$id])) {
+                    throw new DomainException('An account with this name, type and currency already exists.');
+                }
+                if ($bank) { $run('UPDATE cash_accounts SET name=?,currency=? WHERE id=?',[$new,$newCurrency,$id]); }
+                else { $run('UPDATE parties SET name=?,detail=?,currency=? WHERE id=?',[$new,$note,$newCurrency,$id]); }
                 return json_encode(['account'=>$key,'before'=>$old,'name'=>$new,'currency'=>$newCurrency,'detail'=>$bank?'':$note,'reason'=>$reason],JSON_UNESCAPED_UNICODE);
             }
             $keys=[$key,$old['kind']==='employee'?'advance:'.$id:$key];
@@ -749,6 +752,9 @@ final class OfficeController extends AbstractController
             // Saving a rate on a date that already has one corrects it.
             $run('INSERT OR REPLACE INTO rates VALUES (?,?,?,?)',[$branch,$currency,$day,$stored]); break;
         case 'cash':
+            if ($this->rows('SELECT id FROM cash_accounts WHERE branch_id=? AND kind=? AND name=? AND currency=?',[$branch,$f['kind'],$this->field($f,'name'),$currency])) {
+                throw new DomainException('An account with this name, type and currency already exists.');
+            }
             $run('INSERT INTO cash_accounts(company_id,branch_id,name,kind,currency) SELECT company_id,id,?,?,? FROM branches WHERE id=?',
                 [$this->field($f,'name'),$f['kind'],$currency,$branch]); break;
         case 'fixed asset':
@@ -764,6 +770,9 @@ final class OfficeController extends AbstractController
             (new Classification($this->db))->review($branch,$actor,$key,$record[0]['currency'],$this->field($f,'day'),$this->field($f,'amount'),$this->field($f,'reason'));
             return json_encode(['account'=>$key,'day'=>$f['day'],'noncurrent'=>$f['amount'],'reason'=>$f['reason']],JSON_UNESCAPED_UNICODE);
         case 'party':
+            if ($this->rows('SELECT id FROM parties WHERE branch_id=? AND kind=? AND name=? AND currency=?',[$branch,$f['kind'],$this->field($f,'name'),$currency])) {
+                throw new DomainException('An account with this name, type and currency already exists.');
+            }
             $run('INSERT INTO parties(branch_id,kind,name,currency,detail) VALUES (?,?,?,?,?)',[$branch,$f['kind'],$this->field($f,'name'),$currency,$note]); break;
         case 'user':
             $email=$this->field($f,'email');
@@ -777,7 +786,7 @@ final class OfficeController extends AbstractController
                 $employeeId=$employee['id'];
             } else {
                 $salaryCurrency=($f['salary_currency'] ?? '') ?: ($this->rows('SELECT c.reporting_currency FROM branches b JOIN companies c ON c.id=b.company_id WHERE b.id=?',[$branch])[0]['reporting_currency'] ?? '');
-                $existing=$this->rows("SELECT id FROM parties WHERE branch_id=? AND kind='employee' AND name=?",[$branch,$name]);
+                $existing=$this->rows("SELECT id FROM parties WHERE branch_id=? AND kind='employee' AND name=? AND currency=?",[$branch,$name,$salaryCurrency]);
                 if ($existing) { throw new DomainException('Select the existing employee profile for this login.'); }
                 $run("INSERT INTO parties(branch_id,kind,name,currency) VALUES (?,'employee',?,?)",[$branch,$name,$salaryCurrency]);
                 $employeeId=$this->db->lastInsertId();

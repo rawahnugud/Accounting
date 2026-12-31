@@ -15,7 +15,7 @@ final class Migration
 {
     private ?array $ticketDocuments=null;
     public const ACCOUNTS=['type','name','currency','details'];
-    public const TRANSACTIONS=['type','date','reference','customer','supplier','creditor','bank','side','amount','currency','cost','cost_currency','commission','rate','passenger','ticket','pnr','airline','route','service','note'];
+    public const TRANSACTIONS=['type','date','reference','customer','supplier','creditor','bank','side','amount','currency','cost','cost_currency','commission','rate','passenger','ticket','pnr','airline','route','service','note','customer_currency','supplier_currency','creditor_currency','bank_currency'];
     public const KINDS=['opening','opening_party','sale','receipt','supplier_payment','customer_refund','supplier_refund','liability','loan','repayment','fee','deposit','withdrawal'];
     private const DETAILS=['passenger','ticket','pnr','airline','route','service','note'];
     // Fixed so the same row always gets the same request key and a second import of a file is recognised.
@@ -59,8 +59,8 @@ final class Migration
                 UNION ALL SELECT kind,name,currency,'' FROM cash_accounts WHERE branch_id=? ORDER BY 1,2",[$this->branch,$this->branch]));
         }
         $names=[];
-        foreach ($this->books->rows("SELECT kind||':'||id AS k,name FROM parties WHERE branch_id=? UNION ALL SELECT 'cash:'||id,name FROM cash_accounts WHERE branch_id=?",[$this->branch,$this->branch]) as $r) {
-            $names[$r['k']]=$r['name'];
+        foreach ($this->books->rows("SELECT kind||':'||id AS k,name,currency FROM parties WHERE branch_id=? UNION ALL SELECT 'cash:'||id,name,currency FROM cash_accounts WHERE branch_id=?",[$this->branch,$this->branch]) as $r) {
+            $names[$r['k']]=$r;
         }
         $rows=[];
         foreach ($this->books->rows("SELECT d.kind,d.day,d.reference,d.details,group_concat(e.account) AS accounts FROM documents d JOIN entries e ON e.document_id=d.id
@@ -70,7 +70,11 @@ final class Migration
             $row=['type'=>$d['kind'],'date'=>$d['day'],'reference'=>$d['reference'],'side'=>$m['side'] ?? '','amount'=>$m['amount'] ?? '','currency'=>$m['source'] ?? '',
                 'cost'=>$m['cost'] ?? '','cost_currency'=>($m['cost'] ?? '')!=='' ? ($m['cost_currency'] ?? '') : '','commission'=>$m['commission'] ?? '','rate'=>$m['override'] ?? ''];
             foreach (explode(',',$d['accounts']) as $a) {
-                if (isset($names[$a])) { $row[str_starts_with($a,'cash:')?'bank':strtok($a,':')]=$names[$a]; }
+                if (isset($names[$a])) {
+                    $type=str_starts_with($a,'cash:')?'bank':strtok($a,':');
+                    $row[$type]=$names[$a]['name'];
+                    $row[$type.'_currency']=$names[$a]['currency'];
+                }
             }
             foreach (self::DETAILS as $k) { $row[$k]=$m[$k] ?? ''; }
             $rows[]=$row;
@@ -224,6 +228,10 @@ final class Migration
      */
     private function key(array $row): array
     {
+        // Preserve request keys for files made before account currencies were optional columns.
+        foreach (['customer_currency','supplier_currency','creditor_currency','bank_currency'] as $field) {
+            if (($row[$field] ?? '')==='') { unset($row[$field]); }
+        }
         $with=$row;
         if (($row['commission'] ?? '')==='') { unset($row['commission']); }
         $sig=json_encode($row,JSON_THROW_ON_ERROR);
@@ -241,10 +249,9 @@ final class Migration
             : throw new DomainException('Type must be customer, supplier, creditor, employee, bank or safe.'));
         if ($name==='' || strlen($name)>200) { throw new DomainException('Enter the account name (up to 200 characters).'); }
         if (!$this->books->rows('SELECT code FROM currencies WHERE code=?',[$currency])) { throw new DomainException("Add the currency \"$currency\" in the control panel first."); }
-        $old=$this->books->rows("SELECT id,currency FROM $table WHERE branch_id=? AND kind=? AND name=?",[$this->branch,$type,$name]);
+        $old=$this->books->rows("SELECT id,currency FROM $table WHERE branch_id=? AND kind=? AND name=? AND currency=?",[$this->branch,$type,$name,$currency]);
         if ($old) {
             if ($table==='parties' && $this->books->rows('SELECT 1 FROM archived_parties WHERE party_id=?',[$old[0]['id']])) { throw new DomainException('This account is archived.'); }
-            if ($old[0]['currency']!==$currency) { throw new DomainException("$name already exists in {$old[0]['currency']}."); }
             return ['Already exists',null];
         }
         if ($table==='parties') {
@@ -288,8 +295,7 @@ final class Migration
         return $id;
     }
 
-    /** Legacy names can be shared by different currency ledgers. Keep existing names and
-     * give a new currency ledger a unique, visible name instead of posting to a foreign-currency account. */
+    /** Keep matching legacy currency suffixes without adding them to new accounts. */
     private function statementPartyName(string $kind,string $name,string $currency): string
     {
         $qualified=$name.' ('.$currency.')';
@@ -301,13 +307,9 @@ final class Migration
             if ($current['kind']===$kind) { return $current['name']; }
             if ($before['kind']===$kind) { throw new DomainException('This statement account was reclassified. Select its corrected account type.'); }
         }
-        $find=fn($n)=>$this->books->rows('SELECT currency FROM parties WHERE branch_id=? AND kind=? AND name=?',
-            [$this->branch,$kind,$n])[0]['currency'] ?? null;
-        $plain=$find($name);
-        if ($plain===$currency) { return $name; }
-        $other=$find($qualified);
-        if ($other===$currency || $plain!==null) { return $qualified; }
-        return $name;
+        $find=fn($n)=>$this->books->rows('SELECT id FROM parties WHERE branch_id=? AND kind=? AND name=? AND currency=?',
+            [$this->branch,$kind,$n,$currency]);
+        return !$find($name) && $find($qualified) ? $qualified : $name;
     }
 
     private function transaction(array $r,string $key,string $alias): array
@@ -320,8 +322,15 @@ final class Migration
         foreach (self::DETAILS as $k) { $f[$k]=$r[$k]; }
         foreach (['customer','supplier','creditor','bank'] as $type) {
             if ($r[$type]==='') { continue; }
-            $id=$this->books->rows($type==='bank' ? 'SELECT id FROM cash_accounts WHERE branch_id=? AND name=?' : "SELECT id FROM parties WHERE branch_id=? AND name=? AND kind='$type'",
-                [$this->branch,$r[$type]])[0]['id'] ?? throw new DomainException(ucfirst($type)." \"{$r[$type]}\" is not set up. Load it in the accounts file first.");
+            // A payment may be in a different currency from the account being paid.
+            $sql=$type==='bank' ? 'SELECT id FROM cash_accounts WHERE branch_id=? AND name=?'
+                : "SELECT id FROM parties WHERE branch_id=? AND name=? AND kind='$type'";
+            $params=[$this->branch,$r[$type]];
+            $currency=strtoupper(trim($r[$type.'_currency']));
+            if ($currency!=='') { $sql.=' AND currency=?'; $params[]=$currency; }
+            $matches=$this->books->rows($sql,$params);
+            if (count($matches)>1) { throw new DomainException("Multiple accounts match. Check {$type}_currency and the account name."); }
+            $id=$matches[0]['id'] ?? throw new DomainException(ucfirst($type)." \"{$r[$type]}\" is not set up. Load it in the accounts file first.");
             $f[$type==='bank'?'cash':$type]=(string)$id;
         }
         return $this->post($f,$alias);
