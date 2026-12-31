@@ -1,0 +1,31 @@
+<div class="ledger-analysis no-print">
+<h3>{{ 'Activity by type'|ui }} · <bdi>{{ info.view }}</bdi></h3>
+{% if breakdown.missing %}<p>{{ 'Documents without a rate are omitted from this breakdown.'|ui }}</p>{% endif %}
+{% if breakdown.groups %}
+<div class="scroll"><table>
+<thead><tr><th>{{ 'Transaction'|ui }}</th><th>{{ 'Documents'|ui }}</th><th>{{ 'Debit'|ui }}</th><th>{{ 'Credit'|ui }}</th></tr></thead>
+<tbody>
+{% for kind,row in breakdown.groups %}
+<tr><td>{{ (types[kind]|default(kind|replace({'_':' '})|capitalize))|ui }}</td><td>{{ row.count|number_format }}</td><td><bdi>{{ row.dr }}</bdi></td><td><bdi>{{ row.cr }}</bdi></td></tr>
+{% endfor %}
+<tr class="ledger-sum"><th>{{ 'Included activity'|ui }}</th><td>{{ breakdown.total.count|number_format }}</td><td><bdi>{{ breakdown.total.dr }}</bdi></td><td><bdi>{{ breakdown.total.cr }}</bdi></td></tr>
+</tbody></table></div>
+{% if info.view!=info.base %}<small>{{ 'Totals are converted before rounding. Displayed rows may differ slightly when added.'|ui }}</small>{% endif %}
+{% else %}<p>{{ 'No valued documents in this selection.'|ui }}</p>{% endif %}
+{% if excluded and (excluded.total.count or excluded.missing) %}
+<div class="ledger-excluded"><strong>{{ 'Excluded reversal activity'|ui }}</strong>
+<span>{{ 'Documents'|ui }} · {{ (excluded.total.count+excluded.missing)|number_format }}</span>
+{% if excluded.total.count %}<span>{{ 'Debit'|ui }} <bdi>{{ excluded.total.dr }} {{ info.view }}</bdi></span>
+<span>{{ 'Credit'|ui }} <bdi>{{ excluded.total.cr }} {{ info.view }}</bdi></span>{% endif %}
+{% if excluded.missing %}<span>{{ 'Rate needed'|ui }} · {{ excluded.missing|number_format }}</span>{% endif %}
+<a href="{{ path('office',ledgerQuery|merge({ledger_scope:'audit',page:1,explain:null})) }}">{{ 'View audit ledger'|ui }}</a></div>
+{% endif %}
+{% if breakdown.largest %}
+<h3>{{ 'Largest documents'|ui }} · <bdi>{{ info.view }}</bdi></h3>
+<div class="scroll"><table><thead><tr><th>{{ 'Document'|ui }}</th><th>{{ 'Date'|ui }}</th><th>{{ 'Debit'|ui }}</th><th>{{ 'Credit'|ui }}</th></tr></thead><tbody>
+{% for id,row in breakdown.largest %}
+<tr><td><a href="{{ id starts with 'D-' ? path('office',{branch:branch,section:'d',doc:id|slice(2),back:here}) : path('office',{branch:branch,section:'ledger',number:id}) }}"><bdi>{{ id }}</bdi></a></td><td><bdi>{{ row.day }}</bdi></td><td><bdi>{{ row.dr }}</bdi></td><td><bdi>{{ row.cr }}</bdi></td></tr>
+{% endfor %}
+</tbody></table></div>
+{% endif %}
+</div>

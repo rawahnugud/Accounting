@@ -60,11 +60,6 @@
     };
     document.querySelectorAll('[data-backup]').forEach(a=>a.onclick=()=>{ one('#database-backup').open=true; });
   }
-  const ledger=one('[data-mt-ledger]');
-  if (ledger) {
-    const fold=one('.journal-fold');
-    if (fold && ledger.querySelector('.journal-toggle[aria-expanded=true]')) fold.click();
-  }
   const form=one('form[data-panel]');
   if (!form) return;
   const review=form.querySelector('[value=preview]');

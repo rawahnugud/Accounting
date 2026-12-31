@@ -80,7 +80,7 @@
       rows.forEach(r => r.classList.toggle('is-folded', !open));
     }};
     groups.push(group);
-    group.set(true);
+    group.set(!doc.closest('[data-mt-ledger]'));
     button.onclick = () => { group.set(!group.open); update(); };
   });
   all.hidden = !groups.length;
