@@ -106,3 +106,22 @@
  #workspace [data-panel=sale] #entry-booking>.entry-fields>.grid,#workspace [data-panel=pay] #entry-payment .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
  #workspace [data-panel=sale] .booking-options{grid-column:1/-1}
 }
+
+/* Keep gross journal activity separate from available cash. */
+#workspace .ledger-overview{margin:0 0 16px;border:1px solid var(--line,#ddd);border-radius:12px;background:var(--paper,#fff);overflow:hidden}
+#workspace .ledger-scope{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;padding:14px 18px}
+#workspace .ledger-scope span{color:var(--muted)}
+#workspace .ledger-scope a{margin-inline-start:auto}
+#workspace .ledger-overview>details{padding:0 18px;border:0;border-top:1px solid var(--line,#ddd);border-radius:0;margin:0;background:transparent}
+#workspace .ledger-overview summary{display:list-item;cursor:pointer;padding:12px 0;line-height:1.5;white-space:normal}
+#workspace .ledger-overview summary::before{content:none}
+#workspace .ledger-overview .ledger-rates[data-warning]{background:#fff7e6;color:#754308;border-inline-start:4px solid #c48620}
+#workspace .ledger-rates[data-warning] :is(summary,a,p){color:inherit}
+#workspace .ledger-rates[open]{padding-bottom:14px}
+#workspace .ledger-overview p{margin:0 0 12px}
+#workspace .ledger-overview bdi{display:inline-block;font-variant-numeric:tabular-nums}
+@media(max-width:600px){#workspace .ledger-scope a{flex-basis:100%}}
+#workspace .ledger-overview .history-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0;padding:12px 18px 0}
+#workspace .ledger-overview .history-tabs a{padding:8px 12px;border-radius:7px;text-decoration:none}
+#workspace .ledger-overview .history-tabs a[aria-current=page]{background:#761439;color:white}
+#workspace .ledger-overview .ledger-description{padding:0 18px;font-size:.88rem;color:var(--muted)}
