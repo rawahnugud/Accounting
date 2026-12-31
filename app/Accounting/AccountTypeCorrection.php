@@ -24,8 +24,8 @@ final class AccountTypeCorrection
         if (!in_array($type,self::TYPES,true) || !in_array($old['kind'],self::TYPES,true) || ($archive && $old['kind']==='employee')) {
             throw new DomainException('Invalid account type.');
         }
-        if (!$archive && $rows('SELECT id FROM parties WHERE branch_id=? AND kind=? AND name=? AND id<>?',[$branch,$type,$name,$id])) {
-            throw new DomainException('An account with this name and type already exists. Review it before changing the account type.');
+        if (!$archive && $rows('SELECT id FROM parties WHERE branch_id=? AND kind=? AND name=? AND currency=? AND id<>?',[$branch,$type,$name,$old['currency'],$id])) {
+            throw new DomainException('An account with this name, type and currency already exists.');
         }
         $from=$old['kind'].':'.$id; $to=$type.':'.$id;
         foreach (['credit_limits'=>'party_id','supplier_fees'=>'party_id','employee_terms'=>'employee_id','employee_logins'=>'employee_id','staff_leave'=>'employee_id','supplier_checks'=>'party_id'] as $table=>$column) {

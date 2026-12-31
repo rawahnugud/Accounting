@@ -1020,9 +1020,17 @@ with tempfile.TemporaryDirectory() as temp:
         conn.execute("INSERT OR IGNORE INTO currencies VALUES ('EGP',2)")
         conn.execute("INSERT INTO rates VALUES(1,'EGP','2026-12-30','50')")
         buyer=conn.execute("INSERT INTO parties(branch_id,kind,name,currency) VALUES(1,'customer','Ticket buyer','EGP')").lastrowid
-        lender=conn.execute("INSERT INTO parties(branch_id,kind,name,currency) VALUES(1,'creditor','Ticket creditor','EGP')").lastrowid
+        duplicate=conn.execute("INSERT INTO parties(branch_id,kind,name,currency) VALUES(1,'creditor','Another creditor','EGP')").lastrowid
+        other=conn.execute("INSERT INTO parties(branch_id,kind,name,currency) VALUES(1,'creditor','Ticket creditor','SDG')").lastrowid
+        lender=conn.execute("INSERT INTO parties(branch_id,kind,name,currency) VALUES(1,'creditor','Ticket creditor - EGP','EGP')").lastrowid
         wallet=conn.execute("INSERT INTO cash_accounts(company_id,branch_id,name,kind,currency) VALUES(1,1,'Egypt safe','safe','EGP')").lastrowid
         conn.commit()
+        directory='/settings?directory=1&kind=creditor'
+        same=dict(_token=token,action='Edit account',directory='party',record=lender,account_kind='creditor',
+                  name='Ticket creditor',reason='Use the same name across currencies')
+        assert 'Saved.' in call(directory,same)
+        assert 'An account with this name, type and currency already exists.' in call(directory,dict(same,record=duplicate))
+        assert conn.execute("SELECT id,currency FROM parties WHERE kind='creditor' AND name='Ticket creditor' ORDER BY id").fetchall()==[(other,'SDG'),(lender,'EGP')]
         account=f'creditor:{lender}'
         sale_form=call('/sale?lang=en')
         assert f'value="{account}" data-currency="EGP"' in sale_form
@@ -1044,6 +1052,7 @@ with tempfile.TemporaryDirectory() as temp:
         pay=call(f'/supplier-payment?creditor={lender}&cash={wallet}')
         assert 'Pay a supplier or creditor' in pay and f'value="{account}" data-currency="EGP" selected' in pay
         assert f'data-account="{account}"' in pay and 'EGP ticket' in pay
+        assert 'EGP ticket' not in call(f'/statement?account=creditor:{other}&from=2026-12-30&to=2026-12-30')
         assert 'Repay a creditor' in call(f'/statement?account={account}&from=2026-12-30&to=2026-12-30')
         values=dict(cash=wallet,supplier=account,amount='4000',related=doc,reference='EGP combined payment')
         preview=submit_ticket('supplier_payment',mode='preview',**values)
@@ -1054,6 +1063,8 @@ with tempfile.TemporaryDirectory() as temp:
         assert conn.execute("SELECT outstanding_minor FROM open_items WHERE id=? AND account=?",(doc,account)).fetchone()==(-100000,)
         submit_ticket('repayment',cash=wallet,creditor=lender,amount='1000',related=doc)
         assert conn.execute("SELECT outstanding_minor FROM open_items WHERE id=? AND account=?",(doc,account)).fetchone()==(0,)
+        assert not conn.execute("SELECT 1 FROM entries WHERE account=?",(f'creditor:{other}',)).fetchone()
+        print('PASS same creditor name across currencies, duplicate rejection and isolated statements and payments')
         assert '<select name="round_payment">' in pay and '<option value="">No rounding</option>' in pay
         bank=conn.execute("INSERT INTO cash_accounts(company_id,branch_id,name,kind,currency) VALUES(1,1,'Test SDG bank','bank','SDG')").lastrowid
         vendor=conn.execute("INSERT INTO parties(branch_id,kind,name,currency) VALUES(1,'supplier','Test EGP vendor','EGP')").lastrowid

@@ -245,9 +245,8 @@ final class Books
                 $currency=($f[$currencyField] ?? '') ?: $base;
                 $this->one('SELECT code FROM currencies WHERE code=?',[$currency]);
                 $this->db->prepare('INSERT INTO parties(branch_id,kind,name,currency) VALUES (?,?,?,?)
-                    ON CONFLICT(branch_id,kind,name) DO NOTHING')->execute([$this->branch,$type,$name,$currency]);
-                $record=$this->one('SELECT id,currency FROM parties WHERE branch_id=? AND kind=? AND name=? AND id NOT IN (SELECT party_id FROM archived_parties)',[$this->branch,$type,$name]);
-                if ($record['currency']!==$currency) { throw new DomainException('An account with this name already uses another currency. Select the existing account.'); }
+                    ON CONFLICT(branch_id,kind,name,currency) DO NOTHING')->execute([$this->branch,$type,$name,$currency]);
+                $record=$this->one('SELECT id,currency FROM parties WHERE branch_id=? AND kind=? AND name=? AND currency=? AND id NOT IN (SELECT party_id FROM archived_parties)',[$this->branch,$type,$name,$currency]);
                 $f[$type]=(string)$record['id'];
             }
         }

@@ -1,4 +1,6 @@
 {
+  "An account with this name, type and currency already exists.": "يوجد حساب بنفس الاسم والنوع والعملة.",
+  "Each currency has its own account. For shared names in transaction CSVs, fill in customer_currency, supplier_currency, creditor_currency or bank_currency.": "لكل عملة حساب مستقل. عند تكرار الاسم في ملف عمليات CSV حدّد عملة الحساب في customer_currency أو supplier_currency أو creditor_currency أو bank_currency.",
   "Unable to display these totals in the selected currency. Showing the reporting currency instead.": "تعذر عرض هذه الإجماليات بالعملة المختارة. تُعرض الآن بعملة التقارير.",
   "Against": "مقابل",
   "Rate basis": "أساس سعر الصرف",
