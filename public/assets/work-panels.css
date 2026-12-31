@@ -1,0 +1,108 @@
+/* Scoped accounting panels. The existing header, navigation and print layouts stay independent. */
+#workspace :is(.mt-metrics,.mt-pair,.mt-settings,.mt-duo,.mt-single){display:grid;gap:16px;margin:0 0 18px;min-width:0}
+#workspace .mt-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+#workspace .mt-pair{grid-template-columns:minmax(0,2.15fr) minmax(265px,1fr);align-items:start}
+#workspace .mt-duo{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:16px}
+#workspace .mt-settings{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+#workspace .mt-box{padding:20px;min-width:0;background:var(--paper,#fff);border:1px solid var(--line,#e3e6eb);border-radius:14px;box-shadow:0 2px 6px #21132703;font-variant-numeric:tabular-nums}
+#workspace .mt-box :is(h2,h3){margin:0 0 16px;display:flex;gap:9px;align-items:center;font-size:16px;line-height:1.4;font-weight:650;letter-spacing:-.02em;padding:0;border:none}
+#workspace .mt-box h3{font-size:14px}
+#workspace .mt-box small,.mt-who,.mt-booking{font-size:12px;color:var(--muted,#626b79);line-height:1.5;font-weight:450}
+#workspace :is(.mt-icon,.mt-metrics h3 span){display:inline-grid;place-items:center;border-radius:8px;width:32px;height:32px;color:var(--wine);background:#f8edf2;flex:none}
+#workspace :is(.mt-box,.mt-action) svg{width:17px;height:17px}
+#workspace .mt-metrics strong{display:block;font-size:clamp(18px,1.65vw,28px);letter-spacing:-.035em;margin:3px 0;line-height:1.35;overflow-wrap:anywhere}
+#workspace .mt-metrics strong small{letter-spacing:0;font-weight:600}
+#workspace :is(.mt-tools,.mt-filters,.mt-tools form){display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+#workspace .mt-tools{justify-content:space-between;margin:0 0 18px}
+#workspace .mt-tools :is(label,form,select,input,button){width:auto;margin:0;min-width:0}
+#workspace :is(.mt-tools,.mt-filters) :is(select,input,button){min-height:40px;font-size:14px;padding:8px 13px;border-radius:8px}
+#workspace .mt-tools label{font-size:13px;display:grid;gap:6px}
+#workspace .mt-filters{margin:0 0 12px}
+#workspace .mt-filters select{width:auto;max-width:100%;flex:1 1 116px}
+#workspace :is(.mt-tools,.mt-filters) input[type=search]{flex:3 1 190px;min-width:0}
+#workspace .mt-action{display:inline-flex;background:var(--wine);color:#fff;border-radius:8px;gap:7px;align-items:center;font-weight:600;text-decoration:none;padding:11px 16px}
+#workspace .mt-scroll{overflow:auto;margin:0 -10px 8px}
+#workspace .mt-scroll table{width:100%;border-collapse:collapse;font-size:13px}
+#workspace .mt-scroll :is(td,th){padding:14px 10px;border:0;border-bottom:1px solid var(--line);text-align:start;white-space:nowrap;font-size:13px}
+#workspace .mt-scroll th{background:#f6f7f9;color:#545d6a;font-weight:600;font-size:12px;text-transform:none}
+#workspace .mt-scroll td:first-child a{color:inherit}
+#workspace .mt-scroll td a{font-weight:600;text-decoration:none}
+#workspace .mt-scroll td:last-child{text-align:end}
+#workspace .mt-scroll details{margin:0;padding:2px;border:0;font-size:12px;background:none}
+#workspace .mt-scroll summary{padding:3px;min-height:auto;font-size:12px}
+#workspace .mt-scroll input{width:125px;min-height:34px}
+#workspace .mt-tag{background:#e9f6f2;color:#16634f;font-size:12px;font-weight:600;padding:4px 9px;border-radius:18px}
+#workspace .mt-tag.warn{background:#fff0ed;color:#a43930}
+#workspace .mt-tag.neutral{background:#f1f3f6;color:#535c68}
+#workspace .mt-pair aside{display:grid;gap:16px;min-width:0}
+#workspace .mt-line{display:flex;align-items:center;justify-content:space-between;gap:10px;color:inherit;font-size:13px;line-height:1.6;text-decoration:none;margin-top:10px;overflow-wrap:anywhere}
+#workspace a.mt-line{padding:8px 0;border-top:1px solid var(--line)}
+#workspace .mt-line small,.mt-who,.mt-booking{display:block}
+#workspace .mt-line bdi:last-child{font-weight:650;white-space:nowrap}
+#workspace .mt-box progress{accent-color:var(--wine);height:7px;width:100%;display:block;margin:6px 0 12px;border:0;border-radius:10px;overflow:hidden}
+.mt-box progress::-webkit-progress-bar{background:#f1edf0}
+.mt-box progress::-webkit-progress-value{background:var(--wine);border-radius:10px}
+#workspace .mt-trend{height:215px;display:flex;gap:8px;align-items:end;padding:38px 0 34px;overflow:auto}
+#workspace .mt-trend>div{position:relative;display:flex;align-items:end;height:100%;min-width:100px;flex:1;border-bottom:1px solid var(--line)}
+#workspace .mt-trend span{position:relative;display:block;width:74%;margin:auto auto 0;background:#dabac9;border-radius:5px 5px 0 0;min-height:1px}
+#workspace .mt-trend div:last-child span{background:var(--wine)}
+#workspace .mt-trend span.negative{background:#c9675b}
+#workspace .mt-trend :is(small,bdi){position:absolute;inset-inline:0;text-align:center;white-space:nowrap}
+#workspace .mt-trend small{bottom:-28px}
+#workspace .mt-trend bdi{top:-23px;font-size:12px;inset-inline:-16px;font-weight:600}
+#workspace .mt-breakdown{max-height:292px;overflow:auto}
+#workspace .mt-settings h2{margin:13px 0 9px}
+#workspace .mt-settings a{display:flex;justify-content:space-between;text-decoration:none;border-top:1px solid var(--line);padding:10px 0;font-size:14px;color:inherit}
+#workspace .mt-settings a span{color:var(--wine)}
+#workspace :is(.mt-settings a:hover,.mt-box a:hover){color:var(--wine);text-decoration:underline}
+#workspace :is(.mt-box,.mt-settings,.mt-choices) [hidden],#workspace .mt-box[hidden]{display:none!important}
+#workspace .mt-choices{display:flex;grid-column:1/-1;gap:3px;padding:4px;background:#f3f4f7;border-radius:9px;flex-wrap:wrap}
+#workspace .mt-choices button{font-size:13px;background:transparent;box-shadow:none;color:#474e5d;min-height:35px;border:0;flex:1;padding:6px;white-space:normal}
+#workspace .mt-choices button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #20192822;color:var(--wine)}
+#workspace .mt-round{grid-column:1/-1}
+#workspace [data-panel] .entry-totals>div:not(:first-child){display:flex;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;border:0;background:transparent;padding:4px 0}
+#workspace [data-panel] .entry-totals>div:not(:first-child) dd{font-size:14px;font-weight:650}
+#workspace [data-panel] .entry-totals>div:first-child{background:#fcf0f5;color:var(--wine);padding:14px;border-radius:9px;border:0}
+#workspace [data-panel] .entry-totals>div:first-child dd{font-size:clamp(18px,1.5vw,25px);color:var(--wine)}
+#workspace [data-panel] .mt-internal dt{font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+#workspace [data-panel] .actions button[value=preview]{background:var(--wine);color:white;order:-1}
+#workspace [data-panel] .actions button[value=save]{background:white;color:var(--wine);border:1px solid var(--line)}
+#workspace [data-panel] .actions button:hover{filter:brightness(.93)}
+#workspace [data-panel] .entry-totals dd[data-quote=after]{color:#196754}
+#workspace .mt-booking{color:var(--wine)}
+#workspace .journal-doc:has([aria-expanded=false]) .mt-booking{display:none}
+#workspace [data-mt-ledger] .journal-doc td{background:var(--paper,#fff);padding-block:14px}
+#workspace [data-mt-ledger] .journal-doc:hover td{background:#fcf6f9}
+#workspace [data-mt-ledger] .journal-line td{background:#f8f9fb}
+#workspace [data-mt-ledger] .journal-doc td:nth-child(3){white-space:normal}
+#workspace .mt-other{margin:14px 0}
+.amounts-hidden #workspace :is(.mt-metrics strong,.mt-box td bdi,.mt-line bdi,.mt-trend,.mt-box progress,.mt-box input[data-min],.mt-box [data-saved],.mt-other p){filter:blur(7px);user-select:none}
+@media(min-width:1250px){
+ #workspace [data-panel=sale] :is(#entry-details,#entry-supplier)>.entry-fields>.grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #workspace [data-panel=sale] #entry-supplier .entry-supplier-account{grid-column:auto}
+}
+@media(max-width:1180px){
+ #workspace :is(.mt-metrics,.mt-settings){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #workspace .mt-pair{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:700px){
+ #workspace :is(.mt-duo,.mt-settings){grid-template-columns:minmax(0,1fr)}
+ #workspace .mt-metrics{gap:8px}
+ #workspace .mt-box{padding:13px}
+ #workspace .mt-box h3{font-size:13px;margin-bottom:7px}
+ #workspace .mt-box h3 span{display:none}
+ #workspace .mt-metrics strong{font-size:16px}
+ #workspace .mt-tools label{flex:1 1 110px}
+ #workspace .mt-tools label input{width:100%;min-width:0}
+ #workspace .mt-choices button{flex:1 1 40%}
+}
+.staff #workspace .report-controls>summary{display:flex;align-items:center;gap:7px;min-height:40px;padding:6px 12px;color:var(--wine);border-radius:8px;background:var(--paper);border:1px solid var(--line);width:max-content;margin-bottom:10px}
+#workspace .mt-box[id]{scroll-margin-top:100px}
+#workspace #mt-leave{margin-bottom:14px}
+#workspace [data-panel] .mt-choices button:focus-visible{outline:2px solid var(--wine)}
+#workspace .mt-trend>div{min-width:112px}
+#workspace .mt-trend bdi{font-size:11px}
+@media(min-width:1250px){
+ #workspace [data-panel=sale] #entry-booking>.entry-fields>.grid,#workspace [data-panel=pay] #entry-payment .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #workspace [data-panel=sale] .booking-options{grid-column:1/-1}
+}

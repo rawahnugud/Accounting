@@ -1,0 +1,23 @@
+<div class="mt-tools no-print"><input type="search" data-settings-search aria-label="{{ 'Search settings'|ui }}" placeholder="{{ 'Search settings'|ui }}">
+{% if not is_granted('IS_IMPERSONATOR') %}<a class="mt-action" href="#database-backup" data-backup>{{ icon('download') }}{{ 'Download backup'|ui }}</a>{% endif %}</div>
+{% set panels={
+'Banking and currencies':['cash','rate','currency','revalue','rerate'],
+'Account management':['directory','party','supplier','credit limit','supplier limit','supplier fee','installment'],
+'Staff and permissions':['access','user','approval limit','staff password','salary terms','leave','leave decision'],
+'Company settings':['company profile','company name','service category','numbering','fixed asset'],
+'Backups and imports':['backup','migration','activity'],
+'Accounting periods':['account maturity','close period']} %}
+{% set extra={rerate:'Re-rate a client',directory:'Account directory',supplier:'Register supplier',backup:'Accounting backup',migration:'Import and export',activity:'Activity log'} %}
+<div class="mt-settings">
+{% for heading,items in panels %}
+<section class="mt-box"><span class="mt-icon">{{ icon(['cash','party','user','settings','import','statement'][loop.index0]) }}</span><h2>{{ heading|ui }}</h2>
+{% for item in items %}
+{% if item!='backup' or not is_granted('IS_IMPERSONATOR') %}
+{% set url=item=='directory'?path('control',{directory:1}):(item=='supplier'?path('control',{setup:'party',kind:'supplier'}):(item=='backup'?'#database-backup':(item=='migration'?path('migration'):(item=='activity'?path('activity'):path('control',{setup:item}))))) %}
+<a href="{{ url }}" {{ item=='backup'?'data-backup' }}>{{ (extra[item]??forms[item])|ui }}<span aria-hidden="true">{{ arabic?'‹':'›' }}</span></a>
+{% endif %}
+{% endfor %}</section>
+{% endfor %}
+</div>
+<p data-none hidden>{{ 'No matching settings'|ui }}</p>
+<p class="currency-chips">{{ 'Available currencies'|ui }} {% for currency in currencies %}<bdi class="chip">{{ currency.code }}</bdi>{% endfor %}</p>

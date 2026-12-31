@@ -39,6 +39,7 @@
 {% set travel=kind in ['sale','reissue','refund'] %}
 {% set linked=kind in ['reissue','refund','receipt','customer_refund','supplier_payment','supplier_refund','repayment','salary_payment','reverse'] %}
 {% set saleEntry=kind=='sale' %}
+{% set paying=kind in ['supplier_payment','repayment'] %}
 {% set depositField=app.request.query.get('desk')=='safe' and kind in ['transfer','receipt','deposit'] and app.request.query.get('desk_field')==(kind=='transfer'?'destination':'cash') ? (kind=='transfer'?'destination':'cash') : '' %}
 {% set detailTitle=saleEntry?'Customer and service':(travel?'Customer and price':(kind=='reverse'?'Details':'Accounts')) %}
 {% set cancel=f.back|default('') ? app.request.basePath~f.back : (f.amend|default(0) ? path('office',{branch:branch,section:'d',doc:f.amend}) : '') %}
@@ -51,7 +52,7 @@
 <nav class="ticket-operation-switch" aria-label="{{ 'Ticket and service operations'|ui }}">
 <a href="{{ path('task',{branch:branch,task:'sale'}) }}" {% if kind=='sale' %}aria-current="page"{% endif %}>{{ 'New sales invoice'|ui }}</a><a href="{{ path('task',{branch:branch,task:'reissue'}) }}" {% if kind=='reissue' %}aria-current="page"{% endif %}>{{ 'Reissue'|ui }}</a>
 </nav><p class="ticket-operation-hint">{{ (kind=='reissue'?'Record only the additional charge and supplier cost for the original ticket.':'Choose a new sale or a ticket reissue before entering the details.')|ui }}</p>{% endif %}
-<form class="card task-form with-summary entry-form" method="post">{{ include('csrf.html.twig') }}
+<form class="card task-form with-summary entry-form" {% if saleEntry or paying %}data-panel="{{ paying?'pay':'sale' }}"{% endif %} method="post">{{ include('csrf.html.twig') }}
 <div class="form-main">
 {% if f.amend|default(0) %}<h2>{{ 'Amend document'|ui }} D-{{ f.amend }}</h2><input type="hidden" name="amend" value="{{ f.amend }}">{% endif %}{% if f.back|default('') %}<input type="hidden" name="back" value="{{ f.back }}">{% endif %}
 <input type="hidden" name="kind" value="{{ kind }}">{% if f.side|default('') %}<input type="hidden" name="side" value="{{ f.side }}">{% endif %}<input type="hidden" name="request_key" value="{{ f.request_key|default(key) }}">
@@ -74,10 +75,10 @@
 {% else %}{% for field in (kind=='reverse'?[]:(travel?['customer']:accounts)) %}{{ include('account_field.html.twig') }}{% endfor %}{% endif %}
 {% if travel %}<label>{{ 'Service'|ui }}<select name="service"><option value="">{{ 'Choose service'|ui }}</option>{% if f.service|default('') and f.service not in services|map(s=>s.name) %}<option value="{{ f.service }}" selected>{{ f.service|ui }}</option>{% endif %}{% for s in services %}<option value="{{ s.name }}" {{ f.service|default('')==s.name?'selected' }}>{{ s.name|ui }}</option>{% endfor %}</select></label>
 {% endif %}
-{% if travel and not saleEntry %}{{ dateField }}{% endif %}
+{% if travel %}{{ dateField }}{% endif %}
 {% if not travel and kind!='reverse' %}</div></div></section>
 <section id="entry-amount" class="form-section entry-step" aria-labelledby="entry-amount-title" tabindex="-1">
-<h2 id="entry-amount-title">{{ 'Amount and reference'|ui }}</h2><div class="entry-fields"><div class="grid">
+<h2 id="entry-amount-title">{{ (paying?'Amount and exchange rate':'Amount and reference')|ui }}</h2><div class="entry-fields"><div class="grid">
 {% endif %}
 {% if kind!='reverse' %}{% if not saleEntry %}{{ amountField }}{% endif %}
 {% if kind=='refund' %}<label>{{ 'Refund or void'|ui }}<select name="void"><option value="">{{ 'Refund'|ui }}</option><option value="1" {{ f.void|default('') ? 'selected' }}>{{ 'Void (ticket cancelled)'|ui }}</option></select><small>{{ 'Leave the amount blank for the full original price. A void with a blank supplier cost also returns the full original cost.'|ui }}</small></label>
@@ -110,7 +111,7 @@
 {% if kind in ['fee','liability'] %}<label>{{ 'Expense category'|ui }}<select name="category"><option value="">{{ 'Other expenses'|ui }}</option>{% for c in expenseCategories %}<option value="{{ c }}" {{ f.category|default('')==c?'selected' }}>{{ c|ui }}</option>{% endfor %}</select></label>{% endif %}
 {% if kind in ['supplier_payment','repayment'] %}
 {% set rounding=f.round_payment|default('') %}
-<label>{{ 'Supplier or creditor rounding'|ui }}
+<label class="mt-round">{{ 'Supplier or creditor rounding'|ui }}
 <select name="round_payment">
 <option value="">{{ 'No rounding'|ui }}</option>
 <option value="down"{{ rounding=='down'?' selected' }}>{{ 'Round down'|ui }}</option>
@@ -119,13 +120,14 @@
 </select>
 <small>{{ 'The bank or safe amount stays unchanged. Review amounts to see the difference.'|ui }}</small></label>
 {% endif %}
+{% if paying %}</div></div></section><section id="entry-payment" class="form-section entry-step"><h2>{{ 'Payment details'|ui }}</h2><div class="entry-fields"><div class="grid">{% endif %}
 {% if not travel %}{{ dateField }}{{ referenceField }}{% endif %}
-{% if travel %}<label>{{ 'Passenger name'|ui }}<input name="passenger" value="{{ f.passenger|default('') }}" {{ kind=='sale'?'required' }}></label>{% if saleEntry %}{{ dateField }}{% endif %}
+{% if travel %}<label>{{ 'Passenger name'|ui }}<input name="passenger" value="{{ f.passenger|default('') }}" {{ kind=='sale'?'required' }}></label>
 {# Each detail shows only for the services listed; Other also covers services an admin adds. A field can carry a different label per service. #}
 {% set serviceGroups=['Ticket','Visa','Hotel','Insurance','Umrah','Transfer'] %}{% set svc=f.service|default('') %}{% set group=svc in serviceGroups ? svc : (svc ? 'Other' : 'Ticket') %}
 {% set bookingFields=[['ticket','Ticket number','Ticket'],['pnr','Booking reference (PNR)','Ticket Umrah'],['pnr','Application number','Visa'],['pnr','Confirmation number','Hotel'],['pnr','Policy number','Insurance'],['pnr','Booking reference','Transfer Other'],['airline','Airline','Ticket Umrah'],['route','Route','Ticket'],['route','Pick-up and drop-off','Transfer'],['hotel','Hotel name','Hotel Umrah'],['location','Country','Visa'],['location','City','Hotel'],['location','Travel destination','Insurance Other'],['visa_type','Visa type','Visa'],['check_in','Check-in date','Hotel'],['check_in','Cover starts','Insurance'],['check_in','Departure date','Umrah'],['check_in','Transfer date','Transfer'],['check_in','Service date','Other'],['check_out','Check-out date','Hotel'],['check_out','Cover ends','Insurance'],['check_out','Return date','Umrah']] %}
 {% for advanced in [false,true] %}
-{% if advanced %}<details class="entry-options booking-options"{{ group not in ['Ticket','Umrah'] ? ' hidden' }}{{ group=='Umrah' or f.airline|default('') or (group=='Ticket' and f.route|default('')) ? ' open' }}><summary>{{ 'Airline and route'|ui }}</summary><div class="grid">{% endif %}
+{% if advanced %}<details class="entry-options booking-options"{{ group not in ['Ticket','Umrah'] ? ' hidden' }}{{ saleEntry or group=='Umrah' or f.airline|default('') or (group=='Ticket' and f.route|default('')) ? ' open' }}><summary>{{ 'Airline and route'|ui }}</summary><div class="grid">{% endif %}
 {% for d in bookingFields|filter(row=>((row[0]=='airline' or (row[0]=='route' and row[2]=='Ticket'))==advanced)) %}{% set off=group not in d[2]|split(' ') %}<label data-services="{{ d[2] }}" {{ off?'hidden' }}>{{ d[1]|ui }}<input name="{{ d[0] }}" value="{{ f[d[0]]|default('') }}" {{ d[0] starts with 'check_' ? 'type="date"' }} {{ off?'disabled' }}></label>{% endfor %}
 {% if advanced %}</div></details>{% endif %}
 {% endfor %}{% endif %}
@@ -160,14 +162,20 @@
 {% endif %}
 </div>
 <aside class="form-summary studio-entry-summary" data-entry-actions>
-<div class="studio-summary-header"><span class="studio-summary-badge">{{ (f.amend|default(0)?'Amend document':'Draft entry')|ui }}</span><h2>{{ 'Transaction summary'|ui }}</h2><p>{{ chosen|ui }}</p></div>
+<div class="studio-summary-header"><span class="studio-summary-badge">{{ (f.amend|default(0)?'Amend document':'Draft entry')|ui }}</span><h2 aria-label="{{ 'Transaction summary'|ui }}">{{ (saleEntry?'Sale summary':(paying?'Payment summary':'Transaction summary'))|ui }}</h2><p>{{ chosen|ui }}</p></div>
 {% if kind!='reverse' %}<p class="studio-summary-empty">{{ 'Enter an amount to see the summary.'|ui }}</p>{% endif %}
 <small class="entry-keyboard-hint"><kbd>Ctrl</kbd> + <kbd>↵</kbd> {{ 'Review amounts'|ui }}</small>
 {% if depositField %}<p class="entry-cash-target" data-entry-destination="{{ depositField }}" hidden>{{ 'Receiving safe'|ui }}: <bdi></bdi></p>{% endif %}
 {% if saleEntry %}<p class="entry-fx-message" data-fx-review hidden>{{ 'Review the exchange rate and converted amounts before posting.'|ui }}</p>{% endif %}
 
-{% if kind!='reverse' %}<dl class="entry-totals" aria-label="{{ 'Summary'|ui }}" hidden>{% if travel %}<div><dt>{{ ({sale:'Selling price',reissue:'Additional selling price'}[kind]|default('Amount'))|ui }}</dt><dd data-sum="amount">—</dd></div><div><dt>{{ 'Supplier cost'|ui }}</dt><dd data-sum="cost">—</dd></div>{% if kind=='sale' %}<div hidden><dt>{{ 'Margin'|ui }}</dt><dd data-sum="margin">—</dd></div>{% endif %}<div class="total"><dt>{{ 'Gross profit'|ui }}</dt><dd data-sum="profit">—</dd></div>
-{% else %}<div class="total"><dt>{{ (depositField=='destination'?'Amount sent':'Amount')|ui }}</dt><dd data-sum="amount">—</dd></div>{% endif %}</dl>{% endif %}
+{% if kind!='reverse' %}<dl class="entry-totals" aria-label="{{ 'Summary'|ui }}" hidden>{% if travel %}<div><dt>{{ ({sale:'Customer total',reissue:'Additional selling price'}[kind]|default('Amount'))|ui }}</dt><dd data-sum="amount">—</dd></div>{% if saleEntry %}
+{% for k,label in {client:'Customer',unit:'Statement currency',count:'Passengers'} %}<div hidden><dt>{{ label|ui }}</dt><dd data-sum="{{ k }}"></dd></div>{% endfor %}
+<div class="mt-internal" hidden><dt>{{ 'Internal only'|ui }}</dt></div>{% endif %}<div><dt>{{ 'Supplier cost'|ui }}</dt><dd data-sum="cost">—</dd></div>{% if kind=='sale' %}<div hidden><dt>{{ 'Margin'|ui }}</dt><dd data-sum="margin">—</dd></div>{% endif %}<div class="total"><dt>{{ 'Gross profit'|ui }}</dt><dd data-sum="profit">—</dd></div>
+{% else %}<div class="total"><dt>{{ (paying?'Bank or safe deduction':(depositField=='destination'?'Amount sent':'Amount'))|ui }}</dt><dd data-sum="amount">—</dd></div>
+{% if paying and not f.amend|default(0) %}
+{% for k,label in {adjustment:'Rounding adjustment',received:'Amount received',before:'Balance before',after:'Balance after'} %}
+<div hidden><dt>{{ label|ui }}</dt><dd data-quote="{{ k }}"></dd></div>{% endfor %}
+{% endif %}{% endif %}</dl>{% endif %}
 <div class="actions"><button name="mode" value="save">{{ icon('save') }}{{ (f.amend|default(0)?'Save changes':(kind=='sale'?'Save sale':'Save transaction'))|ui }}</button><button class="secondary entry-review-button" name="mode" value="preview">{{ icon('check') }}{{ 'Review amounts'|ui }}</button>{% if cancel %}<a href="{{ cancel }}">{{ 'Cancel'|ui }}</a>{% endif %}</div>
 </aside>
 </form>
@@ -270,6 +278,12 @@ document.querySelectorAll('.task-form select[name=customer],.task-form select[na
         // A refund's penalty and agency fee come off the customer's credit.
         if (el.penalty && amount!==null) { amount-=(number(el.penalty.value) || 0)+(number(el.agency_fee.value) || 0); }
         sum('amount',amount===null ? '—' : money(amount,currency));
+        {% if saleEntry %}
+        sum('client',el.customer.value?el.customer.selectedOptions[0].textContent.trim():'—');
+        sum('unit',currencyOf('customer')||'—');
+        form.querySelector('.mt-internal').hidden=amount===null && cost===null;
+        sum('count',String(1+form.querySelectorAll('[data-passengers] .passenger-row').length));
+        {% endif %}
         sum('cost',cost===null ? '—' : '− '+money(cost,costCurrency));
         sum('margin',amount>0 && cost!==null && costCurrency===currency
             ? ((amount-(cost || 0))*100/amount).toFixed(2)+'%' : '—');
@@ -329,7 +343,7 @@ if (passengers) {
         const row=document.getElementById('passenger-row').content.firstElementChild.cloneNode(true);
         row.querySelectorAll('input').forEach(i=>{ i.name=i.name.replace(/N$/,n); });
         row.querySelector('bdi').textContent=n;
-        passengers.append(row); sale.elements.service.dispatchEvent(new Event('change')); row.querySelector('input').focus();
+        passengers.append(row); sale.elements.service.dispatchEvent(new Event('change',{bubbles:true})); row.querySelector('input').focus();
     });
     passengers.addEventListener('click',function(e) {
         const button=e.target.closest('[data-remove-passenger]');

@@ -1,0 +1,13 @@
+{% include 'panel_metrics.html.twig' with {figures:{'Sales revenue':cards.sales,'Gross profit':cards.gross,'Operating expenses':cards.expenses,'Net profit':cards.net},unit:info.view,notes:{'Sales revenue':from~' – '~to,'Net profit':cards.margin is not null?('Margin'|ui~' '~cards.margin~'%'):''}} %}
+<div class="mt-pair no-print">
+<section class="mt-box"><h2>{{ 'Monthly sales revenue'|ui }} · {{ info.view }}</h2>
+<div class="mt-trend">{% for m,t in salesTrend %}
+<div><span class="{{ t.negative?'negative' }}" style="height:{{ t.height }}%"><bdi>{{ t.amount }}</bdi></span><small>{{ m }}</small></div>
+{% endfor %}</div>
+</section>
+<section class="mt-box mt-breakdown"><h2>{{ 'Share of positive sales'|ui }} · {{ report.group|ui }}</h2>
+{% for row in report.performance|sort((a,b)=>b.share <=> a.share) %}
+<div class="mt-line"><bdi>{{ row.label|ui }}</bdi><bdi>{{ row.share }}%</bdi></div>
+<progress max="100" value="{{ row.share }}"></progress>
+{% else %}—{% endfor %}</section>
+</div>

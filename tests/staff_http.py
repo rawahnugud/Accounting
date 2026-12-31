@@ -1084,6 +1084,33 @@ with tempfile.TemporaryDirectory() as temp:
         assert conn.execute('SELECT SUM(base_minor) FROM entries WHERE document_id=?',(pid,)).fetchone()==(0,)
         assert 'value="nearest" selected' in call(f'/edit/{pid}')
         payment.update(pair='241',round_payment='down',reference='Rounded down')
+        # The on-screen quote must match posting preview without creating a document.
+        before_quote=conn.execute('SELECT COUNT(*) FROM documents').fetchone()
+        page=call('/supplier-payment')
+        params=dict(payment,kind='supplier_payment',mode='preview',day='2026-12-30',
+            _token=field(page,'_token'),request_key=field(page,'request_key'))
+        req=request.Request(origin+'/supplier-payment',parse.urlencode(params).encode(),{'X-Payment-Preview':'1'})
+        with client.open(req) as response:
+            quote=json.load(response)
+        assert quote['received']=='62,240.00 EGP' and '-0.66 EGP' in quote['adjustment']
+        assert conn.execute('SELECT COUNT(*) FROM documents').fetchone()==before_quote
+        assert 'Balance after' in page and 'Customer total' in call('/sale')
+        assert 'data-settings-search' in call('/settings')
+        assert 'Gross salaries' in call('/staff-salaries?month=2026-12')
+        assert 'Monthly sales revenue' in call('/reports?from=2026-12-01&to=2026-12-31')
+        assert 'Total debits' in call(f'/ledger?search=D-{pid}')
+        assert 'Customer credits' in call('/statement?list=customer&to=2026-12-30&from=2026-12-01')
+        panel=call('/statement?list=creditor&from=2026-12-01&to=2026-12-30')
+        assert f'data-key="{account}"' in panel and '62,762.00' in panel and 'data-min' in panel
+        employee=conn.execute("INSERT INTO parties(branch_id,kind,name,currency) VALUES(1,'employee','Panel payroll test','USD')").lastrowid
+        conn.commit()
+        submit_ticket('payroll',employee=employee,currency='USD',amount='1234.50',allowance='10.10',deduction='8.15')
+        salaries=call('/staff-salaries?month=2026-12')
+        assert '1,244.60' in salaries and '1,236.45' in salaries and f'salary-payment?employee={employee}' in salaries
+        assert '1,244.60' not in call('/staff-salaries?month=2026-11')
+        assert 'شحن الرصيد' in call('/statement?list=creditor&lang=ar')
+        assert 'Gross salaries' in call('/staff-salaries?month=2026-12&lang=en')
+        print('PASS work panels and read-only payment quote')
         review=submit_ticket('supplier_payment',mode='preview',**payment)
         assert '62,240.66 EGP → 62,240.00 EGP (-0.66 EGP)' in review
         assert 'name="round_payment" value="down"' in review

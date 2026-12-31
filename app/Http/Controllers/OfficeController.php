@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Accounting\Amounts;
+use App\Accounting\WorkPanels;
 use App\Accounting\Classification;
 use App\Accounting\WorkspaceReadModel;
 use App\Accounting\Corrections;
@@ -976,6 +977,9 @@ final class OfficeController extends AbstractController
         if ($section==='post' && $r->isMethod('GET') && !$f) {
             foreach (['customer','supplier','asset'] as $k) { if ($r->query->getInt($k)) { $f[$k]=(string)$r->query->getInt($k); } }
             $task=$r->query->get('task');
+            if (in_array($task,['salary_payment','advance','recovery','payroll'],true) && $r->query->getInt('employee')) {
+                $f['employee']=(string)$r->query->getInt('employee');
+            }
             if ($task==='supplier_payment' && $canKind('repayment') && $r->query->getInt('creditor')) {
                 $f['supplier']='creditor:'.$r->query->getInt('creditor');
             }
@@ -999,6 +1003,10 @@ final class OfficeController extends AbstractController
             if (!$u['is_admin'] && (in_array($f['kind'] ?? '',Books::ASSET_TYPES,true) || (!empty($f['amend']) && in_array(
                 $this->rows('SELECT kind FROM documents WHERE branch_id=? AND id=?',[$branch,(int)$f['amend']])[0]['kind'] ?? '',Books::ASSET_TYPES,true)))) {
                 throw $this->createAccessDeniedException();
+            }
+            $quote=$r->headers->get('X-Payment-Preview')==='1';
+            if ($quote && ($payment || ($f['mode'] ?? '')!=='preview' || isset($f['amend']) || !in_array($f['kind'] ?? '',['supplier_payment','repayment'],true))) {
+                throw new HttpException(422,'Invalid payment preview.');
             }
             if ($payment) {
                 // The sale fixes the client and currency. Books rechecks the balance under its write lock.
@@ -1074,6 +1082,18 @@ final class OfficeController extends AbstractController
                     $result=$isPreview && isset($f['amend'])
                         ? (new Corrections($this->db,$branch,(int)$u['id']))->preview((int)$f['amend'],$f)
                         : $books->transact($f,$isPreview,!$u['is_admin']);
+                    if ($quote) {
+                        $line=$result['lines'][0] ?? null;
+                        if (!$line || $result['id']) { return $this->json([],422); }
+                        $c=$line['currency'];
+                        $places=(int)$this->rows('SELECT decimals FROM currencies WHERE code=?',[$c])[0]['decimals'];
+                        $values=['received'=>Amounts::display($line['native'],$places).' '.$c,'adjustment'=>$line['rounding'] ?? ''];
+                        if (str_starts_with($line['account'],'creditor:') && $can('accounts')) {
+                            $before=(int)$this->rows('SELECT SUM(native_minor) AS n FROM ledger WHERE branch_id=? AND account=? AND currency=? AND day<=?',[$branch,$line['account'],$c,$f['day']])[0]['n'];
+                            $values+=['before'=>Amounts::display($before,$places).' '.$c,'after'=>Amounts::display($before+$line['native'],$places).' '.$c];
+                        }
+                        return $this->json($values);
+                    }
                     if (!$isPreview || $result['id']) {
                         $this->addFlash('message','Saved to the ledger.');
                         // Staff overdrafts wait for approval; an administrator saves and is warned.
@@ -1084,18 +1104,21 @@ final class OfficeController extends AbstractController
                     }
                     $preview=$result['lines'];
                 } catch (DomainException $e) {
+                    if ($quote) { return $this->json([],422); }
                     if ($e->getMessage()==='Administrator access required.') {
                         $this->db->prepare("INSERT INTO audit_events(user_id,action,detail) VALUES (?,'permission denied',?)")->execute([$u['id'],'Branch '.$branch.' · '.($f['kind'] ?? '')]);
                     }
                     $this->addFlash('error',$e->getMessage());
                     $duplicate=str_starts_with($e->getMessage(),'Ticket ');
                 } catch (\PDOException $e) {
+                    if ($quote) { return $this->json([],422); }
                     error_log('Ledger write failed: '.$e->getCode());
                     $this->addFlash('error','Save failed. Check the details and try again.');
                 }
             }
         }
         $prec=array_column($this->rows('SELECT * FROM currencies'),'decimals','code');
+        $panels=new WorkPanels($this->db,$books,$branch,$prec);
         $parties=$this->rows('SELECT p.*,s.fee,EXISTS(SELECT 1 FROM archived_parties ap WHERE ap.party_id=p.id) AS archived FROM parties p LEFT JOIN supplier_fees s ON s.party_id=p.id WHERE p.branch_id=? ORDER BY p.kind,p.name',[$branch]);
         $cash=$this->rows('SELECT * FROM cash_accounts WHERE branch_id=? ORDER BY name',[$branch]);
         $fixedAssets=$this->rows('SELECT * FROM fixed_assets WHERE branch_id=? ORDER BY name',[$branch]);
@@ -1116,7 +1139,9 @@ final class OfficeController extends AbstractController
                     $account['balance_day']=date('Y-m-d');
                 } unset($account);
             }
-            return $this->render('work_area.html.twig',['branch'=>$link,'quickKinds'=>self::quickKinds($section)]+compact('section','info','directory','prec'));
+            $payroll=$section==='staff-salaries' && ($info['role']==='admin' || ($permissions!==null && $can('staff') && $info['role']==='cashier'))
+                ? $panels->payroll($parties,$r->query->get('month',''),$info['role']==='admin') : null;
+            return $this->render('work_area.html.twig',['payroll'=>$payroll,'branch'=>$link,'quickKinds'=>self::quickKinds($section)]+compact('section','info','directory','prec'));
         }
         // Every screen shows totals in one chosen currency: the reporting currency or any currency with a rate.
         // ?in=SDG picks it and the session remembers it. Amounts already in that currency stay as they are;
@@ -1343,7 +1368,8 @@ final class OfficeController extends AbstractController
                 }
             }
             $overview=null;
-            if (!$account && $balanceList==='') {
+            $directoryPanel=null;
+            if (!$account && in_array($balanceList,['','customer','creditor'],true)) {
                 try {
                     Books::date($from); Books::date($to);
                     if ($from>$to) { throw new DomainException('Start date is after end date.'); }
@@ -1352,7 +1378,12 @@ final class OfficeController extends AbstractController
                     $from=substr($today,0,8).'01';
                     $to=$today;
                 }
-                $overview=(new StatementOverview($books))->read($branch,$accounts,$parties,$prec,$to,$view);
+                if ($balanceList==='') {
+                    $overview=(new StatementOverview($books))->read($branch,$accounts,$parties,$prec,$to,$view);
+                } else {
+                    $directoryPanel=$panels->directory($balanceList,$accounts,$parties,$from,$to,$view);
+                    $directoryPanel['scope']=$branch.'-'.$u['id'];
+                }
             } elseif (!$account && !isset($chartScopes[$balanceList])) {
                 // With no account chosen, list who owes us, whom we owe and every bank or safe, each linking to its statement.
                 $held=[]; $last=[]; $totals=[];
@@ -1424,7 +1455,7 @@ final class OfficeController extends AbstractController
                 return new Response($pdf->Output('','S'),200,['Content-Type'=>'application/pdf','Content-Disposition'=>$filename->disposition($kind, 'pdf', (bool)$query->get('preview'))]);
             }
             $quickScope=$balanceList ?: (isset($scopeGroups[strtolower($account['group'] ?? '')]) ? strtolower($account['group']) : '');
-            return $this->render('account_statement.html.twig',['branch'=>$link,'quickKinds'=>self::quickKinds('statement',$quickScope)]+compact('info','groups','account','selected','from','to','today','statement','profile','error','overview','balances','ageing','balanceList','scopeLabel','prec','quickScope','classificationParts')+['totals'=>$totals ?? []]);
+            return $this->render('account_statement.html.twig',['directoryPanel'=>$directoryPanel,'branch'=>$link,'quickKinds'=>self::quickKinds('statement',$quickScope)]+compact('info','groups','account','selected','from','to','today','statement','profile','error','overview','balances','ageing','balanceList','scopeLabel','prec','quickScope','classificationParts')+['totals'=>$totals ?? []]);
         }
         if ($section==='statements') {
             try {
@@ -1470,13 +1501,18 @@ final class OfficeController extends AbstractController
             } unset($labels);
             // Summary cards above the report: sales, net profit and margin, receivables, cash and supplier payables.
             $sales=$report['profit']['sales'] ?? 0; $net=array_sum($report['profit']);
-            $cards=['sales'=>$sales,'net'=>$net,'receivables'=>$report['sheet']['Receivables'] ?? 0,'cash'=>$report['sheet']['Cash'] ?? 0,'payables'=>$report['sheet']['Supplier payables'] ?? 0];
+            $salesTrend=$focus ? [] : $panels->salesTrend($from,$to,$filter,$inView,$view);
+            if ($viewFailed) { return $retryView(); }
+            $gross=$sales+($report['profit']['service_cost'] ?? 0)+($report['profit']['commission'] ?? 0);
+            $cards=['gross'=>$gross,'expenses'=>$gross+($report['profit']['fx'] ?? 0)-$net,'sales'=>$sales,'net'=>$net,'receivables'=>$report['sheet']['Receivables'] ?? 0,'cash'=>$report['sheet']['Cash'] ?? 0,'payables'=>$report['sheet']['Supplier payables'] ?? 0];
             foreach ($cards as &$v) { $v=Amounts::display($v,$prec[$view]); } unset($v);
             $cards['margin']=$sales>0 ? round($net*100/$sales,1) : null;
             foreach (['profit','sheet'] as $part) {
                 foreach ($report[$part] as &$v) { $v=Amounts::display($v,$prec[$view]); } unset($v);
             }
+            $positiveSales=array_sum(array_map(static fn($row)=>max(0,$row['sales']),$report['performance']));
             foreach ($report['performance'] as &$row) {
+                $row['share']=$positiveSales ? round(100*max(0,$row['sales'])/$positiveSales,1) : 0;
                 $row['margin']=Amounts::display($row['sales']-$row['cost']+$row['commission'],$prec[$view]);
                 foreach (['sales','cost','commission'] as $col) { $row[$col]=Amounts::display($row[$col],$prec[$view]); }
             } unset($row);
@@ -1491,7 +1527,7 @@ final class OfficeController extends AbstractController
                 $row['base']=Amounts::display($row['base'],$prec[$view]);
             } unset($row);
             $profile=$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [];
-            return $this->render('statements.html.twig',compact('cards','report','profile','info','from','to','names','netProfit','currencies','allCurrencies','sections','shown','filter','focus')+['branch'=>$link]);
+            return $this->render('statements.html.twig',compact('salesTrend','cards','report','profile','info','from','to','names','netProfit','currencies','allCurrencies','sections','shown','filter','focus')+['branch'=>$link]);
         }
         $where=['branch_id=?']; $args=[$branch];
         if ($section==='dashboard') { $where[]='day<=?'; $args[]=$asOf; }
@@ -1501,21 +1537,22 @@ final class OfficeController extends AbstractController
         if (($term=trim($query->get('search','')))!=='') {
             // Details are saved with json_encode defaults, so Arabic and "/" are escaped (\u0623, \/).
             // Printed numbers (for example MT-000123) live in document_numbers.
-            $where[]="(instr(lower(reference),lower(?))>0 OR number IN (SELECT 'D-'||id FROM documents WHERE branch_id=? AND (instr(lower(details),lower(?))>0 OR instr(lower(details),lower(?))>0))
+            $where[]="(instr(lower(number),lower(?))>0 OR instr(lower(reference),lower(?))>0 OR number IN (SELECT 'D-'||id FROM documents WHERE branch_id=? AND (instr(lower(details),lower(?))>0 OR instr(lower(details),lower(?))>0))
                 OR number IN (SELECT 'D-'||n.document_id FROM document_numbers n WHERE instr(lower(n.label),lower(?))>0))";
-            array_push($args,$term,$branch,$term,substr(json_encode($term),1,-1),$term);
+            array_push($args,$term,$term,$branch,$term,substr(json_encode($term),1,-1),$term);
         }
         $historyViews=[
-            'sales'=>'Sales invoices','refunds'=>'Refund history',
+            'sales'=>'Sales invoices','refunds'=>'Refund history','receipts'=>'Receipts','payments'=>'Payments','transfers'=>'Transfers',
             'safe-in'=>'Cash receipts','safe-out'=>'Cash payments',
             'bank-in'=>'Bank deposits','bank-out'=>'Bank withdrawals',
         ];
         if ($info['role']==='admin') { $historyViews['payroll']='Payroll history'; }
         $history=in_array($section,['report','export','workbook'],true) && $slug!=='d' ? $query->get('history','') : '';
         if (!isset($historyViews[$history])) { $history=''; }
-        if (in_array($history,['sales','refunds','payroll'],true)) {
+        if (in_array($history,['sales','refunds','payroll','receipts','payments','transfers'],true)) {
             $kinds=match($history) {
-                'sales'=>['sale'], 'refunds'=>['refund','customer_refund'],
+                'receipts'=>['receipt','supplier_refund'],'payments'=>['supplier_payment','customer_refund','repayment'],
+                'transfers'=>['transfer','balance_transfer'],'sales'=>['sale'], 'refunds'=>['refund','customer_refund'],
                 'payroll'=>['payroll','salary_payment','advance','recovery'],
             };
             $where[]='kind IN ('.implode(',',array_fill(0,count($kinds),'?')).')';
@@ -1535,7 +1572,15 @@ final class OfficeController extends AbstractController
         $page=max(1,min(1000000,$query->getInt('page',1)));
         $paging=$section==='report' && $slug!=='d' && !$query->getInt('doc');
         $truncated=false;
+        $journalCards=$docTotals=[];
         if ($paging) {
+            // Debits and credits must use the same booked basis, even when display rates change.
+            $counts=$this->rows("SELECT COUNT(DISTINCT number) AS documents,
+                SUM(CASE WHEN base_minor>0 THEN base_minor ELSE 0 END) AS dr,
+                SUM(CASE WHEN base_minor<0 THEN -base_minor ELSE 0 END) AS cr FROM ledger WHERE $condition",$args)[0];
+            $dr=(int)$counts['dr']; $cr=(int)$counts['cr']; $places=$prec[$info['base']];
+            $journalCards=['Documents'=>$counts['documents'],'Total debits'=>Amounts::display($dr,$places),
+                'Total credits'=>Amounts::display($cr,$places),'Difference'=>Amounts::display($dr-$cr,$places)];
             $offset=($page-1)*100;
             $lines=$this->rows("WITH journal_page AS (
                 SELECT number FROM ledger WHERE $condition GROUP BY number
@@ -1550,6 +1595,28 @@ final class OfficeController extends AbstractController
             }
         } else {
             $lines=in_array($section,['post','dashboard'],true) ? [] : $this->rows("SELECT * FROM ledger WHERE $condition ORDER BY day DESC,number DESC,account", $args);
+        }
+        if ($paging) {
+            foreach ($lines as $line) {
+                $n=$line['number'];
+                $docTotals[$n]??=['dr'=>0,'cr'=>0,'who'=>'','staff'=>'','booking'=>''];
+                $docTotals[$n][$line['base_minor']>0?'dr':'cr']+=abs((int)$line['base_minor']);
+                if (str_contains($line['account'],':') && (!$docTotals[$n]['who'] || str_starts_with($line['account'],'customer:'))) {
+                    $docTotals[$n]['who']=$names[$line['account']] ?? $line['account'];
+                }
+            }
+            if ($docTotals) {
+                $marks=implode(',',array_fill(0,count($docTotals),'?'));
+                foreach ($this->rows("SELECT d.id,u.name,d.details FROM documents d LEFT JOIN users u ON u.id=d.user_id WHERE d.branch_id=? AND d.id IN ($marks)",
+                    [$branch,...array_map(static fn($n)=>str_starts_with($n,'D-')?(int)substr($n,2):0,array_keys($docTotals))]) as $rDoc) {
+                    $n='D-'.$rDoc['id']; $d=json_decode($rDoc['details'],true) ?: [];
+                    $docTotals[$n]['staff']=$rDoc['name'];
+                    $docTotals[$n]['booking']=implode(' · ',array_filter([$d['passenger'] ?? '',$d['pnr'] ?? '',$d['ticket'] ?? '',$d['route'] ?? ''],static fn($v)=>is_string($v) && $v!==''));
+                }
+            }
+            foreach ($docTotals as &$row) {
+                foreach (['dr','cr'] as $side) { $row[$side]=Amounts::display($row[$side],$places); }
+            } unset($row);
         }
         foreach ($lines as &$l) {
             $l['name']=$names[$l['account']] ?? $l['account'];
@@ -1939,7 +2006,7 @@ final class OfficeController extends AbstractController
             $preview[$i]['native']=Amounts::display($e['native'],$prec[$e['currency']]);
             $preview[$i]['base']=Amounts::display($e['base'],$prec[$info['base']]);
         }
-        return $this->render('office.html.twig',['branch'=>$link]+compact('history','historyViews','sale','payment','section','info','metrics','dual','banks','parties','cash','fixedAssets','names','doc','lines','totals','prec','preview','previewImpact','f','aging','schedule','services','pending','back','duplicate')+['profile'=>$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [],
+        return $this->render('office.html.twig',['branch'=>$link]+compact('journalCards','docTotals','history','historyViews','sale','payment','section','info','metrics','dual','banks','parties','cash','fixedAssets','names','doc','lines','totals','prec','preview','previewImpact','f','aging','schedule','services','pending','back','duplicate')+['profile'=>$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [],
             'creditorFunds'=>$creditorFunds,'rateContext'=>$rateContext,'bookCash'=>$bookCash,'missingRates'=>array_keys($missingRates),'recentFilter'=>$recentFilter,'recentSales'=>$recentSales,'recentTransactions'=>$recentTransactions,'pulse'=>$pulse,'trend'=>$trend,'owe'=>$owe,'buckets'=>$buckets,'adminTypes'=>Books::ADMIN_TYPES,'truncated'=>$truncated,'page'=>$page,'paging'=>$paging,'expenseCategories'=>Books::EXPENSE_CATEGORIES,
             // Reissues and refunds pick from ticket sales, tagged with their customer so the list narrows to the chosen one.
             'recentDocs'=>$section==='post' ? $this->rows('SELECT id,reference,day,json_extract(details,\'$.passenger\') AS passenger,json_extract(details,\'$.ticket\') AS ticket,(SELECT substr(e.account,10) FROM entries e WHERE e.document_id=d.id AND e.account LIKE \'customer:%\' LIMIT 1) AS customer

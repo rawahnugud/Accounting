@@ -74,6 +74,7 @@
 {% if not restricted or 'journal' in info.permissions %}<a href="{{ path('office',{branch:branch,section:'ledger'}) }}">{{ 'Daily journal'|ui }}</a>{% endif %}
 </div>
 {% elseif section=='staff-salaries' %}
+{% if payroll %}{% include 'payroll_panel.html.twig' %}{% endif %}
 {{ include('quick_add.html.twig',{quickPage:section}) }}
 {% if info.role=='admin' %}<a class="directory-inline-link" href="{{ path('control',{directory:1,kind:'employee'}) }}">{{ icon('list') }} {{ 'Account directory'|ui }}</a>
 <div class="task-links">
