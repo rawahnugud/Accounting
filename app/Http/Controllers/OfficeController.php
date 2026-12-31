@@ -1574,11 +1574,16 @@ final class OfficeController extends AbstractController
         $truncated=false;
         $journalCards=$docTotals=[];
         if ($paging) {
-            // Debits and credits must use the same booked basis, even when display rates change.
+            // Convert both sides from booked amounts at one display rate. Native values
+            // stay in their own columns, including when the account currency matches the view.
+            $ledgerValue=static function(int $base) use ($books,$info,$view,$asOf,&$viewFailed): int {
+                try { return $books->currentEquivalent($base,$info['base'],$view,$asOf); }
+                catch (DomainException) { $viewFailed=true; return 0; }
+            };
             $counts=$this->rows("SELECT COUNT(DISTINCT number) AS documents,
                 SUM(CASE WHEN base_minor>0 THEN base_minor ELSE 0 END) AS dr,
                 SUM(CASE WHEN base_minor<0 THEN -base_minor ELSE 0 END) AS cr FROM ledger WHERE $condition",$args)[0];
-            $dr=(int)$counts['dr']; $cr=(int)$counts['cr']; $places=$prec[$info['base']];
+            $dr=$ledgerValue((int)$counts['dr']); $cr=$ledgerValue((int)$counts['cr']); $places=$prec[$view];
             $journalCards=['Documents'=>$counts['documents'],'Total debits'=>Amounts::display($dr,$places),
                 'Total credits'=>Amounts::display($cr,$places),'Difference'=>Amounts::display($dr-$cr,$places)];
             $offset=($page-1)*100;
@@ -1615,7 +1620,7 @@ final class OfficeController extends AbstractController
                 }
             }
             foreach ($docTotals as &$row) {
-                foreach (['dr','cr'] as $side) { $row[$side]=Amounts::display($row[$side],$places); }
+                foreach (['dr','cr'] as $side) { $row[$side]=Amounts::display($ledgerValue($row[$side]),$places); }
             } unset($row);
         }
         foreach ($lines as &$l) {
@@ -1626,7 +1631,7 @@ final class OfficeController extends AbstractController
             // Screens show thousands separators like the totals; CSV and Excel keep the plain amounts above.
             if ($section==='report') {
                 $l['shown']=Amounts::display($l['native_minor'],$prec[$l['currency']]);
-                $l['shown_report']=Amounts::display($inView($l['currency'],(int)$l['native_minor'],(int)$l['base_minor']),$prec[$view]);
+                $l['shown_report']=Amounts::display($paging ? $ledgerValue((int)$l['base_minor']) : $inView($l['currency'],(int)$l['native_minor'],(int)$l['base_minor']),$prec[$view]);
             }
         } unset($l);
         if ($section==='workbook') {
@@ -1678,7 +1683,7 @@ final class OfficeController extends AbstractController
         foreach ($totals as &$t) {
             $code=explode(':',$t['account'])[0]; $n=(int)$t['native']; $c=$t['currency'];
             $isBalance=in_array($code,['cash','customer','supplier','creditor','employee'],true);
-            $equivalent=$board ? ($isBalance?$balanceView($c,$n):($code==='equity'?0:$bookView((int)$t['base']))) : $inView($c,$n,(int)$t['base']);
+            $equivalent=$board ? ($isBalance?$balanceView($c,$n):($code==='equity'?0:$bookView((int)$t['base']))) : ($paging ? $ledgerValue((int)$t['base']) : $inView($c,$n,(int)$t['base']));
             $v=$equivalent ?? 0;
             if ($board) {
                 match($code) {

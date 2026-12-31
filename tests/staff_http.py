@@ -942,6 +942,16 @@ with tempfile.TemporaryDirectory() as temp:
         rates_before=conn.execute("SELECT * FROM rates ORDER BY branch_id,currency,effective").fetchall()
         ledger=call('/ledger?branch=99&in=SDG&search=SDG-VIEW')
         assert '1,664,422,276.97 SDG' in ledger and '21,637,489,600,610.00' in ledger
+        # Both summary levels follow the selector, even for native SDG entries
+        # booked at a different historical rate. Account amounts remain native.
+        for unit,amount in [('USD','1,664,422,276.97'),('AED','6,108,429,756.48'),('SDG','21,637,489,600,610.00')]:
+            ledger=call('/ledger?branch=99&search=SDG-VIEW&in='+unit)
+            assert ledger.count(f'{amount} <small>{unit}</small>')==2
+            assert f'0.00 <small>{unit}</small>' in ledger
+            assert ledger.count(f'<bdi>{amount} {unit}</bdi>')>=2
+            assert '1,664,422,276.97 SDG' in ledger
+        filtered=call('/ledger?branch=99&search=SDG-VIEW&account=cash:9902')
+        assert filtered.count('21,637,489,600,610.00 <small>SDG</small>')==2
         report=call('/reports?branch=99&in=SDG')
         assert '1,681,972,276.97' in report and '21,654,417,446,610.00' in report
         for path in ('/export','/workbook'):
