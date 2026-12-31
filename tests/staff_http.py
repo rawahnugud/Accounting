@@ -972,6 +972,23 @@ with tempfile.TemporaryDirectory() as temp:
         print("PASS large SDG dashboard totals, session recovery and unchanged ledger")
         call("/dashboard?branch=1&in=USD")
         print("PASS dashboard currency switching preserves native and booked amounts, using saved rates and excluding future entries")
+        for day,ref in [('2026-02-10','LEGACY-SDG-A'),('2026-01-10','LEGACY-SDG-B')]:
+            key=str(uuid.uuid4())
+            doc=conn.execute("""INSERT INTO documents(branch_id,user_id,kind,day,due,reference,details,request_key,fingerprint)
+                VALUES(99,1,'opening',?,?,?,'{}',?,?)""",(day,day,ref,key,key)).lastrowid
+            conn.executemany("INSERT INTO entries(document_id,account,currency,native_minor,base_minor,rate) VALUES(?,?,?,?,?,?)",
+                [(doc,'cash:9902','SDG',1300000000,1300000000,'1'),(doc,'equity','SDG',-1300000000,-1300000000,'1')])
+        conn.commit()
+        unchanged=conn.execute("SELECT * FROM entries ORDER BY id").fetchall()
+        params='?branch=99&in=USD&search=LEGACY-SDG'
+        page=call('/ledger'+params)
+        assert page.count('1,000.00 <small>USD</small>')==2 and 'Partial totals' in page and '13,000,000.00 SDG' in page
+        assert '26,000,000.00 <small>USD</small>' in call('/ledger'+params+'&basis=booked')
+        for path in ('/export','/workbook'):
+            assert '1000.00' in call(path+params) and '13000000.00' in call(path+params+'&basis=booked')
+        assert unchanged==conn.execute("SELECT * FROM entries ORDER BY id").fetchall()
+        call("/dashboard?branch=1&in=USD")
+        print("PASS dated SDG estimates, missing rates, original postings and exports")
         # Used legacy account can be corrected from the directory without recalculating its values.
         token=field(call("/settings?directory=1"),"_token")
         party=conn.execute("INSERT INTO parties(branch_id,kind,name,currency,detail) VALUES(99,'customer','Type test','SDG','Legacy')").lastrowid
