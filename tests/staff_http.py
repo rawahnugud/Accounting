@@ -870,7 +870,9 @@ with tempfile.TemporaryDirectory() as temp:
             table=html.split('<table class="journal">',1)[1].split('</table>',1)[0]
             return {int(n) for n in re.findall(r'<bdi>D-(\d+)</bdi>',table)}
         a,b=journal_docs(first_page),journal_docs(second_page)
-        assert len(a)==100 and len(b)==5 and not a&b and a|b==set(perf_ids)
+        c=journal_docs(call("/ledger?search=PERF-PAGE&page=3"))
+        assert (len(a),len(b),len(c))==(50,50,5) and a|b|c==set(perf_ids)
+        assert journal_docs(call("/ledger?search=PERF-PAGE&per_page=100"))==a|b
         assert "Next page" in first_page and "Previous page" in second_page
         assert "الصفحة التالية" in call("/ledger?search=PERF-PAGE&lang=ar")
         assert len(call("/export?search=PERF-PAGE&page=2").splitlines())==211
@@ -990,6 +992,12 @@ with tempfile.TemporaryDirectory() as temp:
         assert page.count('1,000.00 <small>USD</small>')==2 and 'Partial totals' in page and '13,000,000.00 SDG' in page
         assert '1 / 2</bdi> documents included' in page and 'need historical SDG rates' in page
         assert page.index('class="ledger-movement no-print"') < page.index('1,000.00 <small>USD')
+        review=call('/ledger'+params+'&review_rates=1')
+        assert 'LEGACY-SDG-B' in review and 'LEGACY-SDG-A' not in review
+        assert 'Largest documents' in call('/ledger'+params+'&explain=1')
+        for path in ('/export','/workbook'):
+            missing=call(path+params+'&review_rates=1')
+            assert 'LEGACY-SDG-B' in missing and 'LEGACY-SDG-A' not in missing
         pending=call('/ledger'+params+'-B')
         assert 'No documents have a usable rate' in pending and '0.00 <small>USD' not in pending
         assert '0 / 1</bdi>' in pending and '13,000,000.00 SDG' in pending

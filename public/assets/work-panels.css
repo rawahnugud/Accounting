@@ -125,3 +125,13 @@
 #workspace .ledger-overview .history-tabs a{padding:8px 12px;border-radius:7px;text-decoration:none}
 #workspace .ledger-overview .history-tabs a[aria-current=page]{background:#761439;color:white}
 #workspace .ledger-overview .ledger-description{padding:0 18px;font-size:.88rem;color:var(--muted)}
+#workspace .ledger-overview{scroll-margin-top:100px}
+#workspace .ledger-tools,#workspace .ledger-excluded{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;padding:12px 18px;border-top:1px solid var(--line,#ddd)}
+#workspace .ledger-tools a:last-child{margin-inline-start:auto}
+#workspace .ledger-analysis{padding:0 18px 16px;min-width:0}
+#workspace .ledger-analysis h3{font-size:1rem;margin:16px 0 10px}
+#workspace .ledger-analysis :is(th,td):not(:first-child){text-align:end;font-variant-numeric:tabular-nums}
+#workspace .ledger-analysis bdi{white-space:nowrap}
+#workspace .ledger-sum>*{font-weight:bold;background:var(--thead,#f6f3f5)}
+#workspace .ledger-excluded{margin-top:12px;padding-inline:0}
+.staff.amounts-hidden #workspace :is(.ledger-analysis td:nth-last-child(-n+2),.ledger-excluded span bdi,.ledger-rates p bdi,.journal-doc td:nth-child(4) bdi,.journal-doc td:nth-child(5) bdi,.account-totals td:nth-last-child(-n+2) bdi){filter:blur(7px);user-select:none}

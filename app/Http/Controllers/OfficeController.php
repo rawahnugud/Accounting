@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Accounting\Amounts;
 use App\Accounting\LegacyLedgerRates;
 use App\Accounting\LedgerScope;
+use App\Accounting\LedgerBreakdown;
 use App\Accounting\WorkPanels;
 use App\Accounting\Classification;
 use App\Accounting\WorkspaceReadModel;
@@ -1583,24 +1584,34 @@ final class OfficeController extends AbstractController
         }
         $paging=$section==='report' && $slug!=='d' && !$query->getInt('doc');
         $ledgerScope='active';
+        $breakdown=$excluded=null;
+        $reviewRates=false;
+        $booked=$query->get('basis')==='booked';
         if ($paging || in_array($section,['export','workbook'],true)) {
             $ledgerScope=match($query->get('ledger_scope')) {
                 'audit'=>'audit', 'imports'=>'imports', default=>'active',
             };
-            [$clause,$params]=LedgerScope::filter($ledgerScope,$branch,$query->get('from') ?: '',$query->get('to') ?: '9999-12-31');
+            [$clause,$params]=LedgerScope::filter($this->db,$ledgerScope,$branch,$query->get('from') ?: '',$query->get('to') ?: '9999-12-31');
+            $reviewRates=$info['base']==='USD' && !$booked && $query->getBoolean('review_rates');
             $where[]=$clause;
             array_push($args,...$params);
+            if ($reviewRates) {
+                // Same rate eligibility as the register, including original dates for reversals.
+                $review=new LegacyLedgerRates($books,implode(' AND ',$where),$args,true);
+                $where[]='number IN (SELECT value FROM json_each(?))';
+                $args[]=json_encode(array_keys($review->pending),JSON_THROW_ON_ERROR);
+            }
         }
         $condition=implode(' AND ',$where);
         // Forms need no totals, and only the ledger and its exports list lines.
         $totals=in_array($section,['post','export','workbook'],true) ? [] : $this->rows("SELECT account,currency,SUM(native_minor) AS native,SUM(base_minor) AS base FROM ledger WHERE $condition GROUP BY account,currency ORDER BY account",$args);
         // Page whole journal documents (never cut a document in half). Exports retain all filtered lines.
         $page=max(1,min(1000000,$query->getInt('page',1)));
+        $pageSize=$paging && $query->getInt('per_page')===100?100:50;
         $truncated=false;
         $legacy=null; $pendingTotals=[];
-        $booked=$query->get('basis')==='booked';
         if ($info['base']==='USD' && ($paging || in_array($section,['export','workbook'],true))) {
-            $legacy=new LegacyLedgerRates($books,$condition,$args);
+            $legacy=$reviewRates?$review:new LegacyLedgerRates($books,$condition,$args);
             if (!$booked && $legacy->documents) {
                 foreach ($totals as &$t) {
                     if ($t['currency']==='SDG') { $t['base']+=$legacy->accounts[$t['account']] ?? 0; }
@@ -1625,14 +1636,26 @@ final class OfficeController extends AbstractController
             $cr=$ledgerValue((int)$counts['cr']+($booked?0:($legacy->creditDelta ?? 0))); $places=$prec[$view];
             $journalCards=['Documents'=>$counts['documents'],'Total debits'=>Amounts::display($dr,$places),
                 'Total credits'=>Amounts::display($cr,$places),'Difference'=>Amounts::display($dr-$cr,$places)];
-            $offset=($page-1)*100;
+            if ($query->getBoolean('explain') && !$reviewRates) {
+                $format=static fn(int $amount)=>Amounts::display($ledgerValue($amount),$places);
+                $breakdown=LedgerBreakdown::read($this->db,$condition,$args,$booked?null:$legacy,$format);
+                if ($ledgerScope==='active') {
+                    // Reuse the same filters and bindings, inverting only the verified-pair selection.
+                    $where[array_key_last($where)]="NOT ($clause)";
+                    $other=implode(' AND ',$where);
+                    $rates=(!$booked && $info['base']==='USD') ? new LegacyLedgerRates($books,$other,$args) : null;
+                    $excluded=LedgerBreakdown::read($this->db,$other,$args,$rates,$format);
+                }
+            }
+            $offset=($page-1)*$pageSize;
+            $limit=$pageSize+1;
             $lines=$this->rows("WITH journal_page AS (
                 SELECT number FROM ledger WHERE $condition GROUP BY number
-                ORDER BY MAX(day) DESC,number DESC LIMIT 101 OFFSET $offset
+                ORDER BY MAX(day) DESC,number DESC LIMIT $limit OFFSET $offset
             ) SELECT * FROM ledger WHERE $condition AND number IN (SELECT number FROM journal_page)
                 ORDER BY day DESC,number DESC,account,currency,native_minor,base_minor", [...$args,...$args]);
             $numbers=array_values(array_unique(array_column($lines,'number')));
-            $truncated=count($numbers)>100;
+            $truncated=count($numbers)>$pageSize;
             if ($truncated) {
                 $extraNumber=end($numbers);
                 $lines=array_values(array_filter($lines,static fn($line)=>$line['number']!==$extraNumber));
@@ -1752,7 +1775,7 @@ final class OfficeController extends AbstractController
             }
             if (in_array($code,['sales','service_cost','commission','salary_expense','expense','depreciation_expense','fx'],true)) { $metrics['Net profit']-=$v; }
             $t['amount']=Amounts::display($t['native'],$prec[$t['currency']]);
-            $t['report']=$equivalent===null?'—':Amounts::display($v,$prec[$view]);
+            $t['report']=($reviewRates || $equivalent===null)?'—':Amounts::display($v,$prec[$view]);
         } unset($t);
         if ($board) {
             $metrics['Creditors Balance']=0;
@@ -2056,7 +2079,7 @@ final class OfficeController extends AbstractController
             $preview[$i]['native']=Amounts::display($e['native'],$prec[$e['currency']]);
             $preview[$i]['base']=Amounts::display($e['base'],$prec[$info['base']]);
         }
-        return $this->render('office.html.twig',['branch'=>$link]+compact('ledgerScope','legacy','pendingTotals','booked','journalCards','docTotals','history','historyViews','sale','payment','section','info','metrics','dual','banks','parties','cash','fixedAssets','names','doc','lines','totals','prec','preview','previewImpact','f','aging','schedule','services','pending','back','duplicate')+['profile'=>$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [],
+        return $this->render('office.html.twig',['branch'=>$link]+compact('pageSize','ledgerScope','breakdown','excluded','reviewRates','legacy','pendingTotals','booked','journalCards','docTotals','history','historyViews','sale','payment','section','info','metrics','dual','banks','parties','cash','fixedAssets','names','doc','lines','totals','prec','preview','previewImpact','f','aging','schedule','services','pending','back','duplicate')+['profile'=>$this->rows('SELECT p.* FROM company_profiles p JOIN branches b ON b.company_id=p.company_id WHERE b.id=?',[$branch])[0] ?? [],
             'creditorFunds'=>$creditorFunds,'rateContext'=>$rateContext,'bookCash'=>$bookCash,'missingRates'=>array_keys($missingRates),'recentFilter'=>$recentFilter,'recentSales'=>$recentSales,'recentTransactions'=>$recentTransactions,'pulse'=>$pulse,'trend'=>$trend,'owe'=>$owe,'buckets'=>$buckets,'adminTypes'=>Books::ADMIN_TYPES,'truncated'=>$truncated,'page'=>$page,'paging'=>$paging,'expenseCategories'=>Books::EXPENSE_CATEGORIES,
             // Reissues and refunds pick from ticket sales, tagged with their customer so the list narrows to the chosen one.
             'recentDocs'=>$section==='post' ? $this->rows('SELECT id,reference,day,json_extract(details,\'$.passenger\') AS passenger,json_extract(details,\'$.ticket\') AS ticket,(SELECT substr(e.account,10) FROM entries e WHERE e.document_id=d.id AND e.account LIKE \'customer:%\' LIMIT 1) AS customer

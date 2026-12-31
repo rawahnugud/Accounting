@@ -19,7 +19,7 @@ CREATE VIEW ledger AS SELECT 'D-'||d.id number,branch_id,day FROM documents d JO
 UNION ALL SELECT 'T-1',1,'2026-12-01';
 PRAGMA query_only=ON");
 $check=function(string $scope,string $expected,string $from='',string $to='9999-12-31') use ($db) {
-    [$condition,$args]=LedgerScope::filter($scope,1,$from,$to);
+    [$condition,$args]=LedgerScope::filter($db,$scope,1,$from,$to);
     $q=$db->prepare("SELECT DISTINCT number FROM ledger WHERE branch_id=1 AND day BETWEEN ? AND ? AND $condition ORDER BY number");
     $q->execute([$from,$to,...$args]);
     $actual=implode(',',$q->fetchAll(PDO::FETCH_COLUMN));
