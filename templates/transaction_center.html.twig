@@ -1,0 +1,46 @@
+{% set quick={sale:'New sale',receipt:'Receive payment',supplier_payment:'Make payment',transfer:'Transfer',fee:'Expense'} %}
+{% set sections=[
+ ['Sales & services','sale',{sale:'New ticket or service',reissue:'Ticket reissue',refund:'Issue a customer credit',customer_refund:'Pay a customer refund',receipt:'Receive payment'}],
+ ['Banking & cash','cash',{transfer:'Transfer between accounts',cash_in:'Cash receipt',cash_out:'Cash payment',fee:'Record expense',opening:'Bank or safe opening balance'}],
+ ['Suppliers & creditors','party',{supplier_payment:'Pay supplier',repayment:'Top up or repay a creditor',supplier_refund:'Receive supplier refund',liability:'Record creditor obligation',loan:'Receive a creditor loan'}],
+ ['Staff & salaries','Staff and creditors',{payroll:'Record salary owed',salary_payment:'Pay salary',advance:'Staff advance',recovery:'Deduct advance'}],
+ ['Balances & corrections','Balances and corrections',{balance_transfer:'Journal transfer',opening_party:'Customer, supplier or creditor opening',deposit:'Owner contribution',withdrawal:'Owner withdrawal',reverse:'Reverse a document'}],
+ ['Fixed assets','asset',{asset_purchase:'Purchase asset',asset_opening:'Opening asset value',asset_depreciation:'Record depreciation'}]
+] %}
+{% set allowed=tasks|filter((label,code)=>code in info.task_codes) %}
+{% set cashRoutes={} %}
+{% if 'transfer' in allowed|keys %}
+{% set cashRoutes={cash_in:path('work_area',{branch:branch,section:'cash-safe',action:'deposit'})~'#add-cash',cash_out:path('work_area',{branch:branch,section:'cash-safe',action:'withdrawal'})} %}
+{% set allowed=allowed|merge(cashRoutes) %}
+{% endif %}
+{% set quick=quick|filter((label,code)=>code in allowed|keys) %}
+<section class="tc no-print" data-tasks="{{ info.task_user }}-{{ info.workspace_id }}" aria-label="{{ 'Transaction Center'|ui }}">
+{% if quick %}
+<h2>{{ 'Quick actions'|ui }}</h2>
+<div class="tc-quick">{% for code,label in quick %}
+<a data-task="{{ code }}" href="{{ path('task',{branch:branch,task:code|replace({'_':'-'})}) }}"><span>{{ icon(code) }}</span>{{ label|ui }}</a>
+{% endfor %}</div>
+{% endif %}
+<div class="tc-tabs" hidden>
+{% for key,label in {all:'All tasks',pins:'Favourites',recent:'Recent'} %}
+<button type="button" data-view="{{ key }}" aria-pressed="{{ key=='all'?'true':'false' }}">{% if key=='pins' %}<span aria-hidden="true">☆</span>{% elseif key=='recent' %}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>{% endif %}{{ label|ui }}</button>
+{% endfor %}
+</div>
+<div class="tc-grid">
+{% for section in sections %}
+{% set items=section[2]|filter((label,code)=>code in allowed|keys) %}
+{% if items %}
+<section class="tc-card">
+<h3>{% if section[1]=='asset' %}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7ZM3 7l9 5 9-5M12 12v10"/></svg>{% else %}{{ icon(section[1]) }}{% endif %}{{ section[0]|ui }}</h3>
+{% for code,label in items %}
+<div class="tc-row" data-key="{{ code }}" data-search="{{ tasks[code]|default(label)|ui }} {{ types[code]|default(label)|ui }}">
+<a data-task="{{ code }}" href="{{ cashRoutes[code] ?? path('task',{branch:branch,task:code|replace({'_':'-'})}) }}">{{ label|ui }}</a>
+<button hidden type="button" aria-label="{{ 'Favourite'|ui }} · {{ label|ui }}" aria-pressed="false"><span aria-hidden="true">☆</span></button>
+</div>
+{% endfor %}
+</section>
+{% endif %}
+{% endfor %}
+</div>
+<p role="status" hidden data-empty="{{ 'No matching tasks'|ui }}" data-pins="{{ 'Select a star in All tasks to add a favourite.'|ui }}" data-recent="{{ 'Tasks you open here will appear here.'|ui }}"></p>
+</section>
