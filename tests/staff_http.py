@@ -308,8 +308,13 @@ with tempfile.TemporaryDirectory() as temp:
         assert 'value="cash:' in cash_options and 'value="customer:' not in cash_options and 'value="supplier:' not in cash_options
         assert 'name="quick_scope" value="cash"' in cash_list
         menu = call("/new")
-        daily = menu.split('<div class="task-links daily">',1)[1].split("</div>",1)[0]
-        assert daily.count("<a ") == 5 and 'href="/sale"' in daily and 'href="/transfer"' in daily and 'href="/balance-transfer"' in daily
+        daily = menu.split('<div class="tc-quick">',1)[1].split("</div>",1)[0]
+        assert daily.count("<a ") == 5 and 'href="/sale"' in daily and 'href="/transfer"' in daily and 'href="/fee"' in daily
+        assert 'href="/balance-transfer"' in menu and 'id="tc-search"' in menu
+        assert menu.count('class="tc-card"')==6 and menu.count('class="tc-row"')==27
+        assert 'action=deposit#add-cash' in menu and 'action=withdrawal' in menu
+        assert 'مركز المعاملات' in call('/new?lang=ar')
+        call('/new?lang=en')
         assert 'href="/reverse"' in menu and 'href="/reverse"' not in daily
         assert "Journal entries" in call("/ledger")
         for section in ["dashboard","report","post","export","statements"]:
@@ -1052,6 +1057,8 @@ with tempfile.TemporaryDirectory() as temp:
         call("/settings?setup=access",dict(_token=field(access,"_token"),action="access",user=50,branch=1,role="cashier",permission_mode="custom",perm_sales="1"))
         assert json.loads(conn.execute("SELECT permissions FROM staff_permissions WHERE user_id=50 AND branch_id=1").fetchone()[0])==["sales"]
         client=seller
+        sales_menu=call("/new")
+        assert set(re.findall(r'data-task="([^"]+)"',sales_menu))=={'sale','reissue','refund'}
         allowed=call("/sale")
         call("/")
         for path in ["/dashboard","/ledger","/statement","/reports","/banks","/cash-safe","/staff-salaries","/daily-review","/receipt","/settings?directory=1","/branches/1"]:

@@ -925,6 +925,11 @@ final class OfficeController extends AbstractController
         $can=fn(string $module)=>StaffPermissions::allows($permissions,$module);
         $canKind=fn(string $kind)=>StaffPermissions::operation($permissions,$kind);
         $docKind=fn(int $id)=>$this->rows('SELECT kind FROM documents WHERE branch_id=? AND id=?',[$branch,$id])[0]['kind'] ?? '';
+        if ($section==='post') {
+            $info['task_user']=(int)$u['id'];
+            $info['task_codes']=array_values(array_filter(array_keys(Books::TYPES),fn($kind)=>
+                $kind!=='profit_share_credit' && $canKind($kind) && ($u['is_admin'] || !in_array($kind,Books::ASSET_TYPES,true))));
+        }
         if ($permissions!==null) {
             $allowed=match($section) {
                 'dashboard'=>$can('dashboard'),
@@ -943,9 +948,7 @@ final class OfficeController extends AbstractController
                 $task=(string)$r->query->get('task','');
                 if (($task!=='' && !$canKind($task)) || ($r->query->getInt('amend') && !$canKind($docKind($r->query->getInt('amend'))))) { throw $this->createAccessDeniedException(); }
                 if ($r->isMethod('GET') && $task==='' && !$r->query->getInt('amend') && !$r->query->getInt('draft')) {
-                    $available=array_filter(array_keys(Books::TYPES),fn($kind)=>$canKind($kind) && !in_array($kind,Books::ASSET_TYPES,true) && $kind!=='profit_share_credit');
-                    if (!$available) { throw $this->createAccessDeniedException(); }
-                    return $this->redirectToRoute('task',['branch'=>$link,'task'=>str_replace('_','-',reset($available))]);
+                    if (!$info['task_codes']) { throw $this->createAccessDeniedException(); }
                 }
             }
         }
