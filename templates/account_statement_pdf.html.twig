@@ -57,7 +57,7 @@ body{color:#29292c;line-height:1.4}
 {% else %}<tr><td colspan="5">{{ 'No activity in this period.'|ui }}</td></tr>{% endfor %}
 <tr class="closing"><td>{{ m.day(to) }}</td><td>{{ 'Closing balance'|ui }}</td><td class="num"><bdi>{{ statement.debits }}</bdi></td><td class="num"><bdi>{{ statement.credits }}</bdi></td><td class="num balance">{{ s.bal(statement.closing,customer) }}</td></tr>
 </tbody></table>
-{% if account.group=='Supplier' %}<div class="document-note">{{ m.closing_note(account,statement) }}</div>{% endif %}
+{% if account.group in ['Supplier','Creditor'] %}<div class="document-note">{{ m.closing_note(account,statement) }}</div>{% endif %}
 {% if customer and (profile.payment|default('') or profile.statement_payment|default('')) %}
 {% include 'statement_payment.html.twig' with {profile:profile, printPdf:true, ar:rtl} only %}
 {% endif %}

@@ -349,8 +349,11 @@ final class Books
         if ($kind==='opening_party' && count($holder)>1) {
             throw new DomainException('Choose one opening balance account.');
         }
-        // An opening balance sits on the side the old books show it: customers default to owing us, suppliers and creditors to being owed.
+        // Creditor accounts can hold prepaid funds or debt. Never guess between them.
         $side=$f['side'] ?? '';
+        if ($kind==='opening_party' && !empty($f['creditor']) && $side==='') {
+            throw new DomainException('Choose whether we have prepaid funds or owe the creditor.');
+        }
         if (in_array($kind,['opening','opening_party'],true) && !in_array($side,['','debit','credit'],true)) { throw new DomainException('Choose debit or credit.'); }
         $costSource=($f['cost_currency'] ?? '') ?: $source;
         $cost=$f['cost'] ?? '';

@@ -1,4 +1,12 @@
 {
+  "Choose whether we have prepaid funds or owe the creditor.": "حدّد ما إذا كان لدينا رصيد مدفوع مقدماً أم علينا مبلغ للدائن.",
+  "Choose one account. Earlier balances carry forward automatically. Only enter amounts missing from the books.": "اختر حساباً واحداً. تُرحّل الأرصدة السابقة تلقائياً. أدخل فقط المبالغ غير المسجّلة في الدفاتر.",
+  "Opening balance direction": "طبيعة الرصيد الافتتاحي",
+  "Debit — our prepaid funds or money owed to us": "مدين — رصيد لنا مدفوع مقدماً أو مبلغ مستحق لنا",
+  "Credit — money we owe or a customer advance": "دائن — مبلغ مستحق علينا أو دفعة مقدمة من عميل",
+  "Add prepaid funds": "إضافة رصيد مدفوع مقدماً",
+  "Prepaid funds available to us": "رصيد مدفوع مقدماً متاح لنا",
+  "Amount we owe the creditor": "المبلغ المستحق علينا للدائن",
   "Showing up to 50 documents per page. Download CSV or Excel for all matching entries.": "تظهر 50 وثيقة كحد أقصى في الصفحة. نزّل CSV أو Excel لكل القيود المطابقة.",
   "Show 100 per page": "عرض 100 في الصفحة",
   "Show 50 per page": "عرض 50 في الصفحة",

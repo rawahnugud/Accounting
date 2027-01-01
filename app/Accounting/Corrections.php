@@ -49,6 +49,9 @@ final class Corrections
                 $f['supplier']='creditor:'.$value;
                 continue;
             }
+            if ($doc['kind']==='opening_party') {
+                $f['side']=$line['native_minor']>0?'debit':'credit';
+            }
             $f[$field]=$value;
         }
         return $f;
