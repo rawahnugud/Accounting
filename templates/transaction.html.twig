@@ -59,10 +59,10 @@
 <form class="card task-form with-summary entry-form" {% if saleEntry or paying %}data-panel="{{ paying?'pay':'sale' }}"{% endif %} method="post">{{ include('csrf.html.twig') }}
 <div class="form-main">
 {% if f.amend|default(0) %}<h2>{{ 'Amend document'|ui }} D-{{ f.amend }}</h2><input type="hidden" name="amend" value="{{ f.amend }}">{% endif %}{% if f.back|default('') %}<input type="hidden" name="back" value="{{ f.back }}">{% endif %}
-<input type="hidden" name="kind" value="{{ kind }}">{% if f.side|default('') %}<input type="hidden" name="side" value="{{ f.side }}">{% endif %}<input type="hidden" name="request_key" value="{{ f.request_key|default(key) }}">
+<input type="hidden" name="kind" value="{{ kind }}">{% if kind!='opening_party' and f.side|default('') %}<input type="hidden" name="side" value="{{ f.side }}">{% endif %}<input type="hidden" name="request_key" value="{{ f.request_key|default(key) }}">
 {% if kind=='asset_opening' %}<p>{{ 'Only enter an opening value not already recorded in the books. Do not record an existing purchase twice.'|ui }}</p>{% endif %}
 {% if kind in ['asset_opening','asset_depreciation'] %}<input type="hidden" name="currency" value="{{ info.base }}">{% endif %}
-{% if kind=='opening_party' %}<p>{{ 'Choose either a customer or a supplier.'|ui }}</p>{% endif %}
+{% if kind=='opening_party' %}<p>{{ 'Choose one account. Earlier balances carry forward automatically. Only enter amounts missing from the books.'|ui }}</p>{% endif %}
 {# Date and reference sit with the price on sales and at the end of the details elsewhere. #}
 {% set dateField %}<label>{{ 'Transaction date'|ui }}<input type="date" name="day" value="{{ f.day|default(today) }}" required></label>{% endset %}
 {% set referenceField %}<label>{{ 'Reference'|ui }}<input name="reference" maxlength="160" placeholder="{{ 'Generated if blank'|ui }}" value="{{ f.reference|default('') }}"></label>{% endset %}
@@ -77,6 +77,14 @@
 {% if kind=='balance_transfer' %}<p>{{ 'The From account is credited and the To account is debited, for example when a client pays a supplier or creditor directly.'|ui }}</p>
 {% for field,label in {from:'From account',to:'To account'} %}<label>{{ label|ui }}<select name="{{ field }}" required><option value="">{{ 'Choose an account'|ui }}</option>{% for group in ['customer','supplier','creditor','employee'] %}{% set options=parties|filter(p=>p.kind==group) %}{% if options %}<optgroup label="{{ group|capitalize|ui }}">{% for a in options %}<option value="{{ group }}:{{ a.id }}" data-currency="{{ a.currency }}" {{ f[field]|default('')==group~':'~a.id?'selected' }}>{{ a.name }} · {{ a.currency }}</option>{% endfor %}</optgroup>{% endif %}{% endfor %}</select></label>{% endfor %}
 {% else %}{% for field in (kind=='reverse'?[]:(travel?['customer']:accounts)) %}{{ include('account_field.html.twig') }}{% endfor %}{% endif %}
+{% if kind=='opening_party' %}
+<label>{{ 'Opening balance direction'|ui }}
+<select name="side" required>
+<option value="">{{ 'Choose debit or credit.'|ui }}</option>
+<option value="debit" {{ f.side|default('')=='debit'?'selected' }}>{{ 'Debit — our prepaid funds or money owed to us'|ui }}</option>
+<option value="credit" {{ f.side|default('')=='credit'?'selected' }}>{{ 'Credit — money we owe or a customer advance'|ui }}</option>
+</select></label>
+{% endif %}
 {% if travel %}<label>{{ 'Service'|ui }}<select name="service"><option value="">{{ 'Choose service'|ui }}</option>{% if f.service|default('') and f.service not in services|map(s=>s.name) %}<option value="{{ f.service }}" selected>{{ f.service|ui }}</option>{% endif %}{% for s in services %}<option value="{{ s.name }}" {{ f.service|default('')==s.name?'selected' }}>{{ s.name|ui }}</option>{% endfor %}</select></label>
 {% endif %}
 {% if travel %}{{ dateField }}{% endif %}

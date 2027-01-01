@@ -63,10 +63,14 @@ final class Migration
             $names[$r['k']]=$r;
         }
         $rows=[];
-        foreach ($this->books->rows("SELECT d.kind,d.day,d.reference,d.details,group_concat(e.account) AS accounts FROM documents d JOIN entries e ON e.document_id=d.id
+        foreach ($this->books->rows("SELECT d.kind,d.day,d.reference,d.details,group_concat(e.account) AS accounts,
+            MAX(CASE WHEN e.account LIKE 'creditor:%' THEN e.native_minor END) AS creditor_minor FROM documents d JOIN entries e ON e.document_id=d.id
             WHERE d.branch_id=? AND d.kind IN (".implode(',',array_fill(0,count(self::KINDS),'?')).") AND NOT EXISTS(SELECT 1 FROM documents x WHERE x.reversal_of=d.id)
             GROUP BY d.id ORDER BY d.day,d.id",[$this->branch,...self::KINDS]) as $d) {
             $m=json_decode($d['details'],true,512,JSON_THROW_ON_ERROR);
+            if ($d['kind']==='opening_party' && $d['creditor_minor']!==null) {
+                $m['side']=$d['creditor_minor']>0?'debit':'credit';
+            }
             $row=['type'=>$d['kind'],'date'=>$d['day'],'reference'=>$d['reference'],'side'=>$m['side'] ?? '','amount'=>$m['amount'] ?? '','currency'=>$m['source'] ?? '',
                 'cost'=>$m['cost'] ?? '','cost_currency'=>($m['cost'] ?? '')!=='' ? ($m['cost_currency'] ?? '') : '','commission'=>$m['commission'] ?? '','rate'=>$m['override'] ?? ''];
             foreach (explode(',',$d['accounts']) as $a) {
